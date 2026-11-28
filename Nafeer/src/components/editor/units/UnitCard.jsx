@@ -84,7 +84,9 @@ export default function UnitCard({ unit, index, coverageMap, unitCoverage }) {
         {/* Unit number */}
         <span
           className="text-3xl font-mono font-bold leading-none shrink-0 transition-all duration-300"
-          style={{ color: 'var(--border-mid)', letterSpacing: '-0.02em' }}
+          // Was the border colour (2:1, nearly invisible on cream); the muted
+          // text role keeps it quiet but legible.
+          style={{ color: 'var(--fg-subtle)', letterSpacing: '-0.02em' }}
           aria-hidden
         >
           {String(index + 1).padStart(2, '0')}
