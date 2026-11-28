@@ -38,6 +38,14 @@ export default function EditorChrome({ contributor, children }) {
 
   const currentPage = activeNavId(pathname);
 
+  // Lets the public profile recognise its owner without a request, so it can
+  // offer the share card (docs/share-cards.md §4). Cleared on sign-out.
+  useEffect(() => {
+    try {
+      if (contributor?.username) localStorage.setItem('nafeer.me', contributor.username);
+    } catch { /* storage off */ }
+  }, [contributor?.username]);
+
   // The lesson editor paints its own sticky header and wants the full canvas.
   const isLessonEditor = /^\/editor\/lessons\/[^/]+$/.test(pathname || '');
 
