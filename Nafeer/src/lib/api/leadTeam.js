@@ -38,7 +38,7 @@ export async function getTeam(subjectId, now = new Date()) {
     .lean();
   const ids = people.map((p) => p._id);
 
-  const [activity, owned, decisions, announcements] = await Promise.all([
+  const [activity, owned, decisions, announcements, welcomes] = await Promise.all([
     ids.length
       ? ContributorActivity.aggregate([
           { $match: { contributorId: { $in: ids }, createdAt: { $gte: since } } },
@@ -55,7 +55,12 @@ export async function getTeam(subjectId, now = new Date()) {
     }).select('meta.waitedMs').lean(),
     Announcement.find({ targetSubjects: subjectId, leadAuthorId: { $ne: null } })
       .sort({ createdAt: -1 }).limit(20).lean(),
+    // Who a lead has already welcomed (the dashboard's «رحّب به»).
+    ids.length
+      ? Announcement.find({ type: 'welcome', targetContributorIds: { $in: ids } }).select('targetContributorIds').lean()
+      : [],
   ]);
+  const welcomed = new Set(welcomes.flatMap((w) => (w.targetContributorIds || []).map(String)));
 
   const eventsOf = Object.fromEntries(activity.map((a) => [String(a._id), a.n]));
   const ownedOf = {};
@@ -75,6 +80,7 @@ export async function getTeam(subjectId, now = new Date()) {
       avatarUrl:    p.avatarUrl || null,
       isLead:       !!lead,
       lastActiveAt: p.stats?.lastActiveAt || null,
+      welcomed:     welcomed.has(id),
       events30d:    eventsOf[id] || 0,
       edits:        p.stats?.editsMade || 0,
       reviews:      p.stats?.reviewsSubmitted || 0,
