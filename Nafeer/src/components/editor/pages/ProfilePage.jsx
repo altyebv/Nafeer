@@ -2,9 +2,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Share2 } from 'lucide-react';
 import EditorPage from '@/components/editor/layout/EditorPage';
 import { AvatarPicker } from '@/components/profile/AvatarPicker';
+import { ShareCardDialog } from '@/components/profile/ShareCardDialog';
 import { Button, Card, Field, PageHeader, SaveStatus, Textarea } from '@/components/ui';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 
@@ -24,6 +25,7 @@ export default function ProfilePage({ contributor }) {
   const [bio, setBio] = useState(contributor?.bio || '');
   const [savedBio, setSavedBio] = useState(contributor?.bio || '');
   const [bioState, setBioState] = useState('idle');
+  const [cardOpen, setCardOpen] = useState(false);
 
   const subject = SUBJECTS_BY_ID[contributor?.subject]?.nameAr;
   const profileHref = contributor?.username ? `/contributor/${encodeURIComponent(contributor.username)}` : null;
@@ -88,6 +90,15 @@ export default function ProfilePage({ contributor }) {
         <div className="mt-4 flex justify-end">
           <Button variant="primary" onClick={saveBio} loading={bioState === 'saving'} disabled={!bioDirty}>احفظ النبذة</Button>
         </div>
+      </Card>
+
+      <Card title="بطاقتك">
+        <p className="t-ui font-normal text-fg-muted leading-relaxed">صورة باسمك تشاركها في الواتساب أو أي مكان: إنك مدّيت إيدك في بشير.</p>
+        <div className="mt-4">
+          <Button variant="secondary" icon={Share2} onClick={() => setCardOpen(true)}>اعرض بطاقتك</Button>
+        </div>
+        <ShareCardDialog open={cardOpen} onClose={() => setCardOpen(false)}
+          contributor={{ ...contributor, avatarUrl: avatar }} />
       </Card>
 
       <Card title="ملفك العام">
