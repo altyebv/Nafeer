@@ -9,6 +9,7 @@ import { ActivityGraph, Card } from '@/components/ui';
 import { NextStepCard, UnitProgressCard } from './DashboardNext';
 import WaitingList, { waitingOwner } from './DashboardWaiting';
 import LeadBoard from './DashboardLead';
+import { JoinMoment } from '@/components/profile/JoinMoment';
 
 const SUBJECT_MAP = Object.fromEntries(SUBJECTS_CATALOG.map((s) => [s.id, s]));
 
@@ -443,6 +444,7 @@ export default function DashboardPage({ contributor }) {
     <EditorPage width="content" className="text-[color:var(--text-primary)]">
       {/* ── Welcome hero ── */}
       <WelcomeHero contributor={contributor} isFirstVisit={isFirstVisit} />
+      <JoinMoment contributor={contributor} />
 
       {/* ── What is waiting for the member (lib/waiting.js) ── */}
       <WaitingList me={waitingOwner(contributor)} />
