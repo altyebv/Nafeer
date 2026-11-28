@@ -104,8 +104,8 @@ from Tailwind defaults to a warm set that sits on sand:
 
 | Role | Dark | Light |
 |---|---|---|
-| success (sage) | `#8cc084` | `#2f6b3a` |
-| warn (burnt orange) | `#f0904a` | `#9c5410` |
+| success (sage) | `#8cc084` | `#2a5f34` |
+| warn (burnt orange) | `#f0904a` | `#8a4a0e` |
 | danger (rose red) | `#f07178` | `#9e1f4a` |
 | info (slate teal) | `#6fb3c4` | `#1f5f7a` |
 | special (warm lavender) | `#c9a0dc` | `#6e3a8a` |
@@ -168,8 +168,9 @@ joined letters apart. The fix that already exists inside `.admin-shell`
 ### 3.2 Type scale
 
 The scale has nine named steps. Arbitrary `text-[Npx]` sizes are no longer
-allowed. **12px is the floor for Arabic.** Naskh's small sizes close up
-below it. 11px exists only for digits and Latin text inside counters.
+allowed. **13px is the floor for Arabic** (12px until 2026-11-29). Naskh's
+small sizes close up below it. 11px exists only for digits and Latin text
+inside counters.
 
 | Token | Size / line height / weight | Use |
 |---|---|---|
@@ -178,19 +179,39 @@ below it. 11px exists only for digits and Latin text inside counters.
 | `t-h2` | Naskh · 1.375rem / 1.4 / 700 | Section title |
 | `t-body` | Naskh · `--fs-body` (fluid 15 → 17px) / 1.8 / 400 | Reading text: landing prose, lesson content |
 | `t-title` | Plex · 1.125rem / 1.5 / 600 | Card title, dialog title |
-| `t-ui` | Plex · 0.875rem / 1.6 / 500 | Controls, list rows, form values |
-| `t-label` | Plex · 0.8125rem / 1.5 / 500 | Field labels, tabs, chips |
-| `t-caption` | Plex · 0.75rem / 1.5 / 400 | Hints, timestamps, metadata |
-| `t-eyebrow` | Plex · 0.8125rem / 1.4 / 600, `fg-accent`, no tracking | Label above a heading |
+| `t-ui` | Plex · 0.9375rem / 1.6 / 500 | Controls, list rows, form values |
+| `t-label` | Plex · 0.875rem / 1.5 / 500 | Field labels, tabs, chips |
+| `t-caption` | Plex · 0.8125rem / 1.5 / 400 (500 in light) | Hints, timestamps, metadata |
+| `t-eyebrow` | Plex · 0.875rem / 1.4 / 600, `fg-accent`, no tracking | Label above a heading |
 
 The sizes are in rem, so they follow the reader's browser font setting.
 `body` and `t-body` share one fluid value, `--fs-body`. That replaces the
 three px breakpoints (15/16/17) the rest of the scale used to ignore.
 
 The two smallest Tailwind steps are redefined to match: `text-2xs` becomes
-12px and `text-xs` becomes 13px. That's what `.admin-shell` already does. The
+13px and `text-xs` becomes 14px (12 and 13 before 2026-11-29). That's what `.admin-shell` already does. The
 override goes site-wide, and the scoped one is deleted. **Visible change to
 review:** the editor gets slightly less dense.
+
+**Readability pass (2026-11-29).** The editor was hard to read in light
+theme. Measured on the lessons page, 577 of 710 text runs were 12px or
+less, and the light theme set brown text on a saturated tan page. It passed
+WCAG, but brown on tan reads faint, and dark text on light looks thinner
+than the reverse. Changes:
+
+- The interface roles went up one step in both themes: `t-ui` 15px,
+  `t-label` and `t-eyebrow` 14px, `t-caption` 13px, `text-2xs` 13px,
+  `text-xs` 14px.
+- `t-caption` takes weight 500 in light theme.
+- Light surfaces went lighter and more neutral: card `#fffcf6`, page
+  `#f6f1e8`. Light text went a step darker: primary 16.2:1 on cards,
+  secondary 10.7:1, muted 8.3:1 (APCA Lc 102 / 94 / 88).
+- Light `success` and `warn` were darkened (`#2a5f34`, `#8a4a0e`): small
+  labels sat at 4.3:1 on the chrome.
+
+After: no text under 4.5:1 on that page in either theme, and 30 runs under
+13px, all of them old `text-[10px]`/`text-[11px]` sizes still waiting to
+migrate.
 
 ### 3.3 Numbers
 
