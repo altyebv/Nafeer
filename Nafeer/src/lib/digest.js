@@ -22,6 +22,7 @@ const LABEL = {
   'interview.edit':    'عدّل أسئلة المقابلة',
   'team.announce':     'نشر إعلاناً',
   'team.unannounce':   'حذف إعلاناً',
+  'team.welcome':      'رحّب بعضو جديد',
   'guide.edit':        'عدّل دليل المادة',
   'lead.away':         'غيّر وضع الغياب',
   'release.request':   'طلب نشر إصدار',
