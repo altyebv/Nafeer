@@ -58,6 +58,13 @@ const securityHeaders = [
 const nextConfig = {
   serverExternalPackages: ['mongoose'],
 
+  // The Open Graph cards (src/lib/og/render.js) read their fonts and art from
+  // disk by path, which file tracing can't see. Ship them with those routes.
+  outputFileTracingIncludes: {
+    '/opengraph-image': ['./assets/fonts/**', './public/share/join-wide.webp', './public/logo.png'],
+    '/contributor/[username]/opengraph-image': ['./assets/fonts/**', './public/share/join-wide.webp', './public/logo.png'],
+  },
+
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
