@@ -147,14 +147,25 @@ const ACTIONS = {
     if (!title || title.length > 120) return fail('العنوان مطلوب (120 حرفاً على الأكثر)');
     if (!text || text.length > 2000)  return fail('النص مطلوب (2000 حرف على الأكثر)');
 
+    // `to`: one member of the team, not the whole subject: the dashboard's
+    // «رحّب به». It lands on their dashboard like an assignment notice.
+    let to = null;
+    if (body.to != null) {
+      if (!OBJECT_ID.test(String(body.to))) return fail('العضو غير صالح');
+      to = await Contributor.findOne({ _id: body.to, subject: subjectId, status: 'approved' }).select('_id name').lean();
+      if (!to) return fail('ليس من فريقك', 404);
+      if (String(to._id) === String(user.id)) return fail('لا يمكنك الترحيب بنفسك');
+    }
+
     const a = await Announcement.create({
-      title, body: text, type: 'update', pinned: body.pinned === true,
+      title, body: text, type: to ? 'welcome' : 'update', pinned: !to && body.pinned === true,
       authorName: actor.name,
-      targetSubjects: [subjectId],
+      ...(to ? { targetContributorIds: [to._id] } : { targetSubjects: [subjectId] }),
       leadAuthorId: String(user.id),
     });
     after(() => recordAudit(actor, {
-      action: 'team.announce', subjectId, target: { kind: 'announcement', id: a._id, label: title },
+      action: to ? 'team.welcome' : 'team.announce', subjectId,
+      target: to ? { kind: 'contributor', id: to._id, label: to.name } : { kind: 'announcement', id: a._id, label: title },
     }));
     return ok({ id: String(a._id) });
   },
