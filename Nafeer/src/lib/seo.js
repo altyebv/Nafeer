@@ -59,6 +59,9 @@ export function pageMetadata({
   noindex = false,
   ogTitle,
   absoluteTitle = false,
+  // A route with its own card (contributor profiles) passes it here; every
+  // other route shares OG_IMAGE.
+  ogImage = OG_IMAGE,
 }) {
   const url        = absoluteUrl(path);
   const ogHeadline = ogTitle ?? `${title} — ${SITE_NAME}`;
@@ -84,14 +87,14 @@ export function pageMetadata({
       url,
       siteName: SITE_NAME,
       locale:   LOCALE,
-      images:   [OG_IMAGE],
+      images:   [ogImage],
     },
 
     twitter: {
       card:   'summary_large_image',
       title:  ogHeadline,
       description,
-      images: [OG_IMAGE],
+      images: [ogImage],
     },
   };
 }
