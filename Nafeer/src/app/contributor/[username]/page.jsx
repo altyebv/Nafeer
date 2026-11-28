@@ -63,6 +63,13 @@ export async function generateMetadata({ params }) {
     // that call, shared with the sitemap so the two can't contradict. A profile
     // that fails still renders for anyone following a link.
     noindex:     !isIndexableContributor(contributor),
+    // Their own card (./opengraph-image.js): the wide joining card.
+    ogImage: {
+      url:    `/contributor/${encodeURIComponent(contributor.username)}/opengraph-image`,
+      width:  1200,
+      height: 630,
+      alt:    `${contributor.name} — مساهم في بشير`,
+    },
   });
 }
 
