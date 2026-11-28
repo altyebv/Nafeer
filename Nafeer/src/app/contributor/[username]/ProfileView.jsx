@@ -10,6 +10,7 @@ import {
 import { SUBJECTS_CATALOG }              from '@/shared/curriculum';
 import { getEarnedBadges, TIERS }        from '@/lib/contributorBadges';
 import { ActivityGraph, Badge, Button, Card, EmptyState, Stat, cx } from '@/components/ui';
+import { ShareCardDialog }           from '@/components/profile/ShareCardDialog';
 
 // ─── /contributor/[username] ─────────────────────────────────────────────────
 // DS3: the public profile on role tokens and the shared Card/Stat/Badge. It
@@ -195,8 +196,16 @@ function ShareBtn() {
 export default function ProfileView({ profile, lessons = { wrote: [], contributed: [] } }) {
   const [activity, setActivity] = useState(null); // rich payload from /activity?username=
   const [teams,    setTeams]    = useState([]);
+  // The owner, recognised from the editor's localStorage note (no request),
+  // gets the share card; visitors only copy the link (docs/share-cards.md).
+  const [isOwner,  setIsOwner]  = useState(false);
+  const [cardOpen, setCardOpen] = useState(false);
 
   const username = profile.username;
+
+  useEffect(() => {
+    try { setIsOwner(!!username && localStorage.getItem('nafeer.me') === username); } catch { /* storage off */ }
+  }, [username]);
 
   useEffect(() => {
     if (!username) return;
@@ -282,6 +291,13 @@ export default function ProfileView({ profile, lessons = { wrote: [], contribute
                 </div>
               </div>
             </div>
+
+            {isOwner && (
+              <div>
+                <Button variant="primary" size="sm" icon={Share2} onClick={() => setCardOpen(true)}>شارك بطاقتك</Button>
+                <ShareCardDialog open={cardOpen} onClose={() => setCardOpen(false)} contributor={profile} />
+              </div>
+            )}
 
             {profile.bio && (
               <p className="read t-body leading-loose text-fg-muted border-r-2 border-line-accent pr-4">
