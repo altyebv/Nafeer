@@ -84,6 +84,19 @@ export function shapeForLead(c, { subjectId, roleName = null, now = new Date() }
   };
 }
 
+/**
+ * How many applicants wait on this subject's lead: first choice here, interview
+ * answered, no decision pending. A count for the dashboard's team card; the
+ * recruiting page (listApplicants) has the detail.
+ */
+export async function countAwaitingDecision(subjectId) {
+  await connectDB();
+  return Contributor.countDocuments({
+    status: 'pending', 'subjectsOfInterest.0': subjectId, pendingDecision: null, ...REAL_PEOPLE,
+    $or: [{ dynamicAnswersSubmittedAt: { $ne: null } }, { 'interviewAnswers.submittedAt': { $ne: null } }],
+  });
+}
+
 /** Pending applicants for a subject, split by whether it is their first choice. */
 export async function listApplicants(subjectId, now = new Date()) {
   await connectDB();
