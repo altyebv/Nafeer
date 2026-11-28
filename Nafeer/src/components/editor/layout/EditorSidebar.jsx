@@ -449,7 +449,7 @@ export function DesktopSidebar({ currentPage, contributor, isOpen, onToggle }) {
         {/* In expanded state: just sign-out (avatar+name are in the top block) */}
         {expanded && (
           <button
-            onClick={async () => { await fetch('/api/auth/signout', { method: 'POST' }); router.push('/'); }}
+            onClick={async () => { try { localStorage.removeItem('nafeer.me'); } catch {} await fetch('/api/auth/signout', { method: 'POST' }); router.push('/'); }}
             title="تسجيل الخروج"
             className="shrink-0 transition-all duration-150 rounded-lg flex items-center gap-2 px-3 py-1.5"
             style={{ color: textDim, background: 'transparent', fontSize: 11, fontFamily: 'var(--font-arabic, serif)' }}
@@ -464,7 +464,7 @@ export function DesktopSidebar({ currentPage, contributor, isOpen, onToggle }) {
         {/* Collapsed: just the icon */}
         {!expanded && (
           <button
-            onClick={async () => { await fetch('/api/auth/signout', { method: 'POST' }); router.push('/'); }}
+            onClick={async () => { try { localStorage.removeItem('nafeer.me'); } catch {} await fetch('/api/auth/signout', { method: 'POST' }); router.push('/'); }}
             title="تسجيل الخروج"
             className="flex items-center justify-center transition-colors"
             style={{ width: 30, height: 30, color: textDim }}
@@ -628,7 +628,7 @@ export function MobileBottomNav({ currentPage, contributor, moreOpen, onToggleMo
                     )}
                   </div>
                   <button
-                    onClick={async () => { await fetch('/api/auth/signout', { method: 'POST' }); router.push('/'); }}
+                    onClick={async () => { try { localStorage.removeItem('nafeer.me'); } catch {} await fetch('/api/auth/signout', { method: 'POST' }); router.push('/'); }}
                     className="flex items-center justify-center rounded-lg transition-colors"
                     style={{ width: 38, height: 38, color: textDim }}
                     onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--danger)'; }}
