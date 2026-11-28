@@ -29,6 +29,8 @@ const EXCLUDE = [
   'lib/math/',                      // Arabic-Indic digits are subject notation there
   'lib/email/',                     // email clients need inline hex; no CSS variables
   'app/opengraph-image.js',         // Satori renders it; no CSS variables
+  'lib/shareCard/',                 // paints a canvas image; the card's colours are the art's
+  'lib/og/',                        // draws the Open Graph JPEGs with sharp; same reason
   'lib/format.js',                  // the one place toLocaleString is allowed
 ];
 
