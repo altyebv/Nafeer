@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useBlockFocus } from '@/store/blockFocusStore';
 import { useShallow } from 'zustand/react/shallow';
 import { Check, CircleDot, Lightbulb, MapPin, Pencil, X } from 'lucide-react';
 import { useDataStore } from '@/store/dataStore';
@@ -60,6 +61,7 @@ export default function CheckpointEditor({
   onCreated,         // (questionId) — the block now names it
   onPlace,           // unplaced only: give it a block, so it can be moved
   onRemove,          // unplaced only: delete the question
+  editKey = null,    // its key in the one-open-block store; none: opens on its own
 }) {
   const { sections, concepts, addQuestion, updateQuestion } = useDataStore(useShallow((s) => ({
     sections: s.sections, concepts: s.concepts, addQuestion: s.addQuestion, updateQuestion: s.updateQuestion,
@@ -68,15 +70,30 @@ export default function CheckpointEditor({
   const section = sections.find((s) => s.id === sectionId);
   const sectionConceptIds = section?.conceptIds || [];
 
-  const [editing, setEditing] = useState(!question);
+  // Open while it is the lesson's one open block (`editKey`, store/
+  // blockFocusStore.js), else on its own. Closed because another block opened,
+  // it keeps an unsaved draft: the form resets only when nothing is unsaved.
+  const focused = useBlockFocus((s) => !!editKey && s.activeId === editKey);
+  const [ownEditing, setOwnEditing] = useState(!question);
+  const editing = editKey ? focused : ownEditing;
+  const setEditing = (open) => {
+    if (!editKey) return setOwnEditing(open);
+    const focus = useBlockFocus.getState();
+    return open ? focus.open(editKey) : focus.close(editKey);
+  };
+  const dirty = useRef(false);
   const [form, setForm] = useState(() => draftFrom(question, sectionConceptIds));
   const [tried, setTried] = useState(false);
 
-  const set = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const set = (patch) => { dirty.current = true; setForm((f) => ({ ...f, ...patch })); };
   const saved = checkpointForSave(form);
   const issues = checkpointIssues({ ...saved, sectionId });
 
-  const startEdit = () => { setForm(draftFrom(question, sectionConceptIds)); setTried(false); setEditing(true); };
+  const startEdit = () => {
+    if (!dirty.current) { setForm(draftFrom(question, sectionConceptIds)); setTried(false); }
+    setEditing(true);
+  };
+  const cancel = () => { dirty.current = false; setEditing(false); };
 
   const save = () => {
     setTried(true);
@@ -93,6 +110,7 @@ export default function CheckpointEditor({
       onCreated?.(id);
       if (subjectId) syncQuestion(id, subjectId).catch(() => {});
     }
+    dirty.current = false;
     setEditing(false);
   };
 
@@ -101,6 +119,17 @@ export default function CheckpointEditor({
     updateQuestion(question.id, { isCheckpoint: false, sectionId: null });
     if (subjectId) syncQuestion(question.id, subjectId).catch(() => {});
   };
+
+  // Not written yet while another block is open: one line that opens it again.
+  if (!editing && !question) {
+    return (
+      <button type="button" onClick={startEdit} dir="rtl"
+        className="w-full flex items-center gap-2 px-4 py-3 rounded-card border border-dashed border-line-accent bg-raised t-label text-fg-accent hover:bg-hover transition-colors">
+        <CircleDot size={14} aria-hidden="true" />
+        {dirty.current ? 'نقطة تحقق لم تُحفظ بعد — تابع كتابتها' : 'نقطة تحقق جديدة — اضغط لكتابة سؤالها'}
+      </button>
+    );
+  }
 
   if (!editing && question) {
     return (
@@ -221,7 +250,7 @@ export default function CheckpointEditor({
 
       <div className="flex items-center gap-2">
         <Button variant="primary" size="sm" onClick={save}>{question ? 'حفظ التعديل' : 'إنشاء نقطة التحقق'}</Button>
-        {question && <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>إلغاء</Button>}
+        {question && <Button variant="ghost" size="sm" onClick={cancel}>إلغاء</Button>}
       </div>
     </div>
   );
