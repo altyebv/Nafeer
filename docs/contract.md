@@ -153,6 +153,40 @@ In Nafeer it is not a separate block to add: it is the image block with its
 editor reads `markers`, or `pins` when restored from the app's files, and
 always writes `markers` (dropping `pins`).
 
+**Areas (since 2026-11-29; model only, the editor and drawing follow).** A
+marker may also be an area that highlights a region. It has
+`"kind": "area"` and a `shape`:
+
+```json
+{ "id": "mk_…", "kind": "area", "shape": "ellipse", "x": 0.53, "y": 0.47, "w": 0.25, "h": 0.37, "label": "النواة", "description": "…" }
+{ "id": "mk_…", "kind": "area", "shape": "rect",    "x": 0.73, "y": 0.71, "w": 0.14, "h": 0.1,  "label": "…", "description": "…" }
+{ "id": "mk_…", "kind": "area", "shape": "lasso",   "points": [{ "x": 0.3, "y": 0.6 }, …], "x": 0.4, "y": 0.69, "label": "…", "description": "…" }
+```
+
+- A marker with no `kind` is a point, as every marker before areas.
+- Every value is 0–1 of the picture's width (x, w) or height (y, h) from its
+  top-left. Area values are rounded to 4 decimals.
+- `ellipse` / `rect`: `x, y` is the centre, `w, h` the full size. It is drawn
+  unrotated, and the whole box lies on the picture. A circle or square is
+  just one whose `w × width = h × height`.
+- `lasso`: a closed outline of 3–64 points, with no repeated closing point.
+  `x, y` is a point inside it where the label goes, computed by Nafeer
+  (`lassoLabelPoint`).
+- `x, y` is always the marker's **anchor**: a pin drawn there is true. That
+  is the rule for readers: **a kind or shape you don't draw yet is shown as a
+  pin at `x, y`, with its label and description**, never dropped. Basheer
+  does exactly that today without a change, because `parseImagePins` reads
+  only `id, x, y, label, description` and ignores the rest; it shows the
+  number at the area's anchor and loses only the outline.
+- Any later kind must carry an `x, y` for which the same holds.
+- Nafeer checks and repairs all of this in one place,
+  `sanitiseMarkers` (`src/lib/markerUtils.js`, tested in
+  `tests/markerUtils.test.js`). An area it can't draw becomes a point with
+  the same id, anchor and words.
+- Label-the-pins questions published as `FIGURE` PIN (G7) send each marker's
+  anchor as its pin, so an area becomes a pin at its anchor there too. The
+  outline isn't sent until the app's `FigureCard` can draw it.
+
 ### EXAMPLE
 `{ "interactive": true, "steps": [ "…", { "text": "…", "predict": { "choices": ["right", "wrong", …], "answer": 0 } } ] }`.
 A step is a string, or an object when the student predicts it first. A

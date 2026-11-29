@@ -167,7 +167,8 @@ Each phase ends at a review gate with the owner before the next starts.
 ## 5. Not in this version
 
 - More than one target in a find-it question, and freeform regions
-  (polygons) instead of circles.
+  (polygons) instead of circles. Markers can now be areas (§7), but find-it
+  targets stay a point and a radius for now.
 - Pins in a lesson's demonstration that ask something. Lessons keep their
   explain-only interactive images; a question about the picture is a
   checkpoint question.
@@ -229,3 +230,54 @@ the plan above.
 - The demo's `ImageMarkerQuestion` (`components/demo/screens/QuizBankScreen.jsx`)
   is unchanged: it draws an SVG placeholder, not a real image.
 - The quiz bank's question list shows no marker thumbnail yet.
+
+## 7. Areas (K1, 29 November 2026)
+
+Besides points, a marker can be an **area** that highlights a region: a
+circle that stretches into an oval, a square that stretches into a rectangle,
+or a freeform lasso. The design, agreed with the owner, is on the review
+canvas "Interactive images: arrows and areas". Arrows were dropped: pins
+covering the picture is a Basheer drawing problem, handled there separately.
+
+**Shape** (`src/lib/markerUtils.js`)
+
+```js
+{ id, x, y, label, description }                                     // point: no kind
+{ id, kind: 'area', shape: 'ellipse' | 'rect', x, y, w, h, label, description }
+{ id, kind: 'area', shape: 'lasso', points: [{ x, y }, …], x, y, label, description }
+```
+
+- `x, y` is always the anchor: the point, an ellipse or rect's centre, or a
+  label point inside a lasso (computed, never typed). A reader that doesn't
+  know areas draws a pin there (`docs/contract.md`, INTERACTIVE_IMAGE).
+- `w, h` are fractions of the width and height, so a circle on a non-square
+  picture has `w ≠ h`.
+- Limits (`AREA_LIMITS`): `w` and `h` at least 0.02; a lasso has 3–64
+  points, and a drawn stroke is smoothed to 48 (`simplifyStroke`).
+- Every other field (`answer`, say) works as on a point.
+
+**sanitiseMarkers**, the one place a marker is checked
+
+| Input | Result |
+|-------|--------|
+| no `kind` | unchanged |
+| ellipse / rect | rounded to 4 decimals; size capped at 1; centre held so the box stays on the picture |
+| ellipse / rect with no size, or `w`/`h` < 0.02 | a point with the same id, anchor and words |
+| lasso | points clamped, rounded, repeats and a closing point dropped, thinned to 64; anchor recomputed |
+| lasso with < 3 points or no area | a point |
+| area of an unknown `shape` | a point |
+| a `kind` it doesn't know | left as it is |
+
+**Geometry helpers**: `areaContains(marker, p)` (hit test),
+`markerBounds(marker)`, `lassoLabelPoint(points)`, `pointInPolygon`,
+`simplifyStroke(stroke)`.
+
+**Phases**, each ending at a review gate:
+
+- K1 model, sanitiser, helpers, tests and these docs. Done.
+- K2 drawing: an SVG layer in `MarkedImage` and the editor canvas.
+- K3 editing: the toolbar (تحديد، نقطة، دائرة، مربع، رسم حر), drawing,
+  moving, resizing and deleting by mouse, touch and keyboard. Label
+  questions get areas too.
+- K4 Basheer draws areas natively. That is a change to the Basheer repo, so
+  ask first.

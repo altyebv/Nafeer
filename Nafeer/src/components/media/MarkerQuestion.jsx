@@ -4,7 +4,7 @@ import { RotateCcw } from 'lucide-react';
 import { Button, cx } from '@/components/ui';
 import { formatNumber } from '@/lib/format';
 import { gradeLabels, gradeLocate, markerBank, LOCATE_RADIUS } from '@/lib/markerQuestion';
-import { MarkerPin } from './MarkerPin';
+import { MarkerPin, MarkerAreas } from './MarkerPin';
 
 // ─── MarkerQuestion ───────────────────────────────────────────────────────────
 // A marker question as the student answers it (docs/question-markers.md):
@@ -65,6 +65,9 @@ function LabelQuestion({ q, onResult, seed }) {
   return (
     <div className="flex flex-col gap-4">
       <Picture q={q}>
+        <MarkerAreas markers={markers} activeId={result ? null : active}
+          toneOf={result ? (m) => (result.perPin[m.id] ? 'success' : 'danger') : undefined}
+          shapeProps={result ? undefined : (m) => ({ onClick: () => setActive(m.id) })} />
         {markers.map((m, i) => (
           <MarkerPin key={m.id} marker={{ ...m, label: '' }} index={i} active={!result && m.id === active}
             tone={result ? (result.perPin[m.id] ? 'success' : 'danger') : undefined}
