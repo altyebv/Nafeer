@@ -12,8 +12,10 @@ module.exports = {
       // This used to be an override scoped to `.admin-shell`; it is now the
       // scale itself (docs/design-system.md §3.2).
       fontSize: {
-        '2xs': ['0.75rem',   { lineHeight: '1.125rem' }],
-        xs:    ['0.8125rem', { lineHeight: '1.25rem' }],
+        // A step up on 2026-11-29, with the t-* roles (globals.css): Arabic
+        // at 12px was too small to read comfortably.
+        '2xs': ['0.8125rem', { lineHeight: '1.25rem' }],
+        xs:    ['0.875rem',  { lineHeight: '1.375rem' }],
       },
       fontFamily: {
         arabic:  ['Noto Naskh Arabic', 'serif'],

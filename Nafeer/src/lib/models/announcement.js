@@ -24,7 +24,8 @@ const AnnouncementSchema = new mongoose.Schema(
     // Visual weight / icon treatment on the dashboard
     type: {
       type:    String,
-      enum:    ['info', 'update', 'warning', 'milestone'],
+      // 'welcome': a lead's note to one newcomer (api/lead/team, announce with `to`).
+      enum:    ['info', 'update', 'warning', 'milestone', 'welcome'],
       default: 'info',
     },
 

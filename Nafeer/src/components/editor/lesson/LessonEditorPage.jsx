@@ -48,6 +48,7 @@ import { arCount, changesLabel as changesLabelShort, formatNumber } from '@/lib/
 import { SECTION_KIND_CONFIG } from '@/shared/constants';
 import { rememberLessonOpened } from '@/lib/lessonReadiness';
 import { checkpointIssues, sectionWithRecall } from '@/lib/checkpoints';
+import { useBlockFocus } from '@/store/blockFocusStore';
 
 const SCAFFOLD_TITLE_RE = /^الدرس\s+\d+$/;
 // Whether the content tab shows the phone beside it — a per-browser choice.
@@ -132,6 +133,9 @@ export default function LessonEditorPage({
   }, [lessonId]);
   // Feeds the lessons list's «تابع من حيث توقفت» strip — browser only.
   useEffect(() => { if (lessonId) rememberLessonOpened(lessonId); }, [lessonId]);
+  // One block open at a time (store/blockFocusStore.js); leaving the lesson
+  // closes it, so the next lesson opens its own first empty block.
+  useEffect(() => () => useBlockFocus.getState().reset(), [lessonId]);
   const toggleLivePreview = () => {
     if (!window.matchMedia('(min-width: 1280px)').matches) { setShowPreview(true); return; }
     setLivePreview((on) => {

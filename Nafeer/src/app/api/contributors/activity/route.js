@@ -6,6 +6,7 @@ import { ContributorActivity } from '@/lib/models/ContributorActivity';
 import { PUBLIC_FILTER } from '@/lib/api/contributors';
 import { computeContributorScore } from '@/lib/contributorScore';
 import { bucketActivity, summarizeActivity, dayKey, shiftKey } from '@/lib/activity';
+import { subjectWeek } from '@/lib/subjectWeek';
 
 const DAY_MS = 86_400_000;
 
@@ -97,9 +98,11 @@ export async function GET(request) {
 
     const WINDOW = 112; // 16 weeks
     const since = new Date(Date.now() - (WINDOW + 1) * DAY_MS);
-    const [docs, contributor] = await Promise.all([
+    const [docs, contributor, team] = await Promise.all([
       ContributorActivity.find({ contributorId: user.id, createdAt: { $gte: since } }, 'createdAt type').lean(),
       Contributor.findById(user.id, 'stats').lean(),
+      // The subject's week for «نبنيها معاً» (lib/subjectWeek.js): same request.
+      subjectWeek(user.subject, user.id).catch(() => null),
     ]);
 
     const days = trimDays(bucketActivity(docs), todayKey, WINDOW);
@@ -109,6 +112,7 @@ export async function GET(request) {
         days,
         summary: summarizeActivity(days, todayKey, WINDOW),
         stats:   contributor?.stats || null,
+        team,
       },
     });
   } catch (err) {

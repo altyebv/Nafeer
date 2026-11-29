@@ -236,17 +236,22 @@
        surfaces (now mid → lightest). Text slots are tuned against the
        --ink-900 card (#f8f2e6).
     ────────────────────────────────────────────────────────────────────────── */
-    --ink-50:  28 20 8;
-    --ink-100: 42 31 15;
-    --ink-200: 51 38 15;      /* primary text     — 13.1:1 on ink-900 */
-    --ink-300: 74 55 23;
-    --ink-400: 94 71 32;      /* secondary text   —  7.4:1 */
-    --ink-500: 102 78 36;     /* muted text  — 5.3:1 on the page, 6.9:1 on cards */
-    --ink-600: 102 78 36;     /* = 500, see the dark ramp */
-    --ink-700: 192 168 120;   /* strong border */
-    --ink-800: 217 200 164;   /* border, hover surface */
-    --ink-900: 248 242 230;   /* card surface */
-    --ink-950: 236 224 203;   /* page surface */
+    /* 2026-11-29 readability pass: brown text on tan read faint even where it
+       passed AA, so the surfaces went lighter and more neutral (cards near
+       white, the page a soft cream) and the text a step darker. APCA on the
+       card / the page: primary Lc 102 / 95, secondary 94 / 87, muted 88 / 81
+       (were 94 / 84, 82 / 72, 80 / 70). */
+    --ink-50:  20 14 6;
+    --ink-100: 30 22 10;
+    --ink-200: 38 29 16;      /* primary text     — 16.2:1 on ink-900 */
+    --ink-300: 58 45 24;
+    --ink-400: 74 58 34;      /* secondary text   — 10.7:1 */
+    --ink-500: 92 74 46;      /* muted text  — 7.5:1 on the page, 8.3:1 on cards */
+    --ink-600: 92 74 46;      /* = 500, see the dark ramp */
+    --ink-700: 196 178 142;   /* strong border */
+    --ink-800: 226 215 194;   /* border, hover surface */
+    --ink-900: 255 252 246;   /* card surface — near white */
+    --ink-950: 246 241 232;   /* page surface — soft cream */
 
     /* ── Accent ramp (light) ─────────────────────────────────────────────────
        Darkened relative to dark mode so accent text clears AA on cream and
@@ -264,7 +269,7 @@
     --sand-900: 238 222 194;  /* dim accent wash */
 
     /* ── Editor chrome (light) ───────────────────────────────────────────── */
-    --chrome-bg:           #faf5eb;
+    --chrome-bg:           #fbf8f2;
     --chrome-border:       rgb(var(--ink-700) / 0.45);
     --chrome-panel:        rgb(255 255 255 / 0.55);
     --chrome-panel-hover:  rgb(var(--sand-500) / 0.10);
@@ -276,10 +281,10 @@
        Darkened so each clears AA as text on the cream page and cream cards.
     ────────────────────────────────────────────────────────────────────────── */
     /* Closest pair ΔE 0.119; all ≥ 5.1:1 on the cream card. */
-    --success:        #2f6b3a;
+    --success:        #2a5f34;   /* darkened 2026-11-29: small labels sat at 4.3:1 on the chrome */
     --success-surface: rgb(47 107 58 / 0.10);
     --success-border:  rgb(47 107 58 / 0.28);
-    --warn:           #9c5410;
+    --warn:           #8a4a0e;
     --warn-surface:    rgb(156 84 16 / 0.10);
     --warn-border:     rgb(156 84 16 / 0.28);
     --danger:         #9e1f4a;
@@ -371,12 +376,17 @@
   .t-body    { font-family: var(--font-arabic); font-size: var(--fs-body); line-height: 1.8; font-weight: 400; }
   /* Interface roles — IBM Plex Sans Arabic: controls, labels, metadata. */
   .t-title   { font-family: var(--font-ui); font-size: 1.125rem;  line-height: 1.5; font-weight: 600; }
-  .t-ui      { font-family: var(--font-ui); font-size: 0.875rem;  line-height: 1.6; font-weight: 500; }
-  .t-label   { font-family: var(--font-ui); font-size: 0.8125rem; line-height: 1.5; font-weight: 500; }
-  .t-caption { font-family: var(--font-ui); font-size: 0.75rem;   line-height: 1.5; font-weight: 400; }
+  /* One step up on 2026-11-29 (15 / 14 / 13 px, were 14 / 13 / 12): Arabic at
+     12px was the main reason the editor read hard, in either theme. */
+  .t-ui      { font-family: var(--font-ui); font-size: 0.9375rem; line-height: 1.6; font-weight: 500; }
+  .t-label   { font-family: var(--font-ui); font-size: 0.875rem;  line-height: 1.5; font-weight: 500; }
+  .t-caption { font-family: var(--font-ui); font-size: 0.8125rem; line-height: 1.5; font-weight: 400; }
+  /* Dark text on a light ground looks thinner than the reverse; small text
+     takes medium weight in light to read the same as it does in dark. */
+  :root[data-theme="light"] .t-caption { font-weight: 500; }
   /* The label above a heading. Replaces mono + tracking-widest, which broke
      Arabic letter joins. */
-  .t-eyebrow { font-family: var(--font-ui); font-size: 0.8125rem; line-height: 1.4; font-weight: 600; color: var(--fg-accent); letter-spacing: normal; }
+  .t-eyebrow { font-family: var(--font-ui); font-size: 0.875rem; line-height: 1.4; font-weight: 600; color: var(--fg-accent); letter-spacing: normal; }
   @media (min-width: 640px) {
     .t-h1 { font-size: 2rem; }
   }

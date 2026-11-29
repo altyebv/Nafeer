@@ -18,6 +18,7 @@ import { useUndoStore } from '@/store/undoStore';
 import { ConflictCard, UnsavedBar, UnsavedDot, useConflict } from '@/components/editor/lesson/SyncMarks';
 import CheckpointEditor from '@/components/editor/blocks/CheckpointEditor';
 import { unplacedCheckpoints } from '@/lib/checkpoints';
+import { useBlockFocus } from '@/store/blockFocusStore';
 import { useAtlasSync } from '@/hooks/useAtlasSync';
 
 // ─── SectionEditor ────────────────────────────────────────────────────────────
@@ -116,7 +117,10 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
     if (menu?.mode === 'replace') {
       updateBlock(menu.blockId, { type, metadata: BLOCK_TYPE_CONFIG[type]?.defaultMeta ?? null });
     } else {
-      addBlock({ sectionId: section.id, type, content: '', conceptRef: null });
+      // A new block opens for editing, closing whichever was open.
+      const id = `block_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      addBlock({ id, sectionId: section.id, type, content: '', conceptRef: null });
+      useBlockFocus.getState().open(id);
     }
     setMenu(null);
   };
@@ -286,7 +290,7 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
             <DragOverlay dropAnimation={{ duration: 180, easing: 'ease' }}>
               {activeBlock && (
                 <div className="opacity-90 shadow-overlay rounded-card ring-1 ring-line-accent pointer-events-none">
-                  <BlockEditor block={activeBlock} subjectId={subjectId} dragHandleProps={{}}
+                  <BlockEditor block={activeBlock} subjectId={subjectId} dragHandleProps={{}} overlay
                     lessonId={lessonId} unitId={unitId} sectionId={section.id} />
                 </div>
               )}
@@ -295,7 +299,7 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
 
           {unplaced.map((q) => (
             <div key={q.id} data-sync-id={q.id}>
-              <CheckpointEditor question={q} placed={false} sectionId={section.id}
+              <CheckpointEditor question={q} placed={false} sectionId={section.id} editKey={`q:${q.id}`}
                 lessonId={lessonId} unitId={unitId} subjectId={subjectId}
                 onPlace={() => placeCheckpoint(q)} onRemove={() => removeCheckpoint(q)} />
             </div>
