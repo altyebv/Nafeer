@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useBlockFocus } from '@/store/blockFocusStore';
 import { useDataStore } from '@/store/dataStore';
 import { useShallow } from 'zustand/react/shallow';
 import { BLOCK_TYPE_CONFIG, HIGHLIGHT_STYLES, HEADING_LEVELS } from '@/shared/constants';
@@ -228,7 +229,8 @@ function BlockToolbar({ config, dragHandleProps, onEdit, canMoveUp, canMoveDown,
   );
 }
 
-export default function BlockEditor({ block, subjectId, dragHandleProps, lessonId, unitId, sectionId, canMoveUp, canMoveDown, onMove, onDuplicate }) {
+// `overlay`: the copy drawn under the pointer while dragging; always a preview.
+export default function BlockEditor({ block, subjectId, dragHandleProps, lessonId, unitId, sectionId, canMoveUp, canMoveDown, onMove, onDuplicate, overlay = false }) {
   const { concepts, updateBlock } = useDataStore(
     useShallow((s) => ({ concepts: s.concepts, updateBlock: s.updateBlock })),
   );
@@ -238,12 +240,17 @@ export default function BlockEditor({ block, subjectId, dragHandleProps, lessonI
   const isQuestion = block.type === 'QUESTION';
   const isDivider = block.type === 'DIVIDER';
 
-  // Empty blocks open in edit mode; filled blocks open in preview
-  const [isEditing, setIsEditing] = useState(() => {
-    if (isDivider) return false;
-    if (isQuestion) return !block.content;
-    return !block.content?.trim();
-  });
+  // One block is open at a time (store/blockFocusStore.js): opening this one
+  // closes the other. An empty block opens on load if nothing else is open.
+  const isEditing = useBlockFocus((s) => !overlay && !isDivider && s.activeId === block.id);
+  const openEdit  = () => useBlockFocus.getState().open(block.id);
+  const closeEdit = () => useBlockFocus.getState().close(block.id);
+  useEffect(() => {
+    if (overlay || isDivider) return;
+    if (isQuestion ? !block.content : !block.content?.trim()) useBlockFocus.getState().claimIfFree(block.id);
+    // On mount only: later edits do not re-open it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const update = (patch) => updateBlock(block.id, patch);
   const patchMeta = (patch) => update({ metadata: { ...(block.metadata || {}), ...patch } });
@@ -260,7 +267,7 @@ export default function BlockEditor({ block, subjectId, dragHandleProps, lessonI
       <div className="relative group/block">
         <BlockToolbar config={config} dragHandleProps={dragHandleProps} canMoveUp={canMoveUp} canMoveDown={canMoveDown}
           onMove={onMove} onDelete={handleDelete} />
-        <CheckpointBlock block={block} update={update} subjectId={subjectId} lessonId={lessonId} unitId={unitId} sectionId={sectionId} />
+        <CheckpointBlock block={block} update={update} subjectId={subjectId} lessonId={lessonId} unitId={unitId} sectionId={sectionId} overlay={overlay} />
       </div>
     );
   }
@@ -273,13 +280,13 @@ export default function BlockEditor({ block, subjectId, dragHandleProps, lessonI
       <div className="relative group/block">
 
         <BlockToolbar config={config} dragHandleProps={dragHandleProps} concept={linkedConcept}
-          onEdit={isDivider ? null : () => setIsEditing(true)} canMoveUp={canMoveUp} canMoveDown={canMoveDown}
+          onEdit={isDivider ? null : openEdit} canMoveUp={canMoveUp} canMoveDown={canMoveDown}
           onMove={onMove} onDuplicate={onDuplicate} onDelete={handleDelete} />
 
         {/* Block content — click to edit (except dividers) */}
         <div
           className={isDivider ? undefined : 'cursor-pointer'}
-          onClick={() => !isDivider && setIsEditing(true)}
+          onClick={() => !isDivider && openEdit()}
         >
           {preview ?? (
             <div className="px-4 py-4 text-center">
@@ -326,7 +333,7 @@ export default function BlockEditor({ block, subjectId, dragHandleProps, lessonI
         {/* Done — collapse back to preview (not shown for dividers) */}
         {!isDivider && (
           <button
-            onClick={() => setIsEditing(false)}
+            onClick={closeEdit}
             className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-sand-900/30 text-sand-400 border border-sand-800/40 hover:bg-sand-800/30 text-xs font-arabic transition-colors"
           >
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -727,7 +734,7 @@ function MediaBlockEditor({ block, update, subjectId }) {
 // ─── CheckpointBlock ──────────────────────────────────────────────────────────
 // Its content is the question's id (lib/checkpoints.js). Kept apart so that
 // only checkpoint blocks follow the question list.
-function CheckpointBlock({ block, update, subjectId, lessonId, unitId, sectionId }) {
+function CheckpointBlock({ block, update, subjectId, lessonId, unitId, sectionId, overlay }) {
   const questionId = blockQuestionId(block);
   const question = useDataStore((s) => s.questions.find((q) => q.id === questionId && q.isCheckpoint)) || null;
 
@@ -745,6 +752,7 @@ function CheckpointBlock({ block, update, subjectId, lessonId, unitId, sectionId
   return (
     <CheckpointEditor key={question?.id || 'new'} question={question} sectionId={sectionId}
       lessonId={lessonId} unitId={unitId} subjectId={subjectId}
+      editKey={overlay ? null : block.id}
       onCreated={(id) => update({ content: id })} />
   );
 }
