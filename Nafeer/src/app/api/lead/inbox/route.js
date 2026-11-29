@@ -18,7 +18,8 @@ export async function GET(request) {
     // the dashboard's team card can say so without a request of its own.
     const [inbox, applicants] = await Promise.all([
       getLeadInbox(subjectId, user.role === 'admin' ? null : user.id),
-      leadCan(user, 'canDecideApplicants', subjectId) ? countAwaitingDecision(subjectId) : null,
+      // Extra, not essential: a failed count hides the line, never the inbox.
+      leadCan(user, 'canDecideApplicants', subjectId) ? countAwaitingDecision(subjectId).catch(() => null) : null,
     ]);
     return ok({ ...inbox, applicants });
   } catch (e) {
