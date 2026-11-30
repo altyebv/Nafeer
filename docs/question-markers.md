@@ -281,3 +281,76 @@ covering the picture is a Basheer drawing problem, handled there separately.
   questions get areas too.
 - K4 Basheer draws areas natively. That is a change to the Basheer repo, so
   ask first.
+
+## 8. Lines and colours (K5, 30 November 2026)
+
+Markers could cover the thing they label. The owner chose a textbook fix:
+a small dot stays on the point and the number sits beside it, with a line
+to it, where the author puts it. Areas also get colours, for maps and
+colour-coding. Designs: the review canvas, Markers page, rows "round 3" and
+"Areas in colour". The data rules are in `docs/contract.md`
+(INTERACTIVE_IMAGE, "Callouts and area colours"); Basheer builds to the same
+text.
+
+**Shape**
+
+```js
+{ id, x, y, label, description, callout: { x, y } }                 // a point with a line
+{ id, kind: 'area', shape, …, color: 'green', callout: { x, y } }    // an area
+```
+
+- `callout` is where the number (an area: its chip) is drawn, 0–1 like
+  `x, y`. The line ends on the point, or where the straight line from the
+  callout to an area's anchor first meets its outline (`calloutLineEnd`).
+- `color` is one of `AREA_COLORS` (amber, red, green, blue, purple, teal,
+  brown, gray), areas only. Amber is the default and is stored by leaving
+  `color` out. Nafeer draws the shades from `--area-<name>` in
+  `globals.css`; amber areas keep the accent look they had before.
+
+**sanitiseMarkers**
+
+| Input | Result |
+|-------|--------|
+| `callout` without finite `x` and `y` | dropped |
+| `callout` off the picture | clamped to 0–1, rounded to 4 decimals; only `x, y` kept |
+| `callout` closer than 0.03 to the anchor in both x and y | dropped |
+| an area's  inside the area | dropped |
+| `color` on a point (or an area that became one) | dropped |
+| `color` unknown, a hex value, or `amber` | dropped (amber) |
+| a `kind` it doesn't know | callout and colour left as they are |
+
+It stays idempotent: sanitising twice changes nothing. `moveMarker` and
+`resizeArea` keep a callout where it is (it is the author's spot) unless
+the moved marker would then make it invalid, when they drop it.
+
+**Helpers** (`src/lib/markerUtils.js`): `calloutValid`, `placeCallout`
+(sets or removes one, dropping what is invalid), `calloutLineEnd`,
+`defaultCallout`, `calloutHandle`, `areaColor`, `CALLOUT_LIMITS`,
+`AREA_COLORS`.
+
+**Editor** (`ImageMarkerEditor`, lesson images and reference pins only):
+
+- The selected marker's panel has a switch, "خط يشير للعلامة", off by
+  default. On: the number goes 12% of the picture beyond the marker (an
+  area: beyond its outline), toward the picture edge nearest the anchor,
+  kept on the picture; if that edge leaves no room, the next edge is tried.
+  Off: the callout is removed.
+- On the picture, a marker with a line shows its number at the callout;
+  drag the number to move it (mouse and touch). Dragging the marker moves
+  only the marker. Dropping the number back on its point (within 0.03) or
+  inside its area removes the line, and the switch follows.
+- Fast path: a selected marker without a line shows a small handle on its
+  edge ("اسحب لعمل خط"; beside a point's dot). Drag it out to put the
+  number where it is dropped; a tap or Enter puts it at the usual place.
+- Keyboard: with the number focused, arrows move it 1% (Shift 5%), hopping
+  over its marker; Delete removes the line.
+- An area's panel has eight swatches (كهرماني، أحمر، أخضر، أزرق، بنفسجي،
+  فيروزي، بني، رمادي). While an area tool is on, the toolbar shows them too:
+  new areas take the last colour picked.
+- A number being dragged is held by the editor and written on release: the
+  block sanitises its markers on every render, which would drop it while it
+  passes over its marker.
+
+**Not yet**: label-the-pins and find-it questions get no lines or colours
+(the controls are hidden there), and `FIGURE` PIN data still sends anchors
+only, until Basheer's FigureCard draws them.
