@@ -619,3 +619,28 @@ summary:focus-visible,
 /* The admin dashboard's scoped type lift and mono/tracking fix used to live
    here under `.admin-shell`. Both are now site-wide, in tailwind.config.js
    (fontSize, fontFamily.mono, letterSpacing). */
+
+/* Area colours (docs/question-markers.md §8). Content stores a name, never a
+   value; these are the shades of docs/contract.md, a darker one on the cream
+   page and a lighter one on the dark page. MarkerAreas reads --area-<name>. */
+:root,
+[data-theme="dark"] {
+  --area-amber:  #FBBF24;
+  --area-red:    #F87171;
+  --area-green:  #4ADE80;
+  --area-blue:   #60A5FA;
+  --area-purple: #C084FC;
+  --area-teal:   #2DD4BF;
+  --area-brown:  #D6A06A;
+  --area-gray:   #A8A29E;
+}
+:root[data-theme="light"] {
+  --area-amber:  #D97706;
+  --area-red:    #DC2626;
+  --area-green:  #15803D;
+  --area-blue:   #1D4ED8;
+  --area-purple: #7E22CE;
+  --area-teal:   #0F766E;
+  --area-brown:  #92400E;
+  --area-gray:   #57534E;
+}
