@@ -2,7 +2,7 @@
 import { forwardRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { cx } from '@/components/ui';
-import { isArea, markerBounds } from '@/lib/markerUtils';
+import { isArea, markerBounds, areaColor, calloutLineEnd, DEFAULT_AREA_COLOR } from '@/lib/markerUtils';
 
 // ─── MarkerPin / MarkedImage ──────────────────────────────────────────────────
 // The one way a marker is drawn — the lesson editor, its previews and the
@@ -19,6 +19,10 @@ import { isArea, markerBounds } from '@/lib/markerUtils';
 // pins; its MarkerPin is only the label chip, centred on the area's anchor,
 // with no dot.
 //
+// A marker with a `callout` (docs/question-markers.md §8) has its number (an
+// area: its chip) at the callout, a line from there to the point, or to where
+// it first meets the area's outline, and a small dot where the line ends.
+//
 // The image must fill its box exactly (w-full h-auto, no object-fit, no
 // max-height): the pins are placed in % of that box.
 
@@ -31,67 +35,155 @@ function bubblePlacement(x, y) {
   return cx(vertical, 'left-0 -translate-x-1/2');
 }
 
+// The chip at a callout is centred on it, except at an edge, where it turns
+// inward so it isn't cut off (it still covers the callout point).
+function chipPlacement({ x, y }) {
+  return cx(
+    'left-0 top-0',
+    x < 0.06 ? 'translate-x-0' : x > 0.94 ? '-translate-x-full' : '-translate-x-1/2',
+    y < 0.04 ? 'translate-y-0' : y > 0.96 ? '-translate-y-full' : '-translate-y-1/2',
+  );
+}
+
+const CHIP = 'absolute max-w-[11rem] truncate px-2 py-0.5 rounded-chip border t-caption font-semibold whitespace-nowrap shadow-lift';
+
+function chipTone(tone, active) {
+  return tone === 'success' ? 'bg-success-surface text-success border-success-border'
+    : tone === 'danger' ? 'bg-danger-surface text-danger border-danger-border'
+    : active ? 'bg-accent text-fg-on-accent border-line-accent' : 'bg-overlay text-fg-accent border-line-accent';
+}
+
+function dotTone(tone, active) {
+  return tone === 'success' ? 'bg-success border-page'
+    : tone === 'danger' ? 'bg-danger border-page'
+    : active ? 'bg-accent-hover border-fg-strong' : 'bg-accent border-page';
+}
+
+const hasHandlers = (p) => Boolean(p && (p.onClick || p.onPointerDown));
+
 /**
  * One pin. Renders a <button> when it has onClick/onPointerDown, a <span>
  * otherwise. Extra props go to that element (drag handlers, aria).
+ *
+ * With a callout, the number at the callout is its own element:
+ *   calloutProps  props for it (the editor drags it apart from the marker).
+ *                 Without them it takes the extra props, and a point's dot
+ *                 is drawn but not interactive.
+ *
+ * The elements keep their places in the tree whether a callout is there or
+ * not, so a drag holding one keeps it when the line comes or goes.
  */
 export const MarkerPin = forwardRef(function MarkerPin(
-  { marker, index, active = false, dragging = false, showLabel = true, tone, className, ...rest },
+  { marker, index, active = false, dragging = false, showLabel = true, tone, className, calloutProps, ...rest },
   ref,
 ) {
   const label = marker.label?.trim() || String(index + 1);
   const area = isArea(marker);
-  const interactive = Boolean(rest.onClick || rest.onPointerDown);
-  const Comp = interactive ? 'button' : 'span';
+  const c = marker.callout && Number.isFinite(marker.callout.x) && Number.isFinite(marker.callout.y) ? marker.callout : null;
+  const shade = !tone ? shadeOf(marker) : null;
+  const z = active || dragging ? 20 : 10;
+
+  // Who gets the extra props: the anchor element, or the number at the callout.
+  const anchorProps = !c || calloutProps ? rest : {};
+  const chipProps = c ? (calloutProps || rest) : {};
+  const anchorLive = hasHandlers(anchorProps);
+  const chipLive = hasHandlers(chipProps);
+  const Comp = anchorLive ? 'button' : 'span';
+  const Chip = chipLive ? 'button' : 'span';
+  const aria = `علامة ${index + 1}${marker.label ? `: ${marker.label}` : ''}`;
+
+  const end = c ? calloutLineEnd(marker, c) : null;
+  const lineColor = TONE_STROKE[tone] || shade || (active ? 'var(--accent-hover)' : 'var(--accent)');
 
   return (
-    <span
-      className="absolute w-0 h-0"
-      style={{ left: `${marker.x * 100}%`, top: `${marker.y * 100}%`, zIndex: active || dragging ? 20 : 10 }}
-    >
-      <Comp
-        ref={ref}
-        type={interactive ? 'button' : undefined}
-        aria-label={interactive ? `علامة ${index + 1}${marker.label ? `: ${marker.label}` : ''}` : undefined}
-        aria-pressed={interactive ? active : undefined}
-        className={cx(
-          'group absolute left-0 top-0 block',
-          interactive && 'touch-none focus-visible:outline-none',
-          interactive && (dragging ? 'cursor-grabbing' : 'cursor-grab'),
-          className,
-        )}
-        {...rest}
-      >
-        {/* Hit area: a 32px circle centred on the point. */}
-        {!area && <span className="absolute w-8 h-8 -left-4 -top-4 rounded-full" aria-hidden="true" />}
-        {/* The dot — its centre is the marked point. */}
-        {!area && <span
-          aria-hidden="true"
-          className={cx(
-            'absolute w-3.5 h-3.5 -left-[7px] -top-[7px] rounded-full border-2 shadow-lift transition-colors',
-            tone === 'success' ? 'bg-success border-page'
-              : tone === 'danger' ? 'bg-danger border-page'
-              : active ? 'bg-accent-hover border-fg-strong' : 'bg-accent border-page',
-            interactive && 'group-focus-visible:ring-2 group-focus-visible:ring-accent-hover',
-          )}
-        />}
-        {(showLabel || area) && (
-          <span
+    <>
+      {/* The line, from the number to the marker. */}
+      {c && (
+        <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible" style={{ zIndex: z - 1 }}
+          viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+          <line x1={c.x} y1={c.y} x2={end.x} y2={end.y} stroke="rgb(var(--ink-950) / 0.55)" strokeWidth={3.5}
+            vectorEffect="non-scaling-stroke" strokeLinecap="round" />
+          <line x1={c.x} y1={c.y} x2={end.x} y2={end.y} stroke={lineColor} strokeWidth={active ? 2 : 1.5}
+            vectorEffect="non-scaling-stroke" strokeLinecap="round" />
+        </svg>
+      )}
+
+      {/* The anchor: a point's dot, or an area's chip when it has no callout. */}
+      {!(area && c) && (
+        <span className="absolute w-0 h-0" style={{ left: `${marker.x * 100}%`, top: `${marker.y * 100}%`, zIndex: z }}>
+          <Comp
+            ref={!c || calloutProps ? ref : undefined}
+            type={anchorLive ? 'button' : undefined}
+            aria-label={anchorLive ? aria : undefined}
+            aria-pressed={anchorLive ? active : undefined}
+            aria-hidden={!anchorLive && c ? 'true' : undefined}
             className={cx(
-              'absolute max-w-[11rem] truncate px-2 py-0.5 rounded-chip border t-caption font-semibold whitespace-nowrap shadow-lift',
-              !area && 'pointer-events-none',
-              area ? 'left-0 top-0 -translate-x-1/2 -translate-y-1/2 min-h-6 flex items-center' : bubblePlacement(marker.x, marker.y),
-              area && interactive && 'group-focus-visible:ring-2 group-focus-visible:ring-accent-hover',
-              tone === 'success' ? 'bg-success-surface text-success border-success-border'
-                : tone === 'danger' ? 'bg-danger-surface text-danger border-danger-border'
-                : active ? 'bg-accent text-fg-on-accent border-line-accent' : 'bg-overlay text-fg-accent border-line-accent',
+              'group absolute left-0 top-0 block',
+              anchorLive && 'touch-none focus-visible:outline-none',
+              anchorLive && (dragging ? 'cursor-grabbing' : 'cursor-grab'),
+              className,
             )}
+            {...anchorProps}
           >
-            {label}
-          </span>
-        )}
-      </Comp>
-    </span>
+            {/* Hit area: a 32px circle centred on the point. */}
+            {!area && <span className="absolute w-8 h-8 -left-4 -top-4 rounded-full" aria-hidden="true" />}
+            {/* The dot — its centre is the marked point. Smaller with a line. */}
+            {!area && <span
+              aria-hidden="true"
+              className={cx(
+                'absolute rounded-full border-2 shadow-lift transition-colors',
+                c ? 'w-2.5 h-2.5 -left-[5px] -top-[5px]' : 'w-3.5 h-3.5 -left-[7px] -top-[7px]',
+                dotTone(tone, active),
+                anchorLive && 'group-focus-visible:ring-2 group-focus-visible:ring-accent-hover',
+              )}
+            />}
+            {((showLabel && !c) || (area && !c)) && (
+              <span
+                className={cx(
+                  CHIP,
+                  !area && 'pointer-events-none',
+                  area ? 'left-0 top-0 -translate-x-1/2 -translate-y-1/2 min-h-6 flex items-center' : bubblePlacement(marker.x, marker.y),
+                  area && anchorLive && 'group-focus-visible:ring-2 group-focus-visible:ring-accent-hover',
+                  chipTone(tone, active),
+                )}
+                style={shade && !active ? { borderColor: shade } : undefined}
+              >
+                {label}
+              </span>
+            )}
+          </Comp>
+        </span>
+      )}
+
+      {/* The number (an area: its chip) at the callout. */}
+      {c && (
+        <span className="absolute w-0 h-0" style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%`, zIndex: z + 1 }}>
+          <Chip
+            ref={calloutProps ? undefined : ref}
+            type={chipLive ? 'button' : undefined}
+            aria-label={chipLive ? (calloutProps?.['aria-label'] || aria) : undefined}
+            aria-pressed={chipLive && !calloutProps ? active : undefined}
+            className={cx(
+              CHIP, chipPlacement(c), 'min-h-6 flex items-center',
+              chipLive && 'touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-hover',
+              chipLive && 'cursor-grab active:cursor-grabbing',
+              chipTone(tone, active),
+            )}
+            style={shade && !active ? { borderColor: shade } : undefined}
+            {...chipProps}
+          >
+            {showLabel || area ? label : String(index + 1)}
+          </Chip>
+        </span>
+      )}
+
+      {/* An area's small dot, where the line meets its outline. */}
+      {c && area && (
+        <span aria-hidden="true"
+          className={cx('absolute w-2.5 h-2.5 -ml-[5px] -mt-[5px] rounded-full border-2 shadow-lift pointer-events-none', dotTone(tone, active))}
+          style={{ left: `${end.x * 100}%`, top: `${end.y * 100}%`, zIndex: z, ...(shade ? { backgroundColor: shade } : {}) }} />
+      )}
+    </>
   );
 });
 
@@ -105,6 +197,14 @@ export const MarkerPin = forwardRef(function MarkerPin(
 //                       an area with handlers takes pointer events.
 
 const TONE_STROKE = { success: 'var(--success)', danger: 'var(--danger)' };
+
+// A coloured area's shade (globals.css, --area-<name>); null for amber, which
+// keeps the accent look areas had before colours.
+const shadeOf = (m) => {
+  const c = isArea(m) ? areaColor(m) : DEFAULT_AREA_COLOR;
+  return c === DEFAULT_AREA_COLOR ? null : `var(--area-${c})`;
+};
+const tint = (shade, pct) => `color-mix(in srgb, ${shade} ${pct}%, transparent)`;
 
 const boxSize = (m) => { const b = markerBounds(m); return (b.right - b.left) * (b.bottom - b.top); };
 
@@ -125,6 +225,7 @@ export function MarkerAreas({ markers = [], activeId, toneOf, shapeProps }) {
         const tone = toneOf?.(m);
         const extra = shapeProps?.(m) || {};
         const live = Boolean(extra.onPointerDown || extra.onClick);
+        const shade = shadeOf(m);
         return (
           <g key={m.id}>
             {/* A dark halo under the line, so it reads on a busy photo. */}
@@ -132,8 +233,8 @@ export function MarkerAreas({ markers = [], activeId, toneOf, shapeProps }) {
               vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
             <Shape m={m} {...extra}
               className={cx(live && 'pointer-events-auto cursor-pointer touch-none', extra.className)}
-              fill={active ? 'rgb(var(--sand-500) / 0.28)' : 'rgb(var(--sand-500) / 0.16)'}
-              stroke={TONE_STROKE[tone] || (active ? 'var(--accent-hover)' : 'var(--accent)')}
+              fill={shade ? tint(shade, active ? 28 : 16) : active ? 'rgb(var(--sand-500) / 0.28)' : 'rgb(var(--sand-500) / 0.16)'}
+              stroke={TONE_STROKE[tone] || shade || (active ? 'var(--accent-hover)' : 'var(--accent)')}
               strokeWidth={active ? 3 : 2.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
           </g>
         );
