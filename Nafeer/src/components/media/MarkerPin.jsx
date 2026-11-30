@@ -2,7 +2,7 @@
 import { forwardRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { cx } from '@/components/ui';
-import { isArea, markerBounds, areaColor, calloutLineEnd, DEFAULT_AREA_COLOR } from '@/lib/markerUtils';
+import { isArea, markerBounds, areaColor, calloutLineEnd, normToPercent, DEFAULT_AREA_COLOR } from '@/lib/markerUtils';
 
 // ─── MarkerPin / MarkedImage ──────────────────────────────────────────────────
 // The one way a marker is drawn — the lesson editor, its previews and the
@@ -82,6 +82,7 @@ export const MarkerPin = forwardRef(function MarkerPin(
   const c = marker.callout && Number.isFinite(marker.callout.x) && Number.isFinite(marker.callout.y) ? marker.callout : null;
   const shade = !tone ? shadeOf(marker) : null;
   const z = active || dragging ? 20 : 10;
+  const raised = active || dragging;
 
   // Who gets the extra props: the anchor element, or the number at the callout.
   const anchorProps = !c || calloutProps ? rest : {};
@@ -99,12 +100,21 @@ export const MarkerPin = forwardRef(function MarkerPin(
     <>
       {/* The line, from the number to the marker. */}
       {c && (
-        <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible" style={{ zIndex: z - 1 }}
+        <svg className={cx('absolute inset-0 w-full h-full pointer-events-none overflow-visible', raised ? 'z-[19]' : 'z-[9]')}
           viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
           <line x1={c.x} y1={c.y} x2={end.x} y2={end.y} stroke="rgb(var(--ink-950) / 0.55)" strokeWidth={3.5}
             vectorEffect="non-scaling-stroke" strokeLinecap="round" />
           <line x1={c.x} y1={c.y} x2={end.x} y2={end.y} stroke={lineColor} strokeWidth={active ? 2 : 1.5}
             vectorEffect="non-scaling-stroke" strokeLinecap="round" />
+          {/* An area's small dot, where the line meets its outline: a
+              zero-length line with round caps is a circle that stays round
+              however the picture is stretched. */}
+          {area && <>
+            <line x1={end.x} y1={end.y} x2={end.x} y2={end.y} stroke="var(--surface-page)" strokeWidth={10}
+              vectorEffect="non-scaling-stroke" strokeLinecap="round" />
+            <line x1={end.x} y1={end.y} x2={end.x} y2={end.y} stroke={lineColor} strokeWidth={6}
+              vectorEffect="non-scaling-stroke" strokeLinecap="round" />
+          </>}
         </svg>
       )}
 
@@ -145,8 +155,8 @@ export const MarkerPin = forwardRef(function MarkerPin(
                   area ? 'left-0 top-0 -translate-x-1/2 -translate-y-1/2 min-h-6 flex items-center' : bubblePlacement(marker.x, marker.y),
                   area && anchorLive && 'group-focus-visible:ring-2 group-focus-visible:ring-accent-hover',
                   chipTone(tone, active),
+                  !tone && !active && shadeClass(marker, 'border'),
                 )}
-                style={shade && !active ? { borderColor: shade } : undefined}
               >
                 {label}
               </span>
@@ -157,7 +167,7 @@ export const MarkerPin = forwardRef(function MarkerPin(
 
       {/* The number (an area: its chip) at the callout. */}
       {c && (
-        <span className="absolute w-0 h-0" style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%`, zIndex: z + 1 }}>
+        <span className={cx('absolute w-0 h-0', raised ? 'z-[21]' : 'z-[11]')} style={normToPercent(c.x, c.y)}>
           <Chip
             ref={calloutProps ? undefined : ref}
             type={chipLive ? 'button' : undefined}
@@ -168,8 +178,8 @@ export const MarkerPin = forwardRef(function MarkerPin(
               chipLive && 'touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-hover',
               chipLive && 'cursor-grab active:cursor-grabbing',
               chipTone(tone, active),
+              !tone && !active && shadeClass(marker, 'border'),
             )}
-            style={shade && !active ? { borderColor: shade } : undefined}
             {...chipProps}
           >
             {showLabel || area ? label : String(index + 1)}
@@ -177,12 +187,6 @@ export const MarkerPin = forwardRef(function MarkerPin(
         </span>
       )}
 
-      {/* An area's small dot, where the line meets its outline. */}
-      {c && area && (
-        <span aria-hidden="true"
-          className={cx('absolute w-2.5 h-2.5 -ml-[5px] -mt-[5px] rounded-full border-2 shadow-lift pointer-events-none', dotTone(tone, active))}
-          style={{ left: `${end.x * 100}%`, top: `${end.y * 100}%`, zIndex: z, ...(shade ? { backgroundColor: shade } : {}) }} />
-      )}
     </>
   );
 });
@@ -205,6 +209,22 @@ const shadeOf = (m) => {
   return c === DEFAULT_AREA_COLOR ? null : `var(--area-${c})`;
 };
 const tint = (shade, pct) => `color-mix(in srgb, ${shade} ${pct}%, transparent)`;
+
+// The same shades as classes, for HTML (written out whole so Tailwind sees
+// them). AREA_SHADE_CLASS[name].bg / .border / .text; nothing for amber.
+export const AREA_SHADE_CLASS = {
+  red:    { bg: 'bg-[color:var(--area-red)]',    border: 'border-[color:var(--area-red)]',    text: 'text-[color:var(--area-red)]' },
+  green:  { bg: 'bg-[color:var(--area-green)]',  border: 'border-[color:var(--area-green)]',  text: 'text-[color:var(--area-green)]' },
+  blue:   { bg: 'bg-[color:var(--area-blue)]',   border: 'border-[color:var(--area-blue)]',   text: 'text-[color:var(--area-blue)]' },
+  purple: { bg: 'bg-[color:var(--area-purple)]', border: 'border-[color:var(--area-purple)]', text: 'text-[color:var(--area-purple)]' },
+  teal:   { bg: 'bg-[color:var(--area-teal)]',   border: 'border-[color:var(--area-teal)]',   text: 'text-[color:var(--area-teal)]' },
+  brown:  { bg: 'bg-[color:var(--area-brown)]',  border: 'border-[color:var(--area-brown)]',  text: 'text-[color:var(--area-brown)]' },
+  gray:   { bg: 'bg-[color:var(--area-gray)]',   border: 'border-[color:var(--area-gray)]',   text: 'text-[color:var(--area-gray)]' },
+  amber:  { bg: 'bg-[color:var(--area-amber)]',  border: '',                                  text: '' },
+};
+
+/** A coloured area's class for one property; '' for a point or amber. */
+export const shadeClass = (m, prop) => (isArea(m) ? AREA_SHADE_CLASS[areaColor(m)][prop] : '');
 
 const boxSize = (m) => { const b = markerBounds(m); return (b.right - b.left) * (b.bottom - b.top); };
 
