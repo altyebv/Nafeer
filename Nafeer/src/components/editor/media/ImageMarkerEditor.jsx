@@ -2,10 +2,10 @@
 import { useState, useRef, useCallback } from 'react';
 import {
   randomId, clampNorm, sanitiseMarkers, isArea, markerBounds, moveMarker, resizeArea, simplifyStroke,
-  placeCallout, defaultCallout, calloutHandle, calloutValid, AREA_COLORS, DEFAULT_AREA_COLOR, areaColor,
+  placeCallout, defaultCallout, calloutHandle, calloutValid, AREA_COLORS, DEFAULT_AREA_COLOR, areaColor, normToPercent,
 } from '@/lib/markerUtils';
 import { LOCATE_RADIUS } from '@/lib/markerQuestion';
-import { MarkerPin, MarkerAreas } from '@/components/media/MarkerPin';
+import { MarkerPin, MarkerAreas, AREA_SHADE_CLASS, shadeClass } from '@/components/media/MarkerPin';
 import { MousePointer2, CircleDot, Circle, Square, Lasso, X, Check, Spline } from 'lucide-react';
 
 // ─── ImageMarkerEditor ────────────────────────────────────────────────────────
@@ -519,13 +519,12 @@ export default function ImageMarkerEditor({ imageUrl, markers = [], onChange, re
             at its usual place. Look 16px, hit 32px. */}
         {imgLoaded && lineHandle && (
           <button type="button" aria-label="اسحب لعمل خط" title="اسحب لعمل خط"
-            className="group absolute z-30 w-8 h-8 -ml-4 -mt-4 flex items-center justify-center touch-none cursor-crosshair focus-visible:outline-none"
-            style={{
-              left: `${lineHandle.x * 100}%`, top: `${lineHandle.y * 100}%`,
-              // An area's sits on its outline; a point's just beside its dot,
-              // toward the nearer side edge (its label hangs above or below).
-              transform: isArea(committedActive) ? undefined : `translateX(${committedActive.x < 0.5 ? -20 : 20}px)`,
-            }}
+            // An area's sits on its outline; a point's just beside its dot,
+            // toward the nearer side edge (its label hangs above or below).
+            className={`group absolute z-30 w-8 h-8 -ml-4 -mt-4 flex items-center justify-center touch-none cursor-crosshair focus-visible:outline-none ${
+              isArea(committedActive) ? '' : committedActive.x < 0.5 ? '-translate-x-5' : 'translate-x-5'
+            }`}
+            style={normToPercent(lineHandle.x, lineHandle.y)}
             {...gestureHandlers(committedActive.id, { kind: 'newCallout' })}
             onClick={(e) => {
               e.stopPropagation();
@@ -536,7 +535,7 @@ export default function ImageMarkerEditor({ imageUrl, markers = [], onChange, re
             </span>
             {calloutDrag?.id !== committedActive.id && (
               <span aria-hidden="true"
-                className="absolute top-full mt-0.5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-chip bg-overlay border border-line text-[10px] text-fg-muted whitespace-nowrap pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
+                className="absolute top-full mt-0.5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-chip bg-overlay border border-line t-caption text-fg-muted whitespace-nowrap pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
                 اسحب لعمل خط
               </span>
             )}
@@ -619,8 +618,7 @@ export default function ImageMarkerEditor({ imageUrl, markers = [], onChange, re
                 `}>
                   {i + 1}
                 </span>
-                <KindIcon size={13} strokeWidth={1.8} className="shrink-0 text-fg-subtle" aria-label={KIND_NAME[kindOf(m)]}
-                  style={isArea(m) && areaColor(m) !== DEFAULT_AREA_COLOR ? { color: `var(--area-${areaColor(m)})` } : undefined} />
+                <KindIcon size={13} strokeWidth={1.8} className={`shrink-0 ${shadeClass(m, 'text') || 'text-fg-subtle'}`} aria-label={KIND_NAME[kindOf(m)]} />
                 {m.callout && <Spline size={12} strokeWidth={1.8} className="shrink-0 text-fg-subtle" aria-label="بخط" />}
                 <span className="flex-1 truncate">
                   {(mode === 'label' ? m.answer : m.label) || <span className="text-fg-subtle italic">{mode === 'label' ? 'بلا إجابة بعد' : 'بدون عنوان'}</span>}
@@ -669,8 +667,7 @@ function ColorSwatches({ value, onPick, label, small = false }) {
             className={`touch-target relative flex items-center justify-center rounded-full transition-shadow ${small ? 'w-6 h-6' : 'w-8 h-8'} ${
               on ? 'ring-2 ring-offset-2 ring-offset-page ring-fg-strong' : 'hover:ring-2 hover:ring-line-strong'
             }`}>
-            <span aria-hidden="true" className={`block rounded-full border border-ink-950/40 ${small ? 'w-4 h-4' : 'w-6 h-6'}`}
-              style={{ backgroundColor: `var(--area-${c})` }} />
+            <span aria-hidden="true" className={`block rounded-full border border-line-strong ${AREA_SHADE_CLASS[c].bg} ${small ? 'w-4 h-4' : 'w-6 h-6'}`} />
             {on && <Check aria-hidden="true" size={small ? 10 : 13} strokeWidth={3} className="absolute text-white drop-shadow" />}
           </button>
         );
