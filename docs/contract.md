@@ -187,6 +187,70 @@ marker may also be an area that highlights a region. It has
   anchor as its pin, so an area becomes a pin at its anchor there too. The
   outline isn't sent until the app's `FigureCard` can draw it.
 
+**Callouts and area colours (K5, since 2026-11-30).** Agreed with the owner
+on the review canvas (Markers page, rows "round 3" and "Areas in colour");
+Basheer builds to the same text.
+
+*`callout`: the number sits beside the thing, with a line to it.* Any marker
+(point or area) may have:
+
+```json
+"callout": { "x": 0.12, "y": 0.31 }
+```
+
+- 0–1 of the picture's width / height from its top-left, like `x, y`.
+  Rounded to 4 decimals.
+- It is where the marker's number (an area: its label chip) is drawn. A line
+  runs from there to the marker:
+  - a point: to its `x, y`, where a small dot is drawn;
+  - an area: to where the straight line from the callout to the area's
+    anchor first meets the area's outline, with a small dot there.
+- No `callout`: the number sits on the point (an area's chip on its anchor),
+  as before. Today's content is unchanged.
+- The author chooses it in Nafeer: whether a marker has a line, and where
+  its number goes. Nothing is placed automatically.
+- Sanitising (`sanitiseMarkers` in Nafeer, `parseImagePins` in Basheer): a
+  callout without finite x and y is dropped; x and y are clamped to 0–1 and
+  rounded; a callout closer than 0.03 (in both x and y) to the anchor is
+  dropped (there would be no line to see). For an area, a callout inside the
+  area is dropped too (the line would have no length outside it).
+- A reader that doesn't know `callout` ignores it and draws the number on
+  the point: still true.
+
+*`color`: areas only.*
+
+```json
+{ "kind": "area", "shape": "lasso", "color": "green", … }
+```
+
+- One of: `amber` (the default), `red`, `green`, `blue`, `purple`, `teal`,
+  `brown`, `gray`.
+- A name, never a hex value: each app picks the shades (Basheer: a darker
+  shade on the light page, a lighter one on the dark page; fill 30% of the
+  shade).
+- Missing or unknown: amber. Kept only on areas; a point's `color` is
+  dropped. Nafeer stores amber by leaving `color` out.
+- When any area in the picture has a colour other than amber, Basheer shows
+  a key under the picture: swatch, number, name. Tapping a key row opens
+  that marker.
+
+Shades (stroke; fill = stroke at 30%):
+
+| name | light page | dark page |
+|---|---|---|
+| amber | #D97706 | #FBBF24 |
+| red | #DC2626 | #F87171 |
+| green | #15803D | #4ADE80 |
+| blue | #1D4ED8 | #60A5FA |
+| purple | #7E22CE | #C084FC |
+| teal | #0F766E | #2DD4BF |
+| brown | #92400E | #D6A06A |
+| gray | #57534E | #A8A29E |
+
+*Label questions.* `FIGURE` PIN data still sends anchors only; callouts and
+colours are not sent there until FigureCard draws them. Nafeer's editor
+doesn't offer them on label or find-it questions yet.
+
 ### EXAMPLE
 `{ "interactive": true, "steps": [ "…", { "text": "…", "predict": { "choices": ["right", "wrong", …], "answer": 0 } } ] }`.
 A step is a string, or an object when the student predicts it first. A
