@@ -2,10 +2,11 @@
 import { useState, useRef, useCallback } from 'react';
 import {
   randomId, clampNorm, sanitiseMarkers, isArea, markerBounds, moveMarker, resizeArea, simplifyStroke,
+  placeCallout, defaultCallout, calloutHandle, calloutValid, AREA_COLORS, DEFAULT_AREA_COLOR, areaColor,
 } from '@/lib/markerUtils';
 import { LOCATE_RADIUS } from '@/lib/markerQuestion';
 import { MarkerPin, MarkerAreas } from '@/components/media/MarkerPin';
-import { MousePointer2, CircleDot, Circle, Square, Lasso, X } from 'lucide-react';
+import { MousePointer2, CircleDot, Circle, Square, Lasso, X, Check, Spline } from 'lucide-react';
 
 // ─── ImageMarkerEditor ────────────────────────────────────────────────────────
 // Props:
@@ -34,6 +35,20 @@ import { MousePointer2, CircleDot, Circle, Square, Lasso, X } from 'lucide-react
 // Pointer capture keeps a drag on its target when the finger leaves it.
 // `touch-none` is only on markers, handles and the drawing layer, so the page
 // still scrolls over the picture in Select.
+//
+// Lines and colours (docs/question-markers.md §8; lesson images and
+// reference pins only, not label or find-it questions yet):
+//   - a marker's number can sit beside it with a line (`callout`): the panel's
+//     switch places it, the author drags the number to where it goes, or drags
+//     the selected marker's small handle out to make one. Dropping the number
+//     back on its marker removes the line. Arrows move a focused number (1%,
+//     Shift 5%), hopping over its marker; Delete removes the line.
+//   - moving the marker leaves its number where it is, unless the marker
+//     would then cover it (lib/markerUtils.js, moveMarker).
+//   - an area has one of eight colours; new areas take the last one picked.
+// A number being dragged is held here and only written when it is dropped:
+// the markers are sanitised on the way back in, which would drop it while it
+// passes over its marker.
 
 // Keep a drag on its target; a pointer the browser no longer tracks can't be captured.
 const capture = (e) => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* not active */ } };
@@ -65,6 +80,37 @@ const KIND_ICON = { point: CircleDot, ellipse: Circle, rect: Square, lasso: Lass
 
 const DEFAULT_SIZE = 0.15;
 
+// Lines and colours are for these modes; label questions don't send them yet.
+const EXTRAS_MODES = ['explain', 'reference'];
+
+const COLOR_NAME = {
+  amber: 'كهرماني', red: 'أحمر', green: 'أخضر', blue: 'أزرق',
+  purple: 'بنفسجي', teal: 'فيروزي', brown: 'بني', gray: 'رمادي',
+};
+
+const AREA_TOOLS = ['ellipse', 'rect', 'lasso'];
+
+/** The marker with colour c; amber is stored by leaving it out. */
+const withColor = (m, c) => {
+  const out = { ...m };
+  delete out.color;
+  return c && c !== DEFAULT_AREA_COLOR ? { ...out, color: c } : out;
+};
+
+/**
+ * The callout moved by (dx, dy), hopping over the marker when the step lands
+ * on it or inside it. null when there is nowhere valid that way.
+ */
+function stepCallout(m, dx, dy) {
+  let c = { ...m.callout };
+  for (let i = 0; i < 200; i++) {
+    const next = { x: clampNorm(c.x + dx), y: clampNorm(c.y + dy) };
+    if (next.x === c.x && next.y === c.y) return null;
+    c = next;
+    if (calloutValid(m, c)) return c;
+  }
+  return null;
+}
 // The selected area's handles: each corner drags against the opposite one.
 const CORNERS = [
   { hx: 'left',  hy: 'top',    fx: 'right', fy: 'bottom', place: 'left-0 top-0 -translate-x-1/2 -translate-y-1/2',  cursor: 'cursor-nwse-resize' },
@@ -94,6 +140,9 @@ export default function ImageMarkerEditor({ imageUrl, markers = [], onChange, re
   const [redrawId,   setRedrawId]   = useState(null);  // a lasso being redrawn
   const [draft,      setDraft]      = useState(null);
   const [draggingId, setDraggingId] = useState(null);
+  const [calloutDrag, setCalloutDrag] = useState(null);   // { id, x, y }: a number being dragged
+  const [newColor,   setNewColor]   = useState(DEFAULT_AREA_COLOR);
+  const extrasOn = EXTRAS_MODES.includes(mode);
 
   // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -190,12 +239,13 @@ export default function ImageMarkerEditor({ imageUrl, markers = [], onChange, re
       made = { id: randomId('mk'), x: d.cur.x, y: d.cur.y, label: '', description: '', ...extras() };
     } else if (tool === 'ellipse' || tool === 'rect') {
       made = { ...shapeFromDraft(d, tool), id: randomId('mk'), ...extras() };
+      if (extrasOn) made = withColor(made, newColor);
     } else if (tool === 'lasso') {
       if (!d.moved) return;   // a tap draws nothing; stay in the tool
       const points = simplifyStroke(d.points);
       const old = redrawId && markersRef.current.find((m) => m.id === redrawId);
       const [clean] = sanitiseMarkers([{
-        ...(old || { id: randomId('mk'), label: '', description: '', ...extras() }),
+        ...(old || withColor({ id: randomId('mk'), label: '', description: '', ...extras() }, extrasOn ? newColor : null)),
         kind: 'area', shape: 'lasso', points, x: d.start.x, y: d.start.y,
       }]);
       if (!isArea(clean)) return;   // encloses nothing — try again
@@ -233,7 +283,14 @@ export default function ImageMarkerEditor({ imageUrl, markers = [], onChange, re
     const p = toNorm(e.clientX, e.clientY);
     if (!p) return;
     if (!g.moved) { g.moved = true; setDraggingId(g.id); setActiveId(g.id); }
-    if (g.kind === 'move') {
+    if (g.kind === 'callout' || g.kind === 'newCallout') {
+      // Shown here as it goes, written on release (see the note at the top).
+      const c = g.kind === 'callout'
+        ? { x: clampNorm(g.snap.callout.x + p.x - g.start.x), y: clampNorm(g.snap.callout.y + p.y - g.start.y) }
+        : p;
+      g.cur = c;
+      setCalloutDrag({ id: g.id, ...c });
+    } else if (g.kind === 'move') {
       replace(g.id, moveMarker(g.snap, p.x - g.start.x, p.y - g.start.y));
     } else {
       let { x, y } = p;
@@ -253,6 +310,17 @@ export default function ImageMarkerEditor({ imageUrl, markers = [], onChange, re
     if (!g) return;
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     setDraggingId(null);
+    if (g.kind === 'callout' || g.kind === 'newCallout') {
+      setCalloutDrag(null);
+      const m = markersRef.current.find((x) => x.id === g.id);
+      if (!m || e.type === 'pointercancel') return;
+      setActiveId(g.id);
+      // A drop on the marker removes the line (placeCallout drops what isn't valid);
+      // a tap on the handle puts the number at its usual place.
+      if (g.moved) replace(g.id, placeCallout(m, g.cur));
+      else if (g.kind === 'newCallout') replace(g.id, placeCallout(m, defaultCallout(m)));
+      return;
+    }
     if (!g.moved && g.kind === 'move') setActiveId((cur) => (cur === g.id ? null : g.id));
   };
 
@@ -288,8 +356,32 @@ export default function ImageMarkerEditor({ imageUrl, markers = [], onChange, re
     }
   };
 
+  // A focused number: arrows move it (1%, Shift 5%), Delete removes the line.
+  const onCalloutKeyDown = (e, marker) => {
+    if (readOnly || !marker.callout) return;
+    const step = e.shiftKey ? 0.05 : 0.01;
+    const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (dir) {
+      e.preventDefault();
+      const c = stepCallout(marker, dir[0] * step, dir[1] * step);
+      if (c) replace(marker.id, placeCallout(marker, c));
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setActiveId((cur) => (cur === marker.id ? null : marker.id));
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      replace(marker.id, placeCallout(marker, null));
+    } else if (e.key === 'Escape') {
+      setActiveId(null);
+    }
+  };
+
   // ── render ────────────────────────────────────────────────────────────────
-  const activeMarker = markers.find((m) => m.id === activeId);
+  // The markers as drawn: a number being dragged shows where the pointer is.
+  const shown = calloutDrag
+    ? markers.map((m) => (m.id === calloutDrag.id ? { ...m, callout: { x: calloutDrag.x, y: calloutDrag.y } } : m))
+    : markers;
+  const activeMarker = shown.find((m) => m.id === activeId);
   const drawing = !readOnly && tool !== 'select';
   const hint = redrawId ? HINT.redraw : HINT[tool];
 
@@ -304,6 +396,10 @@ export default function ImageMarkerEditor({ imageUrl, markers = [], onChange, re
   // The marker being drawn, shown as it will come out.
   const draftShape = draft && (tool === 'ellipse' || tool === 'rect') && draft.moved ? shapeFromDraft(draft, tool) : null;
   const activeBounds = !readOnly && tool === 'select' && isArea(activeMarker) ? markerBounds(activeMarker) : null;
+  // "Drag to make a line": on the selected marker while it has none.
+  const committedActive = markers.find((m) => m.id === activeId);
+  const lineHandle = !readOnly && extrasOn && tool === 'select' && committedActive && !committedActive.callout
+    ? calloutHandle(committedActive) : null;
 
   return (
     <div className="space-y-3 font-arabic" dir="rtl"
@@ -335,6 +431,11 @@ export default function ImageMarkerEditor({ imageUrl, markers = [], onChange, re
               ? 'لا توجد علامات'
               : `${markers.length} ${markers.length === 1 ? 'علامة' : 'علامات'}`}
           </span>
+
+          {/* The colour new areas take, while an area tool is on. */}
+          {extrasOn && AREA_TOOLS.includes(tool) && !redrawId && (
+            <ColorSwatches value={newColor} onPick={setNewColor} label="لون المنطقة الجديدة" small />
+          )}
 
           {drawing && (
             <button type="button" onClick={cancelDrawing} className="text-xs text-ink-500 hover:text-ink-300 mr-auto min-h-11 px-2">
@@ -384,12 +485,12 @@ export default function ImageMarkerEditor({ imageUrl, markers = [], onChange, re
 
         {/* ── Areas ────────────────────────────────────────────────────────── */}
         {imgLoaded && (
-          <MarkerAreas markers={markers} activeId={activeId}
+          <MarkerAreas markers={shown} activeId={activeId}
             shapeProps={readOnly || drawing ? undefined : (m) => gestureHandlers(m.id)} />
         )}
 
-        {/* ── Pins and area labels ─────────────────────────────────────────── */}
-        {imgLoaded && markers.map((marker, index) => (
+        {/* ── Pins, area labels and numbers on lines ───────────────────────── */}
+        {imgLoaded && shown.map((marker, index) => (
           <MarkerPin
             key={marker.id}
             marker={mode === 'label' ? { ...marker, label: '' } : marker}
@@ -397,6 +498,13 @@ export default function ImageMarkerEditor({ imageUrl, markers = [], onChange, re
             active={marker.id === activeId}
             dragging={marker.id === draggingId}
             title={marker.label?.trim() || `علامة ${index + 1}`}
+            calloutProps={readOnly || !marker.callout ? undefined : {
+              ...gestureHandlers(marker.id, { kind: 'callout' }),
+              onKeyDown: (e) => onCalloutKeyDown(e, markers[index]),
+              onClick:   (e) => e.stopPropagation(),
+              title:     'اسحب الرقم لتغيير مكانه — أفلته على العلامة لإزالة الخط',
+              'aria-label': `رقم العلامة ${index + 1}${marker.label ? `: ${marker.label}` : ''} — الأسهم تحركه، Delete يزيل الخط`,
+            }}
             {...(readOnly ? {} : {
               ...gestureHandlers(marker.id),
               onKeyDown: (e) => onMarkerKeyDown(e, marker),
@@ -404,6 +512,36 @@ export default function ImageMarkerEditor({ imageUrl, markers = [], onChange, re
             })}
           />
         ))}
+
+        {/* ── Drag to make a line ──────────────────────────────────────────────
+            On the selected marker's edge, facing the nearest picture edge. A
+            drag drops the number where it is let go; a tap or Enter puts it
+            at its usual place. Look 16px, hit 32px. */}
+        {imgLoaded && lineHandle && (
+          <button type="button" aria-label="اسحب لعمل خط" title="اسحب لعمل خط"
+            className="group absolute z-30 w-8 h-8 -ml-4 -mt-4 flex items-center justify-center touch-none cursor-crosshair focus-visible:outline-none"
+            style={{
+              left: `${lineHandle.x * 100}%`, top: `${lineHandle.y * 100}%`,
+              // An area's sits on its outline; a point's just beside its dot,
+              // toward the nearer side edge (its label hangs above or below).
+              transform: isArea(committedActive) ? undefined : `translateX(${committedActive.x < 0.5 ? -20 : 20}px)`,
+            }}
+            {...gestureHandlers(committedActive.id, { kind: 'newCallout' })}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (e.detail === 0) replace(committedActive.id, placeCallout(committedActive, defaultCallout(committedActive)));
+            }}>
+            <span className="flex items-center justify-center w-4 h-4 rounded-full bg-page border-2 border-accent-hover shadow-lift group-focus-visible:ring-2 group-focus-visible:ring-accent-hover">
+              <Spline size={9} strokeWidth={2.4} className="text-fg-accent" aria-hidden="true" />
+            </span>
+            {calloutDrag?.id !== committedActive.id && (
+              <span aria-hidden="true"
+                className="absolute top-full mt-0.5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-chip bg-overlay border border-line text-[10px] text-fg-muted whitespace-nowrap pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
+                اسحب لعمل خط
+              </span>
+            )}
+          </button>
+        )}
 
         {/* ── Resize handles of the selected area ──────────────────────────────
             Look 10px, hit 32px. Keyboard users resize with Alt + arrows. */}
@@ -446,6 +584,8 @@ export default function ImageMarkerEditor({ imageUrl, markers = [], onChange, re
         <MarkerEditPanel
           marker={activeMarker}
           mode={mode}
+          extrasOn={extrasOn}
+          onPickColor={setNewColor}
           index={markers.findIndex((m) => m.id === activeId)}
           total={markers.length}
           onChange={(patch) => update(activeMarker.id, patch)}
@@ -479,7 +619,9 @@ export default function ImageMarkerEditor({ imageUrl, markers = [], onChange, re
                 `}>
                   {i + 1}
                 </span>
-                <KindIcon size={13} strokeWidth={1.8} className="shrink-0 text-fg-subtle" aria-label={KIND_NAME[kindOf(m)]} />
+                <KindIcon size={13} strokeWidth={1.8} className="shrink-0 text-fg-subtle" aria-label={KIND_NAME[kindOf(m)]}
+                  style={isArea(m) && areaColor(m) !== DEFAULT_AREA_COLOR ? { color: `var(--area-${areaColor(m)})` } : undefined} />
+                {m.callout && <Spline size={12} strokeWidth={1.8} className="shrink-0 text-fg-subtle" aria-label="بخط" />}
                 <span className="flex-1 truncate">
                   {(mode === 'label' ? m.answer : m.label) || <span className="text-fg-subtle italic">{mode === 'label' ? 'بلا إجابة بعد' : 'بدون عنوان'}</span>}
                 </span>
@@ -515,10 +657,35 @@ function NumField({ axis, value, onValue }) {
   );
 }
 
-function MarkerEditPanel({ marker, mode, index, total, onChange, onReplace, onRedraw, onDelete, onClose }) {
+// The eight area colours, as a row of swatches. small: the toolbar's.
+function ColorSwatches({ value, onPick, label, small = false }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex items-center gap-1 flex-wrap">
+      {AREA_COLORS.map((c) => {
+        const on = value === c;
+        return (
+          <button key={c} type="button" role="radio" aria-checked={on} aria-label={COLOR_NAME[c]} title={COLOR_NAME[c]}
+            onClick={() => onPick(c)}
+            className={`touch-target relative flex items-center justify-center rounded-full transition-shadow ${small ? 'w-6 h-6' : 'w-8 h-8'} ${
+              on ? 'ring-2 ring-offset-2 ring-offset-page ring-fg-strong' : 'hover:ring-2 hover:ring-line-strong'
+            }`}>
+            <span aria-hidden="true" className={`block rounded-full border border-ink-950/40 ${small ? 'w-4 h-4' : 'w-6 h-6'}`}
+              style={{ backgroundColor: `var(--area-${c})` }} />
+            {on && <Check aria-hidden="true" size={small ? 10 : 13} strokeWidth={3} className="absolute text-white drop-shadow" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function MarkerEditPanel({ marker, mode, extrasOn, onPickColor, index, total, onChange, onReplace, onRedraw, onDelete, onClose }) {
   const kind = kindOf(marker);
   const area = kind !== 'point';
   const b = area ? markerBounds(marker) : null;
+  const lined = Boolean(marker.callout);
+  const firstCallout = lined ? null : defaultCallout(marker);
+  const setLine = (on) => onReplace(placeCallout(marker, on ? firstCallout : null));
 
   // Typed geometry goes through the same helpers as a drag.
   const setPos = (axis, v) => onReplace(moveMarker(marker, axis === 'x' ? v - marker.x : 0, axis === 'y' ? v - marker.y : 0));
@@ -592,6 +759,39 @@ function MarkerEditPanel({ marker, mode, index, total, onChange, onReplace, onRe
             placeholder={mode === 'label' ? 'تظهر للطالب بعد أن يجيب' : 'وصف مختصر يوضح أهمية هذا الجزء…'}
           />
         </div>}
+
+        {/* Line to the marker, and an area's colour */}
+        {extrasOn && (
+          <div className="space-y-1.5">
+            <label className="flex items-center justify-between gap-3 cursor-pointer min-h-11">
+              <span className="t-ui text-fg">خط يشير للعلامة</span>
+              <button type="button" role="switch" aria-checked={lined}
+                disabled={!lined && !firstCallout}
+                onClick={() => setLine(!lined)}
+                className={`relative shrink-0 w-10 h-6 rounded-chip transition-colors touch-target disabled:opacity-50 disabled:cursor-not-allowed ${
+                  lined ? 'bg-accent' : 'bg-hover border border-line-strong'
+                }`}>
+                {/* As the dashboard's Switch (SubjectPage.jsx). */}
+                <span aria-hidden="true" className={`absolute top-1 w-4 h-4 rounded-chip transition-all ${lined ? 'start-5 bg-fg-on-accent' : 'start-1 bg-fg-subtle'}`} />
+              </button>
+            </label>
+            <p className="t-caption text-fg-subtle">
+              {lined
+                ? 'الرقم بجانب العلامة وخط يصله بها. اسحب الرقم لتغيير مكانه، أو أفلته على العلامة لإزالة الخط.'
+                : firstCallout
+                  ? 'الرقم على العلامة نفسها. شغّله ليظهر الرقم بجانبها مع خط، أو اسحب المقبض الصغير على حافتها.'
+                  : 'لا مكان للرقم خارج هذه المنطقة: صغّرها لتضيف خطاً.'}
+            </p>
+          </div>
+        )}
+
+        {extrasOn && area && (
+          <div>
+            <span className="block t-caption text-fg-subtle mb-1.5">لون المنطقة — {COLOR_NAME[areaColor(marker)]}</span>
+            <ColorSwatches value={areaColor(marker)} label="لون المنطقة"
+              onPick={(c) => { onReplace(withColor(marker, c)); onPickColor(c); }} />
+          </div>
+        )}
 
         {/* Typed position and size — everything a drag does */}
         <div>
