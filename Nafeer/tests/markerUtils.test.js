@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   sanitiseMarkers, clampNorm, markerKind, isArea, areaContains, markerBounds,
   lassoLabelPoint, pointInPolygon, simplifyStroke, AREA_LIMITS, moveMarker, resizeArea,
+  AREA_COLORS, areaColor, calloutValid, placeCallout, calloutLineEnd, calloutHandle, defaultCallout,
 } from '@/lib/markerUtils';
 
 const square = [{ x: 0.2, y: 0.2 }, { x: 0.6, y: 0.2 }, { x: 0.6, y: 0.6 }, { x: 0.2, y: 0.6 }];
@@ -221,5 +222,187 @@ describe('clampNorm', () => {
     expect(clampNorm(-1)).toBe(0);
     expect(clampNorm(0.3)).toBe(0.3);
     expect(clampNorm(2)).toBe(1);
+  });
+});
+
+// ── K5: callouts and colours (docs/question-markers.md §8) ──────────────────
+
+describe('sanitiseMarkers — callouts', () => {
+  const point = { id: 'p', x: 0.5, y: 0.5, label: '', description: '' };
+  const ellipse = { id: 'e', kind: 'area', shape: 'ellipse', x: 0.5, y: 0.5, w: 0.4, h: 0.2, label: '', description: '' };
+
+  it('keeps a valid callout on a point and on an area, rounded', () => {
+    const [p, e] = sanitiseMarkers([
+      { ...point, callout: { x: 0.123456, y: 0.3 } },
+      { ...ellipse, callout: { x: 0.9, y: 0.1 } },
+    ]);
+    expect(p.callout).toEqual({ x: 0.1235, y: 0.3 });
+    expect(e.callout).toEqual({ x: 0.9, y: 0.1 });
+  });
+
+  it('leaves a marker without a callout exactly as it was', () => {
+    expect(sanitiseMarkers([point])).toEqual([point]);
+  });
+
+  it('drops a callout without finite x and y', () => {
+    const out = sanitiseMarkers([
+      { ...point, callout: { x: 0.1 } },
+      { ...point, id: 'q', callout: { x: NaN, y: 0.1 } },
+      { ...point, id: 'r', callout: 'left' },
+      { ...point, id: 's', callout: null },
+    ]);
+    for (const m of out) expect(m).not.toHaveProperty('callout');
+  });
+
+  it('clamps a callout to the picture', () => {
+    const [m] = sanitiseMarkers([{ ...point, callout: { x: -0.4, y: 1.7 } }]);
+    expect(m.callout).toEqual({ x: 0, y: 1 });
+  });
+
+  it('keeps only its x and y', () => {
+    const [m] = sanitiseMarkers([{ ...point, callout: { x: 0.1, y: 0.1, side: 'left' } }]);
+    expect(m.callout).toEqual({ x: 0.1, y: 0.1 });
+  });
+
+  it('drops a callout closer than 0.03 to the anchor in both x and y', () => {
+    const [near, farX, farY] = sanitiseMarkers([
+      { ...point, callout: { x: 0.52, y: 0.48 } },
+      { ...point, id: 'q', callout: { x: 0.55, y: 0.5 } },
+      { ...point, id: 'r', callout: { x: 0.5, y: 0.45 } },
+    ]);
+    expect(near).not.toHaveProperty('callout');
+    expect(farX.callout).toEqual({ x: 0.55, y: 0.5 });
+    expect(farY.callout).toEqual({ x: 0.5, y: 0.45 });
+  });
+
+  it('drops a callout inside its area, for every shape', () => {
+    const out = sanitiseMarkers([
+      { ...ellipse, callout: { x: 0.65, y: 0.5 } },
+      { id: 'r', kind: 'area', shape: 'rect', x: 0.5, y: 0.5, w: 0.4, h: 0.2, callout: { x: 0.69, y: 0.59 } },
+      { id: 'l', kind: 'area', shape: 'lasso', x: 0, y: 0, points: square, callout: { x: 0.25, y: 0.25 } },
+    ]);
+    for (const m of out) expect(m).not.toHaveProperty('callout');
+    // Inside the ellipse's box but outside the curve: fine.
+    const [corner] = sanitiseMarkers([{ ...ellipse, callout: { x: 0.69, y: 0.59 } }]);
+    expect(corner.callout).toEqual({ x: 0.69, y: 0.59 });
+  });
+
+  it('checks a lasso callout against the recomputed anchor and outline', () => {
+    const [m] = sanitiseMarkers([{ id: 'l', kind: 'area', shape: 'lasso', x: 0.9, y: 0.9, points: square, callout: { x: 0.9, y: 0.9 } }]);
+    expect(m.callout).toEqual({ x: 0.9, y: 0.9 });
+  });
+
+  it('checks the callout of an area that became a point as a point', () => {
+    const [m] = sanitiseMarkers([{ id: 'a', kind: 'area', shape: 'rect', x: 0.3, y: 0.3, w: 0.01, h: 0.2, callout: { x: 0.3, y: 0.35 } }]);
+    expect(m.kind).toBeUndefined();
+    expect(m.callout).toEqual({ x: 0.3, y: 0.35 });
+  });
+
+  it('leaves the callout and colour of a kind it does not know alone', () => {
+    const later = { id: 'z', kind: 'arrow', x: 0.5, y: 0.5, callout: { x: 0.5, y: 0.5 }, color: 'pink', label: '', description: '' };
+    expect(sanitiseMarkers([later])).toEqual([later]);
+  });
+});
+
+describe('sanitiseMarkers — area colours', () => {
+  const rect = { id: 'r', kind: 'area', shape: 'rect', x: 0.5, y: 0.5, w: 0.2, h: 0.2, label: '', description: '' };
+
+  it('keeps every named colour but amber on an area', () => {
+    for (const color of AREA_COLORS.filter((c) => c !== 'amber')) {
+      expect(sanitiseMarkers([{ ...rect, color }])[0].color).toBe(color);
+    }
+  });
+
+  it('stores amber, the default, by leaving it out', () => {
+    expect(sanitiseMarkers([{ ...rect, color: 'amber' }])[0]).toEqual(rect);
+    expect(areaColor(rect)).toBe('amber');
+  });
+
+  it('drops an unknown colour, a hex value and a point’s colour', () => {
+    const out = sanitiseMarkers([
+      { ...rect, color: 'pink' },
+      { ...rect, id: 's', color: '#ff0000' },
+      { id: 'p', x: 0.1, y: 0.1, color: 'red' },
+      { id: 'a', kind: 'area', shape: 'rect', x: 0.3, y: 0.3, w: 0.01, h: 0.2, color: 'red' },  // became a point
+    ]);
+    for (const m of out) expect(m).not.toHaveProperty('color');
+    expect(areaColor({ ...rect, color: 'pink' })).toBe('amber');
+  });
+
+  it('is stable with callouts and colours: sanitising twice changes nothing', () => {
+    const once = sanitiseMarkers([
+      { id: 'a', x: 0.123456, y: 0.5, callout: { x: 0.0000001, y: 0.333333 } },
+      { id: 'b', kind: 'area', shape: 'lasso', x: 0, y: 0, color: 'teal', points: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.12 }, { x: 0.3, y: 0.6 }], callout: { x: 0.9, y: 0.9 } },
+      { id: 'c', kind: 'area', shape: 'ellipse', x: 0.99, y: 0.5, w: 0.33333, h: 0.2, color: 'amber', callout: { x: 0.2, y: 0.5 } },
+    ]);
+    expect(once[0].callout).toBeDefined();
+    expect(once[1]).toMatchObject({ color: 'teal', callout: { x: 0.9, y: 0.9 } });
+    expect(sanitiseMarkers(once)).toEqual(once);
+  });
+});
+
+describe('callout helpers', () => {
+  const point = { id: 'p', x: 0.2, y: 0.4 };
+  const ellipse = { id: 'e', kind: 'area', shape: 'ellipse', x: 0.5, y: 0.5, w: 0.4, h: 0.2 };
+  const rect = { id: 'r', kind: 'area', shape: 'rect', x: 0.5, y: 0.5, w: 0.4, h: 0.2 };
+  const lasso = { id: 'l', kind: 'area', shape: 'lasso', x: 0.4, y: 0.4, points: square };
+
+  it('ends a point’s line on the point', () => {
+    expect(calloutLineEnd(point, { x: 0.05, y: 0.4 })).toEqual({ x: 0.2, y: 0.4 });
+  });
+
+  it('ends an area’s line where it first meets the outline', () => {
+    const e = calloutLineEnd(ellipse, { x: 0.9, y: 0.5 });
+    expect(e.x).toBeCloseTo(0.7);
+    expect(e.y).toBeCloseTo(0.5);
+    const r = calloutLineEnd(rect, { x: 0.5, y: 0.1 });
+    expect(r.x).toBeCloseTo(0.5);
+    expect(r.y).toBeCloseTo(0.4);
+    const corner = calloutLineEnd(rect, { x: 0.9, y: 0.9 });   // enters through the bottom side
+    expect(corner.x).toBeCloseTo(0.6);
+    expect(corner.y).toBeCloseTo(0.6);
+    const l = calloutLineEnd(lasso, { x: 0.9, y: 0.4 });
+    expect(l.x).toBeCloseTo(0.6);
+    expect(l.y).toBeCloseTo(0.4);
+  });
+
+  it('puts a new number 0.12 away, toward the nearest edge, kept on the picture', () => {
+    expect(defaultCallout(point)).toEqual({ x: 0.08, y: 0.4 });
+    expect(defaultCallout({ id: 'q', x: 0.5, y: 0.95 })).toEqual({ x: 0.5, y: 1 });
+    // A centred area: every edge is as near, so the first (left); 0.12 past its outline.
+    const c = defaultCallout(ellipse);
+    expect(c).toEqual({ x: 0.18, y: 0.5 });
+    expect(calloutValid(ellipse, c)).toBe(true);
+  });
+
+  it('tries the next edge when the nearest leaves no room', () => {
+    expect(defaultCallout({ id: 'q', x: 0.01, y: 0.3 })).toEqual({ x: 0.01, y: 0.18 });   // left is 0.01 away; then top
+    const full = { id: 'f', kind: 'area', shape: 'rect', x: 0.5, y: 0.5, w: 1, h: 1 };
+    expect(defaultCallout(full)).toBeNull();
+  });
+
+  it('places, moves and removes a callout through placeCallout', () => {
+    expect(placeCallout(point, { x: 0.0512345, y: 0.4 }).callout).toEqual({ x: 0.0512, y: 0.4 });
+    expect(placeCallout({ ...point, callout: { x: 0, y: 0 } }, { x: 0.21, y: 0.41 })).not.toHaveProperty('callout');
+    expect(placeCallout({ ...point, callout: { x: 0, y: 0 } }, null)).toEqual(point);
+  });
+
+  it('keeps a callout where it is when its marker moves, unless it becomes invalid', () => {
+    const p = { ...point, callout: { x: 0.05, y: 0.4 } };
+    expect(moveMarker(p, 0.1, 0).callout).toEqual({ x: 0.05, y: 0.4 });
+    expect(moveMarker(p, -0.14, 0)).not.toHaveProperty('callout');   // onto its number
+    const r = { ...rect, callout: { x: 0.9, y: 0.5 } };
+    expect(moveMarker(r, 0.1, 0).callout).toEqual({ x: 0.9, y: 0.5 });
+    expect(moveMarker(r, 0.25, 0)).not.toHaveProperty('callout');    // the box now covers it
+    expect(resizeArea(r, { left: 0.3, top: 0.4, right: 0.95, bottom: 0.6 })).not.toHaveProperty('callout');
+    expect(resizeArea(r, { left: 0.3, top: 0.4, right: 0.8, bottom: 0.6 }).callout).toEqual({ x: 0.9, y: 0.5 });
+  });
+
+  it('sits the line handle on the outline facing the nearest edge', () => {
+    expect(calloutHandle(point)).toMatchObject({ x: 0.2, y: 0.4, dir: { x: -1, y: 0 } });
+    const h = calloutHandle({ ...rect, y: 0.3 });   // nearest edge: top
+    expect(h.dir).toEqual({ x: 0, y: -1 });
+    expect(h.x).toBeCloseTo(0.5);
+    expect(h.y).toBeCloseTo(0.2);
   });
 });

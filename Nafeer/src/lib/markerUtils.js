@@ -232,22 +232,24 @@ export function markerBounds(m) {
 
 /**
  * The marker shifted by (dx, dy), held so all of it stays on the picture.
- * Works for every kind: a point or an area moves whole.
+ * Works for every kind: a point or an area moves whole. Its callout stays
+ * where it is (the author put it there) unless the move makes it invalid.
  */
 export function moveMarker(m, dx, dy) {
   const b = markerBounds(m);
   const ddx = Math.min(1 - b.right, Math.max(-b.left, dx));
   const ddy = Math.min(1 - b.bottom, Math.max(-b.top, dy));
-  if (!isArea(m)) return { ...m, x: clampNorm(m.x + ddx), y: clampNorm(m.y + ddy) };
+  if (!isArea(m)) return keepValidCallout({ ...m, x: clampNorm(m.x + ddx), y: clampNorm(m.y + ddy) });
   const out = { ...m, x: round4(m.x + ddx), y: round4(m.y + ddy) };
   if (m.shape === 'lasso') out.points = m.points.map((p) => ({ x: round4(p.x + ddx), y: round4(p.y + ddy) }));
-  return out;
+  return keepValidCallout(out);
 }
 
 /**
  * The area fitted to a new box { left, top, right, bottom } (corners in any
  * order), clamped to the picture and at least AREA_LIMITS.minSize each way.
- * A lasso is stretched to it; a point is returned as it is.
+ * A lasso is stretched to it; a point is returned as it is. A callout the
+ * new outline covers is dropped, as in moveMarker.
  */
 export function resizeArea(m, box) {
   if (!isArea(m)) return m;
@@ -258,13 +260,145 @@ export function resizeArea(m, box) {
   if (bottom - top < min) { if (top + min <= 1) bottom = top + min; else top = bottom - min; }
 
   if (m.shape !== 'lasso') {
-    return { ...m, x: round4((left + right) / 2), y: round4((top + bottom) / 2), w: round4(right - left), h: round4(bottom - top) };
+    return keepValidCallout({ ...m, x: round4((left + right) / 2), y: round4((top + bottom) / 2), w: round4(right - left), h: round4(bottom - top) });
   }
   const b = markerBounds(m);
   const sx = (right - left) / (b.right - b.left || 1), sy = (bottom - top) / (b.bottom - b.top || 1);
   const points = m.points.map((p) => ({ x: round4(left + (p.x - b.left) * sx), y: round4(top + (p.y - b.top) * sy) }));
   const anchor = lassoLabelPoint(points);
-  return { ...m, points, x: round4(anchor.x), y: round4(anchor.y) };
+  return keepValidCallout({ ...m, points, x: round4(anchor.x), y: round4(anchor.y) });
+}
+
+// ── Callouts and colours (docs/question-markers.md §8) ───────────────────────
+// A marker may put its number beside it, with a line to it:
+//   callout { x, y }  where the number (an area: its chip) is drawn, 0–1 like
+//                     x, y. The line runs to the point, or to where it first
+//                     meets an area's outline; a small dot sits there.
+// An area may have a colour: one of AREA_COLORS, by name. Amber, the
+// default, is stored by leaving `color` out.
+
+export const CALLOUT_LIMITS = {
+  minGap:     0.03,  // closer than this to the anchor (in x and in y): no line to see
+  defaultGap: 0.12,  // how far the editor first puts a number
+};
+
+export const AREA_COLORS = ['amber', 'red', 'green', 'blue', 'purple', 'teal', 'brown', 'gray'];
+export const DEFAULT_AREA_COLOR = 'amber';
+
+/** An area's colour name: its own when known, else amber. */
+export const areaColor = (m) => (AREA_COLORS.includes(m?.color) ? m.color : DEFAULT_AREA_COLOR);
+
+/** Can marker m have its number at c? On the picture, off its anchor, outside its area. */
+export function calloutValid(m, c) {
+  if (!m || !c || !Number.isFinite(c.x) || !Number.isFinite(c.y)) return false;
+  if (c.x < 0 || c.x > 1 || c.y < 0 || c.y > 1) return false;
+  const near = Math.abs(c.x - m.x) < CALLOUT_LIMITS.minGap && Math.abs(c.y - m.y) < CALLOUT_LIMITS.minGap;
+  return !near && !(isArea(m) && areaContains(m, c));
+}
+
+/**
+ * The marker with its number at c (clamped, rounded) when that is valid;
+ * otherwise without a callout. c = null removes it.
+ */
+export function placeCallout(m, c) {
+  const out = { ...m };
+  delete out.callout;
+  if (!c || !Number.isFinite(c.x) || !Number.isFinite(c.y)) return out;
+  const callout = { x: round4(clampNorm(c.x)), y: round4(clampNorm(c.y)) };
+  return calloutValid(out, callout) ? { ...out, callout } : out;
+}
+
+function keepValidCallout(m) {
+  return m.callout && !calloutValid(m, m.callout) ? placeCallout(m, null) : m;
+}
+
+/**
+ * Where the line from c ends on marker m: the point itself, or where the
+ * straight line from c to an area's anchor first meets its outline. A
+ * straight line stays straight when the picture is stretched, so this works
+ * in the 0–1 fractions directly.
+ */
+export function calloutLineEnd(m, c) {
+  const a = { x: m.x, y: m.y };
+  if (!isArea(m) || !c) return a;
+  const dx = a.x - c.x, dy = a.y - c.y;
+  let t = null;
+  if (m.shape === 'ellipse') {
+    const rx = m.w / 2, ry = m.h / 2;
+    const ux = (c.x - m.x) / rx, uy = (c.y - m.y) / ry, vx = dx / rx, vy = dy / ry;
+    const A = vx * vx + vy * vy, B = 2 * (ux * vx + uy * vy), C = ux * ux + uy * uy - 1;
+    const disc = B * B - 4 * A * C;
+    if (A > 0 && disc >= 0) {
+      const r = (-B - Math.sqrt(disc)) / (2 * A);
+      if (r >= 0 && r <= 1) t = r;
+    }
+  } else if (m.shape === 'rect') {
+    // How far along c → anchor the line enters the box on one axis.
+    const enter = (c0, d, lo, hi) => (c0 < lo ? (lo - c0) / d : c0 > hi ? (hi - c0) / d : 0);
+    const r = Math.max(
+      dx ? enter(c.x, dx, m.x - m.w / 2, m.x + m.w / 2) : 0,
+      dy ? enter(c.y, dy, m.y - m.h / 2, m.y + m.h / 2) : 0,
+    );
+    if (r >= 0 && r <= 1) t = r;
+  } else {
+    const pts = m.points;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const p = pts[j], ex = pts[i].x - p.x, ey = pts[i].y - p.y;
+      const den = dx * ey - dy * ex;
+      if (!den) continue;
+      const r = ((p.x - c.x) * ey - (p.y - c.y) * ex) / den;   // along c → anchor
+      const s = ((p.x - c.x) * dy - (p.y - c.y) * dx) / den;   // along the edge
+      if (r >= 0 && r <= 1 && s >= 0 && s <= 1 && (t === null || r < t)) t = r;
+    }
+  }
+  return t === null ? a : { x: c.x + t * dx, y: c.y + t * dy };
+}
+
+// Toward each picture edge, the one nearest the anchor first.
+function edgeDirections(m) {
+  return [
+    { x: -1, y: 0, d: m.x }, { x: 1, y: 0, d: 1 - m.x },
+    { x: 0, y: -1, d: m.y }, { x: 0, y: 1, d: 1 - m.y },
+  ].sort((p, q) => p.d - q.d);
+}
+
+// Where the marker's outline faces direction dir (a point: the point).
+const outlineToward = (m, dir) => calloutLineEnd(m, { x: m.x + dir.x * 3, y: m.y + dir.y * 3 });
+
+/**
+ * Where the editor's "drag to make a line" handle sits: on the marker's
+ * outline facing the picture edge nearest its anchor (a point: the point),
+ * with that direction as `dir`.
+ */
+export function calloutHandle(m) {
+  const dir = edgeDirections(m)[0];
+  return { ...outlineToward(m, dir), dir: { x: dir.x, y: dir.y } };
+}
+
+/**
+ * Where the editor first puts a marker's number: CALLOUT_LIMITS.defaultGap
+ * beyond the marker (a point: from it; an area: from its outline), toward
+ * the picture edge nearest the anchor, kept on the picture. When that edge
+ * leaves no room, the next is tried; null when none does.
+ */
+export function defaultCallout(m) {
+  const gap = CALLOUT_LIMITS.defaultGap;
+  for (const dir of edgeDirections(m)) {
+    const from = outlineToward(m, dir);
+    const c = { x: round4(clampNorm(from.x + dir.x * gap)), y: round4(clampNorm(from.y + dir.y * gap)) };
+    if (calloutValid(m, c)) return c;
+  }
+  return null;
+}
+
+/** The callout and colour checks, on a point or an area. */
+function sanitiseExtras(m) {
+  let out = m;
+  if ('color' in out && (!isArea(out) || !AREA_COLORS.includes(out.color) || out.color === DEFAULT_AREA_COLOR)) {
+    out = { ...out };
+    delete out.color;
+  }
+  return 'callout' in out ? placeCallout(out, out.callout) : out;
 }
 
 /**
@@ -277,6 +411,12 @@ export function resizeArea(m, box) {
  * points, a shape it doesn't know) becomes a point with the same id, anchor
  * and words, so an author's label is never lost. A `kind` it doesn't know is
  * left as it is.
+ *
+ * Callouts and colours (docs/question-markers.md §8): a callout without
+ * finite x and y, too close to the anchor or inside its area is dropped;
+ * otherwise it is clamped and rounded. A colour is kept only on an area and
+ * only when it is a known name other than amber (the default, stored by
+ * leaving it out).
  *
  * Anchor: (x, y) is where the pin's dot is centred, as a fraction of the
  * image's width and height from its top-left. Every renderer draws it so
@@ -297,6 +437,7 @@ export function sanitiseMarkers(raw) {
         label:       typeof m.label       === 'string' ? m.label       : '',
         description: typeof m.description === 'string' ? m.description : '',
       };
-      return m.kind === 'area' ? sanitiseArea(base) : base;
+      const shaped = m.kind === 'area' ? sanitiseArea(base) : base;
+      return shaped.kind === undefined || isArea(shaped) ? sanitiseExtras(shaped) : shaped;
     });
 }
