@@ -14,11 +14,14 @@ const emailLogSchema = new mongoose.Schema(
     // Resend webhook (/api/webhooks/resend), null until the first event lands.
     delivery: {
       type:    String,
-      enum:    ['delivered', 'delayed', 'bounced', 'complained', 'failed', null],
+      // canceled: a scheduled send we called off (lib/email/emailService.js)
+      enum:    ['delivered', 'delayed', 'bounced', 'complained', 'failed', 'canceled', null],
       default: null,
     },
     deliveryDetail:    { type: String, default: null },
     deliveryUpdatedAt: { type: Date,   default: null },
+    // A scheduled send (sendEmail's scheduledAt): when Resend will send it.
+    scheduledFor:      { type: Date,   default: null },
   },
   {
     collection: 'email_logs',
