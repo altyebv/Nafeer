@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
-import { ActivityGraph, Badge, Card, EmptyState, Input, PageHeader, Tabs } from '@/components/ui';
+import { ActivityGraph, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Segmented, Select, Tabs, Textarea } from '@/components/ui';
 import { formatDate, formatRelative } from '@/lib/format';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 import { PIPELINE_STAGES } from '@/lib/adminPipeline';
@@ -17,12 +17,13 @@ import { ScreenBody } from './AdminFrame';
 // teams are tabs here because they are attributes of a person.
 
 const STAGE = {
-  new:        { label: 'طلب جديد',            hint: 'لم تُرسل مقابلة' },
+  new:        { label: 'طلب جديد',            hint: 'بانتظار مراجعتك' },
   invited:    { label: 'المقابلة أُرسلت',      hint: 'بانتظار إجابته' },
   answered:   { label: 'أجاب',                hint: 'بانتظار قرارك' },
   onboarding: { label: 'مقبول، لم يُكمل التهيئة', hint: '' },
   approved:   { label: 'مساهم معتمد',          hint: '' },
   rejected:   { label: 'مرفوض',               hint: '' },
+  pool:       { label: 'مجموعة المواهب',       hint: 'مؤهل، لا مكان الآن' },
 };
 
 const TABS = [
@@ -40,6 +41,8 @@ export function ContributorsScreen({ allContributors, isLoading, onRefresh }) {
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [roles, setRoles] = useState([]);
+  // Talent pool filters (only in that stage): consent, subject of interest, tag.
+  const [poolFilter, setPoolFilter] = useState({ consent: 'all', subject: '', tag: '' });
 
   useEffect(() => {
     fetch('/api/admin/roles').then((r) => r.json()).then((d) => { if (d.ok) setRoles(d.roles || []); }).catch(() => {});
@@ -54,9 +57,10 @@ export function ContributorsScreen({ allContributors, isLoading, onRefresh }) {
     const q = search.trim().toLowerCase();
     return allContributors
       .filter((c) => c.stage === current)
-      .filter((c) => !q || [c.name, c.email, c.username].some((v) => v?.toLowerCase().includes(q)))
+      .filter((c) => current !== 'pool' || inPoolFilter(c, poolFilter))
+      .filter((c) => !q || [c.name, c.email, c.username, ...(c.talentPool?.tags || [])].some((v) => v?.toLowerCase().includes(q)))
       .sort((a, b) => new Date(b.stats?.lastActiveAt || b.createdAt) - new Date(a.stats?.lastActiveAt || a.createdAt));
-  }, [allContributors, current, search]);
+  }, [allContributors, current, search, poolFilter]);
 
   const selected = rows.find((c) => c._id === selectedId) || rows[0] || null;
 
@@ -71,7 +75,7 @@ export function ContributorsScreen({ allContributors, isLoading, onRefresh }) {
 
       {tab === 'people' && (
         <div className="flex flex-col gap-5 mt-5">
-          <nav aria-label="مسار الانضمام" className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 rounded-card border border-line bg-raised overflow-hidden">
+          <nav aria-label="مسار الانضمام" className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 rounded-card border border-line bg-raised overflow-hidden">
             {PIPELINE_STAGES.map((s, i) => {
               const active = s === current;
               return (
@@ -93,9 +97,12 @@ export function ContributorsScreen({ allContributors, isLoading, onRefresh }) {
                 <label className="relative">
                   <span className="sr-only">ابحث</span>
                   <Search size={15} className="absolute top-1/2 -translate-y-1/2 start-3 text-fg-subtle" aria-hidden="true" />
-                  <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="بالاسم أو البريد…" className="h-9 ps-9 w-56" />
+                  <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={current === 'pool' ? 'بالاسم أو البريد أو الوسم…' : 'بالاسم أو البريد…'} className="h-9 ps-9 w-56" />
                 </label>
               </div>
+              {current === 'pool' && (
+                <PoolFilters pool={allContributors.filter((c) => c.stage === 'pool')} value={poolFilter} onChange={setPoolFilter} />
+              )}
               {isLoading ? <p className="p-4 t-body text-fg-subtle">جارٍ التحميل…</p>
                 : rows.length === 0 ? (
                   <EmptyState variant="plain" title="لا أحد في هذه المرحلة الآن"
@@ -110,9 +117,15 @@ export function ContributorsScreen({ allContributors, isLoading, onRefresh }) {
                             <Initial name={c.name} />
                             <span className="flex flex-col min-w-0">
                               <span className="t-ui text-fg-strong truncate">{c.name}</span>
-                              <span className={`t-caption truncate ${c.subject ? 'text-fg-subtle' : 'text-warn'}`}>
-                                {[SUBJECTS_BY_ID[c.subject]?.nameAr || 'بلا مادة', roleName[c.roleId] || (c.stage === 'approved' ? 'بلا دور' : null)].filter(Boolean).join(' · ')}
-                              </span>
+                              {c.stage === 'pool' ? (
+                                <span className="t-caption truncate text-fg-subtle">
+                                  {[c.talentPool?.joinedAt ? 'وافق ✓' : 'لم يوافق بعد', interests(c), ...(c.talentPool?.tags || [])].filter(Boolean).join(' · ')}
+                                </span>
+                              ) : (
+                                <span className={`t-caption truncate ${c.subject ? 'text-fg-subtle' : 'text-warn'}`}>
+                                  {[SUBJECTS_BY_ID[c.subject]?.nameAr || 'بلا مادة', roleName[c.roleId] || (c.stage === 'approved' ? 'بلا دور' : null)].filter(Boolean).join(' · ')}
+                                </span>
+                              )}
                             </span>
                           </span>
                           <span className="hidden sm:block t-caption text-fg-muted">انضم {formatDate(c.createdAt, 'short')}</span>
@@ -131,6 +144,118 @@ export function ContributorsScreen({ allContributors, isLoading, onRefresh }) {
         </div>
       )}
     </ScreenBody>
+  );
+}
+
+// ─── Interview clock ──────────────────────────────────────────────────────────
+// The window counts from delivery (lib/linkClock.js); until Resend
+// confirms it, the send time stands.
+function InterviewClock({ c }) {
+  const expired = c.interviewExpiresAt && new Date(c.interviewExpiresAt) < new Date();
+  const rows = [
+    ['الدعوة', c.interviewDeliveredAt ? `وصلت ${formatRelative(c.interviewDeliveredAt)}` : 'أُرسلت — لم يصل تأكيد الاستلام بعد', !c.interviewDeliveredAt],
+    ['الموعد', c.interviewExpiresAt ? `${expired ? 'انتهى' : 'حتى'} ${formatDate(c.interviewExpiresAt, 'short')}` : '—', expired],
+    ['التذكير', expired ? '—' : c.interviewReminderId ? 'مجدول بعد 48 ساعة من الوصول' : 'غير مجدول'],
+  ];
+  return (
+    <dl className="grid grid-cols-3 gap-2">
+      {rows.map(([k, v, warn]) => (
+        <div key={k} className="flex flex-col gap-0.5 p-2.5 rounded-control bg-sunken">
+          <dt className="t-caption text-fg-subtle">{k}</dt>
+          <dd className={`t-caption ${warn ? 'text-warn' : 'text-fg-strong'}`}>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+// ─── Talent pool ──────────────────────────────────────────────────────────────
+// Qualified applicants with no room this cohort. Consent (joinedAt) is the
+// applicant's, from their status page; note and tags are the admin's.
+const interests = (c) => (c.subjectsOfInterest || []).map((id) => SUBJECTS_BY_ID[id]?.nameAr).filter(Boolean).join('، ');
+
+function inPoolFilter(c, f) {
+  const tp = c.talentPool || {};
+  if (f.consent === 'joined' && !tp.joinedAt) return false;
+  if (f.consent === 'waiting' && tp.joinedAt) return false;
+  if (f.subject && !(c.subjectsOfInterest || []).includes(f.subject)) return false;
+  if (f.tag && !(tp.tags || []).includes(f.tag)) return false;
+  return true;
+}
+
+function PoolFilters({ pool, value, onChange }) {
+  const subjects = [...new Set(pool.flatMap((c) => c.subjectsOfInterest || []))];
+  const tags = [...new Set(pool.flatMap((c) => c.talentPool?.tags || []))].sort();
+  const joined = pool.filter((c) => c.talentPool?.joinedAt).length;
+  const set = (k) => (v) => onChange({ ...value, [k]: v });
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-line bg-sunken">
+      <Segmented size="sm" label="الموافقة" value={value.consent} onChange={set('consent')}
+        items={[{ id: 'all', label: 'الكل' }, { id: 'joined', label: `وافقوا · ${joined}` }, { id: 'waiting', label: `لم يوافقوا · ${pool.length - joined}` }]} />
+      <Select aria-label="المادة" value={value.subject} onChange={(e) => set('subject')(e.target.value)} className="h-8 w-36">
+        <option value="">كل المواد</option>
+        {subjects.map((id) => <option key={id} value={id}>{SUBJECTS_BY_ID[id]?.nameAr || id}</option>)}
+      </Select>
+      {tags.length > 0 && (
+        <Select aria-label="الوسم" value={value.tag} onChange={(e) => set('tag')(e.target.value)} className="h-8 w-36">
+          <option value="">كل الوسوم</option>
+          {tags.map((t) => <option key={t} value={t}>{t}</option>)}
+        </Select>
+      )}
+    </div>
+  );
+}
+
+function PoolPanel({ c, onRefresh }) {
+  const tp = c.talentPool || {};
+  const [note, setNote] = useState(tp.note || '');
+  const [tags, setTags] = useState((tp.tags || []).join('، '));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const dirty = note !== (tp.note || '') || tags !== (tp.tags || []).join('، ');
+
+  const save = async () => {
+    setBusy(true); setError(null);
+    const res = await fetch('/api/admin/contributors', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: c._id, action: 'update_talent_pool', note, tags: tags.split(/[،,]/) }),
+    }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok) { setError('تعذّر الحفظ'); return; }
+    onRefresh();
+  };
+
+  const facts = [
+    ['الموافقة', tp.joinedAt ? `وافق ${formatDate(tp.joinedAt, 'short')}` : 'لم يوافق بعد — لا تراسله بصفته عضواً', !tp.joinedAt],
+    ['دُعي', `${formatDate(tp.invitedAt, 'short')}${tp.by ? ` · ${tp.by}` : ''}`],
+    ['المواد', interests(c) || '—'],
+    ['الدراسة', [c.fieldOfStudy, c.background].filter(Boolean).join(' · ') || '—'],
+    ['الوقت المتاح', c.weeklyHours || '—'],
+    ['أدوات الذكاء', (c.aiToolsList || []).join('، ') || '—'],
+  ];
+
+  return (
+    <section aria-label="مجموعة المواهب" className="flex flex-col gap-3">
+      <dl className="grid grid-cols-2 gap-2">
+        {facts.map(([k, v, warn]) => (
+          <div key={k} className="flex flex-col gap-0.5 p-2.5 rounded-control bg-sunken">
+            <dt className="t-caption text-fg-subtle">{k}</dt>
+            <dd className={`t-label ${warn ? 'text-warn' : 'text-fg-strong'}`}>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <Field label="ملاحظة التقييم" hint="داخلية — لا تظهر للمتقدم.">
+        <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
+      </Field>
+      <Field label="وسوم المهارات" hint="مفصولة بفاصلة، مثل: كتابة، تصميم، فيزياء.">
+        <Input value={tags} onChange={(e) => setTags(e.target.value)} />
+      </Field>
+      <div className="flex items-center gap-2 flex-wrap">
+        <Button size="sm" variant="primary" loading={busy} disabled={!dirty} onClick={save}>احفظ</Button>
+        {c.email && <Button size="sm" variant="ghost" as="a" href={`/admin/dashboard?to=${encodeURIComponent(c.email)}#email`}>راسله</Button>}
+        {error && <span className="t-caption text-danger" role="alert">{error}</span>}
+      </div>
+    </section>
   );
 }
 
@@ -165,18 +290,32 @@ function PersonPage({ c, roleName, roles, onRefresh }) {
 
   // The card's actions (approve, interview, links, subject, role, password…)
   // go through the same PATCH the old screen used.
-  const act = async (id, action, extra = {}) => {
+  // A failed request is reported, never swallowed: callers that show their own
+  // error (the reject dialog) pass { rethrow: true } and stay open; the rest
+  // get an alert.
+  const act = async (id, action, extra = {}, { rethrow = false } = {}) => {
     if (action === '_noop') { onRefresh(); return; }
     setBusy(id + action);
-    const res = await fetch('/api/admin/contributors', {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, action, ...extra }),
-    });
-    const data = await res.json().catch(() => ({}));
+    let res = null;
+    let data = {};
+    try {
+      res = await fetch('/api/admin/contributors', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, action, ...extra }),
+      });
+      data = await res.json().catch(() => ({}));
+    } catch { /* network error: reported below */ }
     setBusy(null);
+
+    if (!res?.ok) {
+      const message = data.message || data.error || (res ? 'تعذّر تنفيذ الإجراء' : 'تعذّر الاتصال بالخادم');
+      if (rethrow) throw new Error(message);
+      alert(message);
+      return;
+    }
     if (data.email && !data.email.ok) {
-      alert(action === 'reject'
-        ? `رُفض الطلب، لكن تعذّر إرسال رسالة الاعتذار إلى ${data.email.to}. يمكنك إرسالها من شاشة البريد.`
+      alert(action === 'reject' || action === 'talent_pool'
+        ? `تم القرار، لكن تعذّر إرسال الرسالة إلى ${data.email.to}. يمكنك إرسالها من شاشة البريد.`
         : `تم تنفيذ الإجراء، لكن تعذّر إرسال البريد إلى ${data.email.to}. أنشئ الرابط من البطاقة وأرسله يدوياً.`);
     }
     onRefresh();
@@ -208,8 +347,11 @@ function PersonPage({ c, roleName, roles, onRefresh }) {
             <Link href={`/contributor/${c.username}`} target="_blank" className="t-caption text-fg-accent hover:underline">@{c.username}</Link>
           )}
         </div>
-        <Badge tone={c.stage === 'approved' ? 'success' : c.stage === 'rejected' ? 'danger' : 'warn'} className="ms-auto">{STAGE[c.stage].label}</Badge>
+        <Badge tone={c.stage === 'approved' ? 'success' : c.stage === 'rejected' ? 'danger' : c.stage === 'pool' ? 'accent' : 'warn'} className="ms-auto">{STAGE[c.stage].label}</Badge>
       </div>
+
+      {c.stage === 'pool' && <PoolPanel c={c} onRefresh={onRefresh} />}
+      {c.stage === 'invited' && <InterviewClock c={c} />}
 
       <dl className="grid grid-cols-2 gap-2">
         {facts.map(([k, v, warn]) => (
