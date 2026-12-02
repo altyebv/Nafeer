@@ -5,7 +5,7 @@ import { Contributor }  from '@/lib/models/Contributor';
 import { ContributorRole } from '@/lib/models/ContributorRole';
 import { sendEmail }    from '@/lib/email/emailService';
 import { SUBJECT_IDS }  from '@/shared/curriculum';
-import { newToken, issueInterview, statusLink, interviewLink, INTERVIEW_DAYS } from '@/lib/applicationLinks';
+import { newToken, statusLink } from '@/lib/applicationLinks';
 
 // Answers the form offers; anything else is refused.
 const GENDERS   = ['male', 'female'];
@@ -75,24 +75,21 @@ export async function POST(request) {
       roleId:             role._id,
       status:             'pending',
     });
+    // Review first: no interview yet. The team reads the application and, if it
+    // passes, sends the interview from the applicant's card (its window and
+    // reminder start then — lib/linkClock.js).
     const statusToken = newToken();
     contributor.statusToken = statusToken;
-    const interviewToken = issueInterview(contributor, role);
     await contributor.save();
 
     // After the response: a slow or failed send never breaks the application.
     after(() => sendEmail({
       to:       contributor.email,
       template: 'application_received',
-      data: {
-        name: contributor.name.slice(0, 60),
-        statusLink: statusLink(statusToken),
-        interviewLink: interviewLink(interviewToken),
-        interviewDays: INTERVIEW_DAYS,
-      },
+      data: { name: contributor.name.slice(0, 60), gender: contributor.gender, statusLink: statusLink(statusToken) },
     }));
 
-    return NextResponse.json({ success: true, statusToken, interviewToken }, { status: 201 });
+    return NextResponse.json({ success: true, statusToken }, { status: 201 });
   } catch (err) {
     if (err.code === 11000) {
       return NextResponse.json({ message: 'هذا البريد الإلكتروني مسجّل بالفعل', code: 'EXISTS' }, { status: 409 });
