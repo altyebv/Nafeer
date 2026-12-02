@@ -12,9 +12,10 @@ export async function GET() {
     return NextResponse.json({
       ok: true,
       showContributorsOnLanding: settings.showContributorsOnLanding,
+      showFriendsOnLanding:      settings.showFriendsOnLanding,
     });
   } catch {
     // Safe fallback — default to showing the section
-    return NextResponse.json({ ok: true, showContributorsOnLanding: true });
+    return NextResponse.json({ ok: true, showContributorsOnLanding: true, showFriendsOnLanding: false });
   }
 }
