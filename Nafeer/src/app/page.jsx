@@ -5,6 +5,7 @@ import ProgressBoard from '@/components/landing/ProgressBoard';
 import NafeerSection from '@/components/landing/NafeerSection';
 import Footer from '@/components/landing/Footer';
 import  ContributorSection  from '@/components/landing/ContributorsHallSection'
+import FriendsSection from '@/components/landing/FriendsSection';
 import Problemsection from '@/components/landing/Problemsection';
 import Visionsection from '@/components/landing/Visionsection';
 import Futuresection from '@/components/landing/Futuresection';
@@ -39,6 +40,7 @@ export default function HomePage() {
         <NafeerSection />
       </div>
       <ContributorSection />
+      <FriendsSection />
       <Futuresection />
       <FinalCTA />
       </main>
