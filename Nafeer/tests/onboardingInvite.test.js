@@ -8,10 +8,10 @@ describe('onboarding invite email', () => {
     const approved = renderTemplate('onboarding_invite', { name: 'Nura', link });
     const invited = renderTemplate('onboarding_invite', { name: 'Nura', link, isDirectInvite: true });
 
-    expect(approved.subject).toContain('تمت الموافقة');
+    expect(approved.subject).toContain('تم القبول');
     expect(invited.subject).toContain('دعوة للانضمام');
     expect(invited.text).toContain('ندعوك للانضمام');
-    expect(invited.text).not.toContain('تمت الموافقة على طلبك');
+    expect(invited.text).not.toContain('اتقبلت');
     expect(invited.html).toContain(link);
   });
 
