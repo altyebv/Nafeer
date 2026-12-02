@@ -9,7 +9,8 @@ import { sendEmail } from '@/lib/email/emailService';
 import { ContributorRole } from '@/lib/models/ContributorRole';
 import { interviewSnapshot } from '@/lib/interview';
 import { applyDueDecisions } from '@/lib/applicants';
-import { ONBOARDING_DAYS } from '@/lib/applicationLinks';
+import { startInterviewClock, stopInterviewReminder, startOnboardingClock } from '@/lib/linkClock';
+import { ONBOARDING_DAYS, ONBOARDING_PERIOD, INTERVIEW_DAYS, INTERVIEW_PERIOD, newToken, friendsLink, optionsLink } from '@/lib/applicationLinks';
 import bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
 
@@ -31,8 +32,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 // One entry per emailed link: how long it lives and which template carries it.
 const LINK_KINDS = {
-  interview:  { days: 14, expiresIn: '14 يوماً', template: 'interview_invite'  },
-  onboarding: { days: ONBOARDING_DAYS, expiresIn: '7 أيام', template: 'onboarding_invite' },
+  interview:  { days: INTERVIEW_DAYS,  expiresIn: INTERVIEW_PERIOD,  template: 'interview_invite'  },
+  onboarding: { days: ONBOARDING_DAYS, expiresIn: ONBOARDING_PERIOD, template: 'onboarding_invite' },
 };
 
 // Emails a link to the contributor. Never throws — a failed send is reported
@@ -42,9 +43,9 @@ async function sendLinkEmail(contributor, kind, link) {
   const result = await sendEmail({
     to:   contributor.email,
     template,
-    data: { name: contributor.name, link, expiresIn },
+    data: { name: contributor.name, gender: contributor.gender, link, expiresIn },
   });
-  return { ok: result.ok, to: contributor.email, error: result.error || null };
+  return { ok: result.ok, id: result.id || null, to: contributor.email, error: result.error || null };
 }
 
 // ─── GET /api/admin/contributors ─────────────────────────────────────────────
@@ -121,7 +122,7 @@ export async function PATCH(request) {
   const admin = await verifyAdminToken();
   if (!admin) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
 
-  const { id, action, password, subject, role, roleId, username, kind, rejectionEmail } = await request.json();
+  const { id, action, password, subject, role, roleId, username, kind, rejectionEmail, note, tags } = await request.json();
   if (!id || !action) return NextResponse.json({ message: 'Missing id or action' }, { status: 400 });
 
   // Client-side refresh trigger — no server action needed
@@ -157,7 +158,7 @@ export async function PATCH(request) {
 
   // The owner's decision replaces any lead decision still in its undo window
   // (lib/applicants.js), so the sweep never applies a stale one on top.
-  if (['approve', 'reject', 'reset_to_pending', 'set_password'].includes(action)) {
+  if (['approve', 'reject', 'talent_pool', 'reset_to_pending', 'set_password'].includes(action)) {
     contributor.pendingDecision = null;
   }
 
@@ -185,8 +186,28 @@ export async function PATCH(request) {
       contributor.onboardingExpiresAt = new Date(Date.now() + LINK_KINDS.onboarding.days * DAY_MS);
       onboardingLink = getOnboardingLink(token);
     }
-  } else if (action === 'reject') {
+  } else if (action === 'reject' || action === 'talent_pool') {
+    if (action === 'talent_pool' && !['pending', 'rejected'].includes(contributor.status)) {
+      return NextResponse.json({ message: 'مجموعة المواهب للمتقدمين فقط' }, { status: 400 });
+    }
     contributor.status = 'rejected';
+    // Both mails link to the status page (the Friends / talent pool opt-ins).
+    const { statusToken } = await Contributor.findById(id).select('+statusToken').lean();
+    contributor.statusToken = statusToken || newToken();
+    if (action === 'talent_pool') {
+      // Qualified, no room this cohort. The applicant consents on their page.
+      // Dotted paths: older documents have no talentPool object at all.
+      if (!contributor.get('talentPool.invitedAt')) contributor.set('talentPool.invitedAt', new Date());
+      contributor.set('talentPool.by', admin.displayName || admin.username || '');
+      if (typeof note === 'string') contributor.set('talentPool.note', note.trim().slice(0, 2000));
+    }
+  } else if (action === 'update_talent_pool') {
+    // The admin's evaluation context: note and skill tags.
+    if (!contributor.get('talentPool.invitedAt')) return NextResponse.json({ message: 'ليس في مجموعة المواهب' }, { status: 400 });
+    if (typeof note === 'string') contributor.set('talentPool.note', note.trim().slice(0, 2000));
+    if (Array.isArray(tags)) {
+      contributor.set('talentPool.tags', [...new Set(tags.map((t) => String(t).trim().slice(0, 40)).filter(Boolean))].slice(0, 20));
+    }
   } else if (action === 'set_password') {
     if (!password) return NextResponse.json({ message: 'Password required' }, { status: 400 });
     contributor.passwordHash = await bcrypt.hash(password, 12);
@@ -220,22 +241,39 @@ export async function PATCH(request) {
 
   await contributor.save();
 
+  // A decision ends the interview: no reminder for it.
+  if (['approve', 'reject', 'talent_pool', 'reset_to_pending', 'set_password'].includes(action)) {
+    await stopInterviewReminder(contributor._id);
+  }
+
   // Send only after the token is persisted — never email a link that isn't live.
   let email = null;
-  if (interviewLink)       email = await sendLinkEmail(contributor, 'interview',  interviewLink);
-  else if (onboardingLink) email = await sendLinkEmail(contributor, 'onboarding', onboardingLink);
-  else if (action === 'reject' && rejectionEmail?.send && contributor.email) {
+  if (interviewLink) {
+    // A fresh link: the old reminder goes, and the window runs from this send
+    // until Resend reports it delivered (lib/linkClock.js).
+    email = await sendLinkEmail(contributor, 'interview', interviewLink);
+    await startInterviewClock(contributor, email, interviewLink);
+  }
+  else if (onboardingLink) {
+    email = await sendLinkEmail(contributor, 'onboarding', onboardingLink);
+    await startOnboardingClock(contributor._id, email);   // counts from delivery (lib/linkClock.js)
+  }
+  else if ((action === 'reject' || action === 'talent_pool') && rejectionEmail?.send && contributor.email) {
     // The reject dialog's apology, as the owner left it: { send, subject?, body? }.
     const result = await sendEmail({
       to:       contributor.email,
-      template: 'application_rejected',
+      template: action === 'talent_pool' ? 'talent_pool_invite' : 'application_rejected',
       subject:  rejectionEmail.subject?.trim() || undefined,
-      data:     { name: contributor.name, body: rejectionEmail.body },
+      data:     action === 'talent_pool'
+        ? { name: contributor.name, gender: contributor.gender, body: rejectionEmail.body, optionsLink: optionsLink(contributor.statusToken) }
+        : { name: contributor.name, gender: contributor.gender, body: rejectionEmail.body, friendsLink: friendsLink(contributor.statusToken) },
     });
     email = { ok: result.ok, to: contributor.email, error: result.error || null };
   }
 
-  return NextResponse.json({ success: true, contributor, onboardingLink, interviewLink, email });
+  // statusToken is the applicant's credential; it never goes to the dashboard.
+  const { statusToken: _st, ...out } = contributor.toJSON();
+  return NextResponse.json({ success: true, contributor: out, onboardingLink, interviewLink, email });
 }
 
 // ─── DELETE /api/admin/contributors ──────────────────────────────────────────
@@ -246,6 +284,7 @@ export async function DELETE(request) {
 
   const { id } = await request.json();
   await connectDB();
+  await stopInterviewReminder(id);
   await Contributor.findByIdAndDelete(id);
   return NextResponse.json({ success: true });
 }
