@@ -61,7 +61,7 @@ function SettingRow({ label, description, checked, onChange, loading }) {
 
 // ── Main section ──────────────────────────────────────────────────────────────
 export function SiteSettingsSection() {
-  const [settings, setSettings] = useState({ showContributorsOnLanding: true });
+  const [settings, setSettings] = useState({ showContributorsOnLanding: true, showFriendsOnLanding: false });
   const [stats,    setStats]    = useState({ visitCount: null, supportCount: null });
   const [loading,  setLoading]  = useState(true);
   const [saving,   setSaving]   = useState(null); // key being saved
@@ -163,6 +163,7 @@ export function SiteSettingsSection() {
                 الصفحة الرئيسية
               </p>
 
+              <div className="space-y-3">
               <SettingRow
                 label="قسم المساهمين (قاعة الشرف)"
                 description="عند التفعيل، يظهر قسم أعمدة المشروع في الصفحة الرئيسية مع بيانات المساهمين المعتمدين."
@@ -170,6 +171,14 @@ export function SiteSettingsSection() {
                 onChange={(v) => update('showContributorsOnLanding', v)}
                 loading={saving === 'showContributorsOnLanding'}
               />
+              <SettingRow
+                label="قسم أصدقاء بشير"
+                description="عند التفعيل، تظهر في الصفحة الرئيسية أسماء من لم يُقبلوا واختاروا الانضمام لأصدقاء بشير ووافقوا على ظهور أسمائهم."
+                checked={!!settings.showFriendsOnLanding}
+                onChange={(v) => update('showFriendsOnLanding', v)}
+                loading={saving === 'showFriendsOnLanding'}
+              />
+              </div>
             </div>
           </div>
         )}
