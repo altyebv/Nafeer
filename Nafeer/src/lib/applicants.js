@@ -3,7 +3,8 @@ import { Contributor }     from '@/lib/models/Contributor';
 import { ContributorRole } from '@/lib/models/ContributorRole';
 import { REAL_PEOPLE }     from '@/lib/SeedActor';
 import { pipelineStage }   from '@/lib/adminPipeline';
-import { newToken, onboardingLink, ONBOARDING_DAYS } from '@/lib/applicationLinks';
+import { newToken, onboardingLink, friendsLink, ONBOARDING_DAYS, ONBOARDING_PERIOD } from '@/lib/applicationLinks';
+import { startOnboardingClock, stopInterviewReminder } from '@/lib/linkClock';
 import { sendEmail }       from '@/lib/email/emailService';
 
 // ─── Applicants, as a team lead sees and decides them (docs/team-leads.md L3) ─
@@ -173,7 +174,7 @@ export async function undoDecision(applicantId, { subjectId }, now = new Date())
 export async function applyDueDecisions(now = new Date(), limit = 20) {
   await connectDB();
   const due = await Contributor.find({ 'pendingDecision.decideAt': { $lte: now } })
-    .select('name email status onboarded pendingDecision').limit(limit).lean();
+    .select('+statusToken name gender email status onboarded pendingDecision').limit(limit).lean();
 
   const applied = [];
   for (const c of due) {
@@ -196,6 +197,8 @@ export async function applyDueDecisions(now = new Date(), limit = 20) {
       }
     } else {
       $set.status = 'rejected';
+      // The rejection mail links to the status page (Friends of Basheer opt-in).
+      if (!c.statusToken) $set.statusToken = newToken();
     }
 
     const claimed = await Contributor.updateOne(
@@ -207,15 +210,17 @@ export async function applyDueDecisions(now = new Date(), limit = 20) {
     // Only after the write is claimed, so it goes once: an approval sends the
     // onboarding link, a rejection the standard apology (never the reason).
     if (token) {
-      await sendEmail({
+      const sent = await sendEmail({
         to: c.email,
         template: 'onboarding_invite',
-        data: { name: c.name, link: onboardingLink(token), expiresIn: '7 أيام' },
-      }).catch((e) => console.warn('[onboarding email failed]', e.message));
+        data: { name: c.name, gender: c.gender, link: onboardingLink(token), expiresIn: ONBOARDING_PERIOD },
+      }).catch((e) => { console.warn('[onboarding email failed]', e.message); return null; });
+      await startOnboardingClock(c._id, sent);
     } else if (d.action === 'reject' && c.email) {
-      await sendEmail({ to: c.email, template: 'application_rejected', data: { name: c.name } })
+      await sendEmail({ to: c.email, template: 'application_rejected', data: { name: c.name, gender: c.gender, friendsLink: friendsLink($set.statusToken || c.statusToken) } })
         .catch((e) => console.warn('[rejection email failed]', e.message));
     }
+    await stopInterviewReminder(c._id);   // decided: no interview reminder
     applied.push({ id: String(c._id), action: d.action });
   }
   return applied;

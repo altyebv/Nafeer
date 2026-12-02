@@ -104,13 +104,15 @@ function Composer({ allContributors, appReady, onSent }) {
     return () => { live = false; };
   }, [audience, scope]);
 
-  const chosen = CHANNELS[audience].filter((c) => channels[c.id]);
+  // The talent pool has no accounts, so mail is its only channel.
+  const poolScope = audience === 'contributors' && scope.kind === 'pool';
+  const chosen = CHANNELS[audience].filter((c) => channels[c.id] && !(poolScope && c.id === 'board'));
   const studentsBlocked = audience === 'students' && !appReady;
   const missing = !title.trim() ? 'اكتب عنواناً' : !body.trim() ? 'اكتب نص الرسالة' : !chosen.length ? 'اختر قناة واحدة على الأقل'
     : studentsBlocked ? 'Firebase غير مهيّأ في هذه البيئة' : audience === 'contributors' && !reach ? 'لا أحد في هذا الجمهور' : null;
 
   const reachLine = audience === 'contributors'
-    ? (reach == null ? '…' : `يصل إلى ${reach} ${reach === 1 ? 'مساهم' : 'مساهمين'}${chosen.length ? ` عبر ${chosen.map((c) => c.label).join(' و')}` : ''}`)
+    ? (reach == null ? '…' : `يصل إلى ${reach} ${poolScope ? (reach === 1 ? 'شخص وافق' : 'أشخاص وافقوا') : reach === 1 ? 'مساهم' : 'مساهمين'}${chosen.length ? ` عبر ${chosen.map((c) => c.label).join(' و')}` : ''}`)
     : chosen.length ? `يصل إلى طلاب بشير عبر ${chosen.map((c) => c.label).join(' و')}` : 'اختر قناة';
 
   const send = async () => {
@@ -118,7 +120,7 @@ function Composer({ allContributors, appReady, onSent }) {
     try {
       const done = [];
       if (audience === 'contributors') {
-        const j = await post('/api/admin/comms/send', { title, body, scope, channels: { board: channels.board, mail: channels.mail } });
+        const j = await post('/api/admin/comms/send', { title, body, scope, channels: { board: channels.board && !poolScope, mail: channels.mail } });
         if (j.data.board) done.push('نُشر في لوحة المساهمين');
         if (j.data.mail) done.push(`أُرسل ${j.data.mail.sent} بريداً${j.data.mail.failed.length ? `، وفشل ${j.data.mail.failed.length} (${j.data.mail.failed.join('، ')})` : ''}`);
       } else {
@@ -143,6 +145,7 @@ function Composer({ allContributors, appReady, onSent }) {
     { id: 'subject', label: 'مادة' },
     { id: 'role', label: 'دور' },
     { id: 'idle', label: 'غير النشطين' },
+    { id: 'pool', label: 'مجموعة المواهب' },
   ];
   const studentScopes = [
     { id: 'all', label: 'كل الطلاب' },
@@ -183,7 +186,8 @@ function Composer({ allContributors, appReady, onSent }) {
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             {CHANNELS[audience].map((c) => (
               <label key={c.id} className="inline-flex items-center gap-2 t-label text-fg cursor-pointer">
-                <input type="checkbox" checked={!!channels[c.id]} onChange={(e) => setChannels((s) => ({ ...s, [c.id]: e.target.checked }))} className="w-4 h-4" />
+                <input type="checkbox" checked={!!channels[c.id] && !(poolScope && c.id === 'board')} disabled={poolScope && c.id === 'board'}
+                  onChange={(e) => setChannels((s) => ({ ...s, [c.id]: e.target.checked }))} className="w-4 h-4" />
                 {c.label}
                 <span className="t-caption text-fg-subtle">{c.hint}</span>
               </label>

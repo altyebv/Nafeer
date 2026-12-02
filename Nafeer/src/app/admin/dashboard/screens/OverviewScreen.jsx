@@ -37,7 +37,7 @@ export function OverviewScreen({ onOpen }) {
   }
 
   const d = data.decisions;
-  const waiting = d.review + d.answered + d.newRequests;
+  const waiting = d.review + d.answered + d.newRequests + (d.expired || 0);
   const inbox = [
     { key: 'review', kicker: 'المراجعة', value: d.review, text: 'عناصر بانتظار مراجعتك', go: 'review', link: 'افتح الطابور' },
     { key: 'join', kicker: 'الانضمام', value: d.answered + d.newRequests, text: d.answered ? `${d.answered} أجابوا على المقابلة` : 'طلبات انضمام جديدة', go: 'contributors', link: 'افتح المسار' },
@@ -141,6 +141,7 @@ export function OverviewScreen({ onOpen }) {
             </div>
           </Card>
 
+          {data.expired?.length > 0 && <ExpiredCard people={data.expired} />}
           {data.quiet?.length > 0 && <QuietCard people={data.quiet} />}
 
           <Card title="الموقع والبريد">
@@ -153,6 +154,56 @@ export function OverviewScreen({ onOpen }) {
         </aside>
       </div>
     </ScreenBody>
+  );
+}
+
+// ─── Expired links ────────────────────────────────────────────────────────────
+// An interview or acceptance link that ran out before it was used. Renewing
+// is the same action as on the applicant's card: a fresh link, emailed, its
+// window counted from delivery again (lib/linkClock.js).
+const RENEW = {
+  interview:  { action: 'send_interview',        label: 'رابط المقابلة' },
+  onboarding: { action: 'generate_onboard_link', label: 'رابط القبول' },
+};
+
+function ExpiredCard({ people }) {
+  const [state, setState] = useState({});
+  const renew = async (p) => {
+    setState((s) => ({ ...s, [p.id]: { busy: true } }));
+    const res = await fetch('/api/admin/contributors', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: p.id, action: RENEW[p.kind].action }),
+    }).catch(() => null);
+    const j = await res?.json().catch(() => ({}));
+    setState((s) => ({ ...s, [p.id]: !res?.ok ? { error: j?.message || 'تعذّر التجديد' }
+      : j.email && !j.email.ok ? { error: 'جُدّد الرابط لكن تعذّر إرساله — انسخه من بطاقته' } : { done: true } }));
+  };
+  return (
+    <Card title="روابط انتهت" actions={<span className="t-caption text-fg-subtle">لم تُستخدم في موعدها</span>}>
+      <ul className="flex flex-col gap-3">
+        {people.map((p) => {
+          const st = state[p.id] || {};
+          return (
+            <li key={p.id} className="flex items-center justify-between gap-3">
+              <span className="flex flex-col min-w-0">
+                <span className="t-label text-fg-strong truncate">{p.name}</span>
+                <span className="t-caption text-fg-subtle">{RENEW[p.kind].label} · انتهى {formatRelative(p.expiredAt)}</span>
+              </span>
+              {st.done ? <span className="t-caption text-success shrink-0">أُرسل رابط جديد</span>
+                : st.error ? <span className="t-caption text-danger shrink-0">{st.error}</span>
+                : (
+                  <ConfirmButton variant="secondary" tone="accent" size="sm" align="end" confirmLabel="جدّد وأرسل"
+                    title={`رابط جديد لـ${p.name.split(' ')[0]}؟`}
+                    description="يُلغى الرابط القديم، ويصله رابط جديد بالبريد، ويبدأ موعده من وقت استلامه."
+                    disabled={st.busy} onConfirm={() => renew(p)}>
+                    جدّد
+                  </ConfirmButton>
+                )}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }
 

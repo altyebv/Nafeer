@@ -1,4 +1,5 @@
 import { NextResponse }    from 'next/server';
+import { stopInterviewReminder } from '@/lib/linkClock';
 import { connectDB }        from '@/lib/db';
 import { Contributor }      from '@/lib/models/Contributor';
 import { ContributorRole }  from '@/lib/models/ContributorRole';
@@ -170,6 +171,7 @@ export async function POST(request) {
     contributor.dynamicAnswersSubmittedAt = new Date();
 
     await contributor.save();
+    await stopInterviewReminder(contributor._id);   // answered — no reminder
 
     return NextResponse.json({
       ok:      true,

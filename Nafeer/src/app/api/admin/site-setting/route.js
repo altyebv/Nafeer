@@ -23,8 +23,8 @@ export async function PATCH(request) {
   const body   = await request.json();
   const update = {};
 
-  if (typeof body.showContributorsOnLanding === 'boolean') {
-    update.showContributorsOnLanding = body.showContributorsOnLanding;
+  for (const key of ['showContributorsOnLanding', 'showFriendsOnLanding']) {
+    if (typeof body[key] === 'boolean') update[key] = body[key];
   }
 
   if (!Object.keys(update).length) {

@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Modal } from '../ui/modal';
+import { INTERVIEW_PERIOD, ONBOARDING_PERIOD } from '@/lib/applicationWindows';
 
 export function LinkModal({ name, link, label = 'رابط التأهيل', onClose }) {
   const [copied, setCopied] = useState(false);
@@ -20,7 +21,7 @@ export function LinkModal({ name, link, label = 'رابط التأهيل', onClo
         أرسل هذا الرابط إلى <span className="text-sand-400">{name}</span> عبر البريد الإلكتروني
       </p>
       <p className="text-xs text-ink-600 mb-4">
-        {isInterview ? 'الرابط صالح لمدة 14 يوماً' : 'الرابط صالح لمدة 7 أيام'}
+        {`الرابط صالح لمدة ${isInterview ? INTERVIEW_PERIOD : ONBOARDING_PERIOD}`}
       </p>
 
       <div className="flex items-center gap-2 p-3 rounded-xl bg-ink-800 border border-ink-700/60 mb-4">

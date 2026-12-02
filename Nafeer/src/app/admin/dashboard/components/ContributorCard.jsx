@@ -8,6 +8,7 @@ import { Btn } from './ui/Btn';
 import { emailStatus } from './ui/emailStatus';
 import { formatDate } from '@/lib/format';
 import { RejectDialog } from '../mail/RejectDialog';
+import { INTERVIEW_PERIOD, ONBOARDING_PERIOD } from '@/lib/applicationWindows';
 
 // ─── Design tokens ────────────────────────────────────────────────────────────
 const T = {
@@ -744,7 +745,7 @@ export function RequestCard({ c, actionLoading, onAct, onDelete, onSetPassword }
       });
       const data = await res.json();
       if (data.interviewLink) {
-        setActiveLink({ kind: 'interview', link: data.interviewLink, email: data.email, label: 'رابط المقابلة', expiry: 'صالح 14 يوماً' });
+        setActiveLink({ kind: 'interview', link: data.interviewLink, email: data.email, label: 'رابط المقابلة', expiry: `صالح ${INTERVIEW_PERIOD}` });
       }
       onAct(c._id, '_noop');
     } finally { setLocalLoading(null); }
@@ -931,13 +932,20 @@ export function RequestCard({ c, actionLoading, onAct, onDelete, onSetPassword }
         )}
         {rejecting && (
           <RejectDialog
-            person={{ name: c.name, email: c.email }}
+            person={{ name: c.name, email: c.email, gender: c.gender }}
+            allowPool={!c.talentPool?.invitedAt}
+            poolOnly={rejecting === 'pool'}
             onClose={() => setRejecting(false)}
-            onConfirm={async (rejectionEmail) => {
-              await onAct(c._id, 'reject', { rejectionEmail });
+            onConfirm={async (rejectionEmail, { decision, note }) => {
+              // Throws on failure, so the dialog stays open and shows why.
+              await onAct(c._id, decision === 'pool' ? 'talent_pool' : 'reject', { rejectionEmail, note }, { rethrow: true });
               setRejecting(false);
             }}
           />
+        )}
+        {c.status === 'rejected' && !c.talentPool?.invitedAt && (
+          <Btn small variant="sand" loading={actionLoading === c._id + 'talent_pool'}
+            onClick={() => setRejecting('pool')}>دعوة لمجموعة المواهب…</Btn>
         )}
         {c.status === 'rejected' && (
           <Btn small variant="ghost" loading={actionLoading === c._id + 'reset_to_pending'}
@@ -1020,7 +1028,7 @@ export function ActiveCard({ c, actionLoading, onAct, onDelete, onSetPassword, r
       });
       const data = await res.json();
       if (data.onboardingLink) {
-        setActiveLink({ kind: 'onboarding', link: data.onboardingLink, email: data.email, label: 'رابط التأهيل', expiry: 'صالح 7 أيام' });
+        setActiveLink({ kind: 'onboarding', link: data.onboardingLink, email: data.email, label: 'رابط التأهيل', expiry: `صالح ${ONBOARDING_PERIOD} من الاستلام` });
       }
       onAct(c._id, '_noop');
     } finally { setLocalLoading(null); }

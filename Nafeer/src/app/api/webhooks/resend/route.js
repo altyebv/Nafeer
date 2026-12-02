@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { connectDB } from '@/lib/db';
 import { EmailLog }  from '@/lib/models/EmailLog';
+import { linkDelivered } from '@/lib/linkClock';
 
 // ─── POST /api/webhooks/resend ────────────────────────────────────────────────
 // Receives delivery events from Resend and records them on the matching
@@ -90,6 +91,12 @@ export async function POST(request) {
       },
     }
   );
+
+  // An interview invite or acceptance landing starts that window (lib/linkClock.js).
+  if (delivery === 'delivered') {
+    await linkDelivered(emailId, event.created_at ? new Date(event.created_at) : new Date())
+      .catch((e) => console.warn('[webhook] link clock:', e.message));
+  }
 
   return NextResponse.json({ ok: true, updated: result.modifiedCount === 1 });
 }

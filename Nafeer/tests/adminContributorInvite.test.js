@@ -83,8 +83,8 @@ describe('POST /api/admin/contributors/invite', () => {
     });
     expect(state.created.onboardingToken).toMatch(/^[a-f0-9]{64}$/);
     const expiry = state.created.onboardingExpiresAt.getTime();
-    expect(expiry).toBeGreaterThanOrEqual(before + 7 * 24 * 60 * 60 * 1000);
-    expect(expiry).toBeLessThanOrEqual(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    expect(expiry).toBeGreaterThanOrEqual(before + 3 * 24 * 60 * 60 * 1000);
+    expect(expiry).toBeLessThanOrEqual(Date.now() + 3 * 24 * 60 * 60 * 1000);
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({
       to: 'nura@example.com',
       template: 'onboarding_invite',

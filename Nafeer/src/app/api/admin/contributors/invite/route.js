@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Contributor } from '@/lib/models/Contributor';
 import { verifyAdminToken } from '@/lib/adminAuth';
-import { newToken, onboardingLink, ONBOARDING_DAYS } from '@/lib/applicationLinks';
+import { newToken, onboardingLink, ONBOARDING_DAYS, ONBOARDING_PERIOD } from '@/lib/applicationLinks';
+import { startOnboardingClock } from '@/lib/linkClock';
 import { sendEmail } from '@/lib/email/emailService';
 import { SUBJECT_IDS } from '@/shared/curriculum';
 
@@ -78,10 +79,11 @@ export async function POST(request) {
     const result = await sendEmail({
       to: email,
       template: 'onboarding_invite',
-      data: { name, link, expiresIn: '7 أيام', isDirectInvite: true, body: emailBody.trim() || undefined },
+      data: { name, link, expiresIn: ONBOARDING_PERIOD, isDirectInvite: true, body: emailBody.trim() || undefined },
       subject: emailSubject.trim() || undefined,
     });
     emailResult = { ok: result.ok, to: email, error: result.error || null };
+    await startOnboardingClock(contributor._id, result);
   } catch (error) {
     console.error('[POST /api/admin/contributors/invite] Email delivery failed', error);
     emailResult = { ok: false, to: email, error: 'Email delivery failed' };

@@ -15,6 +15,8 @@ import { customMessageTemplate }                                    from './cust
 import { interviewInviteTemplate, interviewInviteDefaults }         from './interview_invite';
 import { applicationReceivedTemplate }                              from './application_received';
 import { applicationRejectedTemplate, applicationRejectedDefaults } from './application_rejected';
+import { talentPoolInviteTemplate, talentPoolInviteDefaults }   from './talent_pool_invite';
+import { interviewReminderTemplate }                            from './interview_reminder';
 import { lessonReviewedTemplate }                                   from './lesson_reviewed';
 import { passwordResetTemplate }                                    from './password_reset';
 
@@ -26,8 +28,10 @@ export const TEMPLATES = {
   custom_message:       customMessageTemplate,
   notice:               customMessageTemplate,   // the platform's own mail (lib/email/notify.js)
   interview_invite:     interviewInviteTemplate,
+  interview_reminder:   interviewReminderTemplate,
   application_received: applicationReceivedTemplate,
   application_rejected: applicationRejectedTemplate,
+  talent_pool_invite:   talentPoolInviteTemplate,
   lesson_reviewed:      lessonReviewedTemplate,
   password_reset:       passwordResetTemplate,
 };
@@ -38,6 +42,7 @@ const DEFAULTS = {
   beta_invite:          betaInviteDefaults,
   interview_invite:     interviewInviteDefaults,
   application_rejected: applicationRejectedDefaults,
+  talent_pool_invite:   talentPoolInviteDefaults,
 };
 
 /** All valid template keys — used for validation and UI dropdowns. */

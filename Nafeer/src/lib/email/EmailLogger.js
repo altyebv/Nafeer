@@ -18,6 +18,7 @@ import { EmailLog }   from '@/lib/models/EmailLog';
  *   status:     'sent' | 'failed';
  *   error?:     string;
  *   providerId?: string;
+ *   scheduledFor?: Date;
  * }} entry
  */
 export async function logEmail(entry) {
@@ -30,6 +31,7 @@ export async function logEmail(entry) {
       status:     entry.status,
       error:      entry.error    || null,
       providerId: entry.providerId || null,
+      scheduledFor: entry.scheduledFor || null,
       timestamp:  new Date(),
     });
   } catch (err) {
