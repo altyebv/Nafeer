@@ -158,7 +158,8 @@ const NO_EDITS = { subject: null, body: null };
 
 function ComposeTab({ onSent }) {
   const [template, setTemplate] = useState('custom_message');
-  const [to, setTo]             = useState('');
+  // ?to=… opens the composer addressed to someone (the talent pool's «راسله»).
+  const [to, setTo]             = useState(() => (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('to') || ''));
   const [name, setName]         = useState('');
   const [fields, setFields]     = useState({});
   const [edits, setEdits]       = useState(NO_EDITS);
@@ -171,7 +172,13 @@ function ComposeTab({ onSent }) {
   useEffect(() => {
     fetch('/api/admin/contributors')
       .then((res) => res.json())
-      .then((json) => setPeople((json.contributors || []).filter((c) => c.email)))
+      .then((json) => {
+        const list = (json.contributors || []).filter((c) => c.email);
+        setPeople(list);
+        const pre = new URLSearchParams(window.location.search).get('to')?.toLowerCase();
+        const person = pre && list.find((c) => c.email.toLowerCase() === pre);
+        if (person) setName((n) => n || person.name);
+      })
       .catch(() => {});
   }, []);
 
@@ -179,10 +186,13 @@ function ComposeTab({ onSent }) {
   const data = useMemo(() => {
     const d = { ...fields };
     if (name.trim()) d.name = name.trim();
+    // A known recipient's gender picks the template's wording (masculine by default).
+    const known = people.find((c) => c.email?.toLowerCase() === to.trim().toLowerCase());
+    if (known?.gender) d.gender = known.gender;
     if (free) { d.subject = edits.subject ?? ''; d.body = edits.body ?? ''; }
     else if (edits.body != null) d.body = edits.body;
     return d;
-  }, [fields, name, edits, free]);
+  }, [fields, name, edits, free, people, to]);
   const subject = free ? undefined : edits.subject ?? undefined;
   const preview = useTemplatePreview(template, data, subject);
 
