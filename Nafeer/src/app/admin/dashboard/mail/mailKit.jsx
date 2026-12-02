@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import {
-  BellRing, BookCheck, ClipboardList, FlaskConical, KeyRound, MailCheck, MailX, PenLine, RotateCcw, UserPlus,
+  BellRing, BookCheck, ClipboardList, FlaskConical, KeyRound, MailCheck, MailX, PenLine, RotateCcw, Sprout, UserPlus,
 } from 'lucide-react';
 import { Badge, Button, Field, Input, Segmented, Textarea } from '@/components/ui';
 
@@ -24,13 +24,22 @@ export const TEMPLATE_META = {
     description: 'رابط المقابلة لمتقدم في الانتظار. تُرسل تلقائياً من بطاقة المتقدم.',
     fields: [
       { key: 'link',      label: 'رابط المقابلة', type: 'url',  required: true, placeholder: 'https://...' },
-      { key: 'expiresIn', label: 'مدة الصلاحية',  type: 'text', placeholder: '14 يوماً' },
+      { key: 'expiresIn', label: 'مدة الصلاحية',  type: 'text', placeholder: '3 أيام (72 ساعة)' },
     ],
   },
   application_rejected: {
     label: 'اعتذار عن الطلب', group: 'applicants', icon: MailX,
     description: 'شكر واعتذار مهذب، بلا ذكر للسبب. تُرسل أيضاً عند الرفض.',
     fields: [],
+  },
+  talent_pool_invite: {
+    label: 'دعوة مجموعة المواهب', group: 'applicants', icon: Sprout,
+    description: 'مؤهل ولا مكان في هذه المجموعة: يعرض مجموعة المواهب وأصدقاء بشير. تُرسل عند اختيارها في الرفض.',
+    fields: [],
+  },
+  interview_reminder: {
+    label: 'تذكير المقابلة', group: 'applicants', icon: BellRing, system: true,
+    description: 'تُجدول تلقائياً مع دعوة المقابلة، وتصل بعد 48 ساعة من استلامها إن لم يُجب.',
   },
   application_received: {
     label: 'تأكيد استلام الطلب', group: 'applicants', icon: MailCheck, system: true,
@@ -41,7 +50,7 @@ export const TEMPLATE_META = {
     description: 'رابط إعداد الحساب لمساهم معتمد أو مدعو مباشرة.',
     fields: [
       { key: 'link',      label: 'رابط التأهيل', type: 'url',  required: true, placeholder: 'https://...' },
-      { key: 'expiresIn', label: 'مدة الصلاحية', type: 'text', placeholder: '7 أيام' },
+      { key: 'expiresIn', label: 'مدة الصلاحية', type: 'text', placeholder: '3 أيام' },
     ],
   },
   custom_message: {
@@ -92,12 +101,14 @@ const DELIVERY = {
   bounced:    { label: 'ارتدّت',         tone: 'danger' },
   complained: { label: 'بلاغ إزعاج',    tone: 'danger' },
   failed:     { label: 'فشل التسليم',   tone: 'danger' },
+  canceled:   { label: 'أُلغيت',         tone: 'neutral' },
 };
 
 export function deliveryState(log) {
   if (log.status === 'failed') return { label: 'لم تُرسل', tone: 'danger', detail: log.error || null };
   const d = DELIVERY[log.delivery];
   if (d) return { ...d, detail: log.deliveryDetail || null };
+  if (log.scheduledFor && new Date(log.scheduledFor) > new Date()) return { label: 'مجدولة', tone: 'neutral', detail: null };
   return { label: 'في الطريق', tone: 'neutral', detail: null };
 }
 
