@@ -93,7 +93,7 @@ export async function GET(request) {
 
   if (contributor.onboardingExpiresAt && contributor.onboardingExpiresAt < new Date()) {
     return NextResponse.json(
-      { ok: false, error: 'انتهت صلاحية الرابط. تواصل مع المسؤول للحصول على رابط جديد.' },
+      { ok: false, error: 'انتهت صلاحية الرابط. رد على رسالة القبول في بريدك ونرسل ليك رابطاً جديداً.' },
       { status: 410 }
     );
   }
@@ -167,7 +167,7 @@ export async function POST(request) {
 
     if (contributor.onboardingExpiresAt && contributor.onboardingExpiresAt < new Date()) {
       return NextResponse.json(
-        { ok: false, error: 'انتهت صلاحية الرابط. تواصل مع المسؤول للحصول على رابط جديد.' },
+        { ok: false, error: 'انتهت صلاحية الرابط. رد على رسالة القبول في بريدك ونرسل ليك رابطاً جديداً.' },
         { status: 410 }
       );
     }
