@@ -16,7 +16,12 @@ const IDLE_DAYS = 14;
 //   role     one role's contributors           (value: roleId)
 //   idle     nobody active in the last 14 days
 //   person   one contributor                   (value: contributor _id)
+//   pool     the talent pool — only those who consented (mail only: they
+//            have no account, so no board)
 function audienceFilter(scope = {}) {
+  if (scope.kind === 'pool') {
+    return { status: 'rejected', 'talentPool.invitedAt': { $ne: null }, 'talentPool.joinedAt': { $ne: null }, ...REAL_PEOPLE };
+  }
   const base = { status: 'approved', onboarded: true, ...REAL_PEOPLE };
   switch (scope.kind) {
     case 'subject': return { ...base, subject: scope.value };
@@ -61,6 +66,7 @@ export async function POST(request) {
   const channels = body.channels || {};
   if (!title || !text) return NextResponse.json({ ok: false, error: 'العنوان والنص مطلوبان' }, { status: 400 });
   if (!channels.board && !channels.mail) return NextResponse.json({ ok: false, error: 'اختر قناة واحدة على الأقل' }, { status: 400 });
+  if (scope.kind === 'pool' && channels.board) return NextResponse.json({ ok: false, error: 'مجموعة المواهب تُراسل بالبريد فقط' }, { status: 400 });
 
   try {
     await connectDB();
