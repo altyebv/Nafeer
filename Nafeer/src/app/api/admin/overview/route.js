@@ -28,6 +28,8 @@ const QUIET_DAYS = 14;
 //   subjects    per subject: lessons, lessons with content, people, last active
 //   week        the last 7 Sudan days of contributor activity, per day
 //   people      pipeline counts and how many were active this week
+//   expired     applicants whose interview or acceptance link ran out before
+//               they used it — each renewable from the overview
 //   site/mail   landing counters and the email log totals
 export async function GET() {
   const authErr = await verifyAdminAuth();
@@ -46,7 +48,7 @@ export async function GET() {
       Subject.find({}, 'subjectId').lean(),
       Contributor.find(
         { ...REAL_PEOPLE },
-        'name status subject onboarded interviewToken interviewAnswers.submittedAt dynamicAnswersSubmittedAt stats.lastActiveAt createdAt',
+        'name status subject onboarded interviewToken interviewExpiresAt onboardingExpiresAt interviewAnswers.submittedAt dynamicAnswersSubmittedAt stats.lastActiveAt createdAt',
       ).select('+interviewToken').lean(),
       Promise.all([Lesson, Concept, FeedItem, Question].map((M) => M.countDocuments({ status: 'review' }))),
       ContributorActivity.find({ createdAt: { $gte: weekStart } }, 'contributorId createdAt').lean(),
@@ -87,8 +89,18 @@ export async function GET() {
     }));
 
     // ── People ────────────────────────────────────────────────────────────────
-    const pipeline = { new: 0, invited: 0, answered: 0, onboarding: 0, approved: 0, rejected: 0 };
+    const pipeline = { new: 0, invited: 0, answered: 0, onboarding: 0, approved: 0, rejected: 0, pool: 0 };
     for (const c of contributors) pipeline[pipelineStage(c)] += 1;
+
+    // Links that ran out unused: the interview (still invited) or the
+    // acceptance (approved, not onboarded). Oldest first.
+    const now = new Date();
+    const expired = contributors.flatMap((c) => {
+      const stage = pipelineStage(c);
+      const at = stage === 'invited' ? c.interviewExpiresAt : stage === 'onboarding' ? c.onboardingExpiresAt : null;
+      if (!at || new Date(at) > now) return [];
+      return [{ id: String(c._id), name: c.name, kind: stage === 'invited' ? 'interview' : 'onboarding', expiredAt: at }];
+    }).sort((a, b) => new Date(a.expiredAt) - new Date(b.expiredAt));
 
     // ── Week ──────────────────────────────────────────────────────────────────
     const today = dayKey(new Date());
@@ -115,6 +127,7 @@ export async function GET() {
           review:    reviewCounts.reduce((a, b) => a + b, 0),
           answered:  pipeline.answered,
           newRequests: pipeline.new,
+          expired:   expired.length,
           nobody:    subjects.filter((s) => s.seeded && !s.people).map((s) => s.id),
           unseeded:  subjects.filter((s) => !s.seeded).map((s) => s.id),
         },
@@ -126,6 +139,7 @@ export async function GET() {
           activePeople: [...activeIds].filter((id) => realIds.has(id)).length,
         },
         people: { pipeline, approved: approved.length },
+        expired,
         // Working contributors who have gone quiet for QUIET_DAYS — the
         // overview's nudge list (UX queue 5). Never-started first.
         quiet: approved
