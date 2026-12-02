@@ -17,6 +17,9 @@ const SiteSettingsSchema = new mongoose.Schema(
 
     // Landing page toggles
     showContributorsOnLanding: { type: Boolean, default: true },
+    // «أصدقاء بشير» — rejected applicants who opted in (Contributor.friendSince).
+    // Off until the owner turns it on.
+    showFriendsOnLanding:      { type: Boolean, default: false },
 
     // Analytics — cumulative
     visitCount:   { type: Number, default: 0 },
