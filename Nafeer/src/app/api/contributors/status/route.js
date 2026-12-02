@@ -6,7 +6,7 @@ import { ContributorRole } from '@/lib/models/ContributorRole';
 import { sendEmail }   from '@/lib/email/emailService';
 import { pipelineStage } from '@/lib/adminPipeline';
 import { applyDueDecisions } from '@/lib/applicants';
-import { statusLink, interviewLink, INTERVIEW_DAYS } from '@/lib/applicationLinks';
+import { statusLink } from '@/lib/applicationLinks';
 
 // ─── GET /api/contributors/status?token=… ─────────────────────────────────────
 // The applicant's own view of their application (/join/status). The token is
@@ -54,6 +54,14 @@ export async function GET(request) {
       interviewToken: interviewOpen ? c.interviewToken : null,
       interviewExpired: stage === 'invited' && !interviewOpen,
       onboardingToken: onboardingOpen ? c.onboardingToken : null,
+      onboardingExpired: stage === 'onboarding' && !onboardingOpen,
+      onboardingExpiresAt: stage === 'onboarding' ? c.onboardingExpiresAt || null : null,
+      // Friends of Basheer: offered to rejected applicants (the rejection mail links here).
+      friendSince: c.friendSince || null,
+      // Talent pool: only whether they were invited and whether they joined —
+      // the admin's note and tags stay internal.
+      poolInvited: !!c.talentPool?.invitedAt,
+      poolJoinedAt: c.talentPool?.joinedAt || null,
     },
   });
 }
@@ -72,7 +80,7 @@ export async function POST(request) {
 
   await connectDB();
   const c = await Contributor.findOne({ email, onboarded: { $ne: true } })
-    .select('+statusToken +interviewToken name email status interviewExpiresAt dynamicAnswersSubmittedAt interviewAnswers.submittedAt');
+    .select('+statusToken name gender email');
   if (!c) return done;
 
   // Applications made before status links existed get one now.
@@ -81,16 +89,42 @@ export async function POST(request) {
     c.statusToken = newToken();
     await c.save();
   }
-  const invited = c.status === 'pending' && c.interviewToken && !c.dynamicAnswersSubmittedAt && !c.interviewAnswers?.submittedAt;
+  // Just the link: the status page itself shows whatever step is next.
   after(() => sendEmail({
     to: c.email,
     template: 'application_received',
-    data: {
-      name: c.name.slice(0, 60),
-      statusLink: statusLink(c.statusToken),
-      interviewLink: invited ? interviewLink(c.interviewToken) : undefined,
-      interviewDays: INTERVIEW_DAYS,
-    },
+    data: { name: c.name.slice(0, 60), gender: c.gender, statusLink: statusLink(c.statusToken), isResend: true },
   }));
   return done;
+}
+
+// ─── PATCH /api/contributors/status ───────────────────────────────────────────
+// Body: { token, friend?: boolean, pool?: boolean } — a rejected applicant's
+// own choices, each independent:
+//   friend  «أصدقاء بشير»: consent to their name being listed publicly
+//   pool    «مجموعة المواهب»: consent to being kept on file and contacted;
+//           only for someone the owner invited to it
+export async function PATCH(request) {
+  let body = {};
+  try { body = await request.json(); } catch { /* empty */ }
+  const { token, friend, pool } = body;
+  const choice = (v) => v === undefined || typeof v === 'boolean';
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)
+    || !choice(friend) || !choice(pool) || (friend === undefined && pool === undefined)) {
+    return NextResponse.json({ ok: false, error: 'طلب غير صالح' }, { status: 400 });
+  }
+
+  const now = new Date();
+  const filter = { statusToken: token, status: 'rejected' };
+  const $set = {};
+  if (friend !== undefined) $set.friendSince = friend ? now : null;
+  if (pool !== undefined) {
+    filter['talentPool.invitedAt'] = { $ne: null };
+    $set['talentPool.joinedAt'] = pool ? now : null;
+  }
+
+  await connectDB();
+  const c = await Contributor.findOneAndUpdate(filter, { $set }, { new: true, projection: { friendSince: 1, talentPool: 1 } }).lean();
+  if (!c) return NextResponse.json({ ok: false, error: 'لم نجد طلباً بهذا الرابط' }, { status: 404 });
+  return NextResponse.json({ ok: true, data: { friendSince: c.friendSince || null, poolJoinedAt: c.talentPool?.joinedAt || null } });
 }
