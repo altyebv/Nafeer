@@ -27,6 +27,7 @@
 
 import { renderTemplate, TEMPLATE_KEYS } from './templates/index';
 import { logEmail }                       from './EmailLogger';
+import { EmailLog }                       from '@/lib/models/EmailLog';
 
 const RESEND_API_URL = 'https://api.resend.com/emails';
 
@@ -37,7 +38,7 @@ const DEFAULT_REPLY_TO = process.env.EMAIL_REPLY_TO || 'zool@nafeer4sudan.site';
 // ─── Types (JSDoc) ────────────────────────────────────────────────────────────
 
 /**
- * @typedef {'magic_link' | 'onboarding_invite' | 'beta_invite' | 'custom_message' | 'interview_invite' | 'application_received' | 'application_rejected' | 'password_reset'} EmailTemplateType
+ * @typedef {'magic_link' | 'onboarding_invite' | 'beta_invite' | 'custom_message' | 'interview_invite' | 'application_received' | 'application_rejected' | 'talent_pool_invite' | 'interview_reminder' | 'password_reset'} EmailTemplateType
  */
 
 /**
@@ -48,6 +49,7 @@ const DEFAULT_REPLY_TO = process.env.EMAIL_REPLY_TO || 'zool@nafeer4sudan.site';
  * @property {string}            [subject]   - overrides the template default
  * @property {string}            [replyTo]
  * @property {string}            [from]
+ * @property {Date}              [scheduledAt] - Resend sends it then (up to 30 days ahead); cancel or move it with cancelScheduledEmail / rescheduleEmail
  */
 
 /**
@@ -65,7 +67,7 @@ const DEFAULT_REPLY_TO = process.env.EMAIL_REPLY_TO || 'zool@nafeer4sudan.site';
  * @param {SendEmailOptions} options
  * @returns {Promise<SendEmailResult>}
  */
-export async function sendEmail({ to, template, data = {}, subject, replyTo, from }) {
+export async function sendEmail({ to, template, data = {}, subject, replyTo, from, scheduledAt }) {
   // ── 1. Validate ────────────────────────────────────────────────────────────
   if (!to)       return { ok: false, error: 'Recipient email is required.' };
   if (!template) return { ok: false, error: 'Template name is required.'   };
@@ -90,8 +92,9 @@ export async function sendEmail({ to, template, data = {}, subject, replyTo, fro
   // there are test personas. The email is rendered — so template errors still
   // show — and printed instead.
   if (process.env.MONGODB_DB?.endsWith('_dev')) {
-    console.info(`\n✉️  [dev, not sent] to ${to} — ${finalSubject}\n${rendered.text}\n`);
-    return { ok: true, id: 'dev-not-sent' };
+    const when = scheduledAt ? ` (scheduled for ${new Date(scheduledAt).toISOString()})` : '';
+    console.info(`\n✉️  [dev, not sent${when}] to ${to} — ${finalSubject}\n${rendered.text}\n`);
+    return { ok: true, id: DEV_ID };
   }
 
   // ── 3. Send ────────────────────────────────────────────────────────────────
@@ -104,6 +107,7 @@ export async function sendEmail({ to, template, data = {}, subject, replyTo, fro
       subject: finalSubject,
       html:    rendered.html,
       text:    rendered.text,
+      scheduledAt,
     });
   } catch (err) {
     const error = `Provider error: ${err.message}`;
@@ -119,6 +123,7 @@ export async function sendEmail({ to, template, data = {}, subject, replyTo, fro
     status:   result.ok ? 'sent' : 'failed',
     error:    result.ok ? undefined : result.error,
     providerId: result.id,
+    scheduledFor: scheduledAt ? new Date(scheduledAt) : undefined,
   });
 
   return result;
@@ -131,7 +136,7 @@ export async function sendEmail({ to, template, data = {}, subject, replyTo, fro
  * @param {{ to: string; from: string; replyTo?: string; subject: string; html: string; text: string }} payload
  * @returns {Promise<SendEmailResult>}
  */
-async function _sendViaResend({ to, from, replyTo, subject, html, text }) {
+async function _sendViaResend({ to, from, replyTo, subject, html, text, scheduledAt }) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     throw new Error('RESEND_API_KEY environment variable is not set.');
@@ -139,6 +144,7 @@ async function _sendViaResend({ to, from, replyTo, subject, html, text }) {
 
   const body = { from, to, subject, html, text };
   if (replyTo) body.reply_to = replyTo;
+  if (scheduledAt) body.scheduled_at = new Date(scheduledAt).toISOString();
 
   const response = await fetch(RESEND_API_URL, {
     method:  'POST',
@@ -157,4 +163,50 @@ async function _sendViaResend({ to, from, replyTo, subject, html, text }) {
   }
 
   return { ok: true, id: json.id };
+}
+// ─── Scheduled emails ─────────────────────────────────────────────────────────
+// A send made with `scheduledAt` waits at Resend until then; these move or
+// cancel it. Neither throws: a failure is returned. On the dev database there
+// is nothing at Resend, so they only print.
+
+const DEV_ID = 'dev-not-sent';
+
+/** The provider id worth keeping — null for a dev send or a failed one. */
+export const providerIdOf = (result) => (result?.ok && result.id && result.id !== DEV_ID ? result.id : null);
+
+async function _resendCall(path, method, body) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) return { ok: false, error: 'RESEND_API_KEY environment variable is not set.' };
+  try {
+    const response = await fetch(`${RESEND_API_URL}/${path}`, {
+      method,
+      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    if (response.ok) return { ok: true };
+    const json = await response.json().catch(() => ({}));
+    return { ok: false, error: `Resend: ${json?.message || json?.error || `HTTP ${response.status}`}` };
+  } catch (err) {
+    return { ok: false, error: `Provider error: ${err.message}` };
+  }
+}
+
+/** Cancels a scheduled email; its log row is marked canceled. */
+export async function cancelScheduledEmail(id) {
+  if (!id) return { ok: true };
+  if (process.env.MONGODB_DB?.endsWith('_dev')) { console.info(`✉️  [dev] cancel scheduled ${id}`); return { ok: true }; }
+  const result = await _resendCall(`${id}/cancel`, 'POST');
+  if (result.ok) {
+    await EmailLog.updateOne({ providerId: id }, { $set: { delivery: 'canceled', deliveryUpdatedAt: new Date() } }).catch(() => {});
+  }
+  return result;
+}
+
+/** Moves a scheduled email to a new time. */
+export async function rescheduleEmail(id, at) {
+  if (!id) return { ok: true };
+  if (process.env.MONGODB_DB?.endsWith('_dev')) { console.info(`✉️  [dev] reschedule ${id} → ${new Date(at).toISOString()}`); return { ok: true }; }
+  const result = await _resendCall(id, 'PATCH', { scheduled_at: new Date(at).toISOString() });
+  if (result.ok) await EmailLog.updateOne({ providerId: id }, { $set: { scheduledFor: new Date(at) } }).catch(() => {});
+  return result;
 }
