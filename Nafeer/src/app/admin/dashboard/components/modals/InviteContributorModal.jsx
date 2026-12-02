@@ -5,6 +5,7 @@ import { Button, Dialog, Field, Input, Select } from '@/components/ui';
 import { SUBJECTS_CATALOG_REF } from '../../constants';
 import { MessageEditor, PreviewPane, useTemplatePreview } from '../../mail/mailKit';
 import { absoluteUrl } from '@/lib/seo';
+import { ONBOARDING_PERIOD } from '@/lib/applicationWindows';
 
 const PREVIEW_LINK = absoluteUrl('/onboard?token=preview');
 
@@ -20,7 +21,7 @@ export function InviteContributorModal({ onClose, onInvited }) {
   const preview = useTemplatePreview('onboarding_invite', {
     name: form.name.trim() || 'اسم المساهم',
     link: invite?.onboardingLink || PREVIEW_LINK,
-    expiresIn: '7 أيام',
+    expiresIn: ONBOARDING_PERIOD,
     isDirectInvite: true,
     body: edits.body ?? undefined,
   }, edits.subject ?? undefined);
@@ -80,7 +81,7 @@ export function InviteContributorModal({ onClose, onInvited }) {
       onClose={loading ? () => {} : onClose}
       size="lg"
       title="دعوة مساهم"
-      description="أرسل رابطاً آمناً لإعداد الحساب. الرابط صالح لمدة 7 أيام."
+      description={`أرسل رابطاً آمناً لإعداد الحساب. الرابط صالح لمدة ${ONBOARDING_PERIOD} من استلام الرسالة.`}
       footer={invite ? (
         <>
           <Button variant="secondary" icon={Copy} onClick={copyLink}>{copied ? 'نُسخ الرابط' : 'نسخ الرابط'}</Button>
