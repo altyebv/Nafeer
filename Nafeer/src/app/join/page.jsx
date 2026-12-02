@@ -10,8 +10,8 @@ import { SUBJECTS_CATALOG, TRACK_CONFIG } from '@/shared/curriculum';
 //   1  أين تساعد   — subjects first, with what each needs now; then the role
 //   2  عنك         — one step in two halves; finishing the first half moves the
 //                    bar halfway. Every field the admission guidelines use.
-// Sending opens the interview at once (or the status page for "later"); both
-// links also arrive by email. The draft is kept in this browser, so a dropped
+// Sending opens the status page; its link also arrives by email. Review comes
+// first: the interview invite follows by email if the application passes. The draft is kept in this browser, so a dropped
 // connection or a reload loses nothing.
 
 const DRAFT_KEY = 'nafeer-join-draft';
@@ -101,7 +101,7 @@ export default function JoinPage() {
     return !Object.keys(e).length;
   };
 
-  const submit = async (startNow) => {
+  const submit = async () => {
     if (!check('about-b')) return;
     setSending(true); setSendError(null);
     try {
@@ -118,7 +118,7 @@ export default function JoinPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setSendError(data.message || 'تعذّر الإرسال، حاول مرة أخرى'); setSending(false); return; }
       try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
-      router.push(startNow ? `/interview?token=${data.interviewToken}` : `/join/status?token=${data.statusToken}&sent=1`);
+      router.push(`/join/status?token=${data.statusToken}&sent=1`);
     } catch {
       setSendError('تعذّر الاتصال. إجاباتك محفوظة على جهازك — أعد المحاولة حين يعود الاتصال.');
       setSending(false);
@@ -126,8 +126,9 @@ export default function JoinPage() {
   };
 
   // The step bar: «عنك» is one step; its first half fills it halfway.
-  const fill = { where: [10, 0, 0], 'about-a': [100, 10, 0], 'about-b': [100, 50, 0] }[step];
-  const STEPS = ['أين تساعد', 'عنك', 'المقابلة'];
+  // Two steps: the interview comes later, by email, after the team reviews.
+  const fill = { where: [10, 0], 'about-a': [100, 10], 'about-b': [100, 50] }[step];
+  const STEPS = ['أين تساعد', 'عنك'];
 
   return (
     <div className="min-h-screen bg-page text-fg font-ui" dir="rtl">
@@ -221,7 +222,7 @@ export default function JoinPage() {
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-8 items-start">
             <section className="flex flex-col gap-5" aria-labelledby="about-title">
               <div className="flex flex-col gap-1">
-                <span className="t-caption text-fg-accent">الخطوة 2 من 3 · {step === 'about-a' ? 'نصفها الأول' : 'نصفها الثاني'}</span>
+                <span className="t-caption text-fg-accent">الخطوة 2 من 2 · {step === 'about-a' ? 'نصفها الأول' : 'نصفها الثاني'}</span>
                 <h1 id="about-title" className="t-h1 text-fg-strong">{step === 'about-a' ? 'عنك' : 'عنك — ظروف العمل'}</h1>
                 <p className="t-body text-fg-muted">{step === 'about-a' ? 'من أنت، وما علاقتك بالمادة. نحو دقيقتين.' : 'كيف ومتى ستعمل. نحو دقيقة.'}</p>
               </div>
@@ -230,7 +231,7 @@ export default function JoinPage() {
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Field label="الاسم الكامل" required error={errors.name}><Input value={form.name} autoComplete="name" onChange={(e) => set({ name: e.target.value })} /></Field>
-                    <Field label="البريد الإلكتروني" required error={errors.email} hint="عليه يصلك رابط المقابلة ورابط طلبك.">
+                    <Field label="البريد الإلكتروني" required error={errors.email} hint="عليه يصلك رابط طلبك، وكل خطوة بعده.">
                       <Input type="email" dir="ltr" autoComplete="email" value={form.email} onChange={(e) => set({ email: e.target.value })} placeholder="you@example.com" />
                     </Field>
                   </div>
@@ -284,8 +285,7 @@ export default function JoinPage() {
                   {sendError && <p role="alert" className="t-label text-danger">{sendError}</p>}
                   <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-line">
                     <Button variant="secondary" size="lg" onClick={() => go('about-a')} disabled={sending}>→ عنك</Button>
-                    <Button variant="primary" size="lg" loading={sending} onClick={() => submit(true)}>أرسل وابدأ المقابلة ←</Button>
-                    <Button variant="ghost" size="lg" disabled={sending} onClick={() => submit(false)}>أرسل، وأكملها لاحقاً</Button>
+                    <Button variant="primary" size="lg" loading={sending} onClick={submit}>أرسل طلبك ←</Button>
                   </div>
                 </>
               )}
@@ -303,8 +303,8 @@ export default function JoinPage() {
               </p>
               <div className="flex flex-col gap-2 p-4 rounded-card border border-line t-caption leading-relaxed text-fg-muted">
                 <strong className="t-label text-fg">بعد هذه الخطوة</strong>
-                <span>3 · المقابلة: أسئلة قصيرة ومهمة صغيرة (نحو 15 دقيقة) — الآن أو لاحقاً من رابط طلبك.</span>
-                <span>ثم يقرأ فريق الإدارة طلبك كاملاً ويقرر، وتتابع ذلك من الرابط نفسه.</span>
+                <span>نراجع طلبك أولاً. إن اجتاز المراجعة الأولية، تصلك على بريدك دعوة لمقابلة كتابية قصيرة (نحو 15 دقيقة).</span>
+                <span>ثم يقرأ فريق الإدارة طلبك كاملاً ويقرر، وتتابع كل ذلك من رابط طلبك.</span>
               </div>
             </aside>
           </div>
