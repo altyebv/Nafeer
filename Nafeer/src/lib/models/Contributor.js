@@ -86,9 +86,33 @@ const ContributorSchema = new mongoose.Schema(
     // /join/status?token=… — the applicant's one lasting link (lib/applicationLinks.js).
     statusToken: { type: String, select: false, index: true },
 
+    // ── Friends of Basheer («أصدقاء بشير») ─────────────────────────────────────
+    // A rejected applicant who opted in from their status page and agreed to
+    // their name being listed among the initiative's friends. null = not a friend.
+    friendSince: { type: Date, default: null },
+
+    // ── Talent pool («مجموعة المواهب») ────────────────────────────────────────
+    // Qualified but no room in this cohort. Still status 'rejected' (no account,
+    // no access); the owner invites (invitedAt), the applicant consents from
+    // their status page (joinedAt) to being kept on file and contacted.
+    // Independent of friendSince. note/tags are the admin's, never shown to them.
+    talentPool: {
+      invitedAt: { type: Date,     default: null },
+      joinedAt:  { type: Date,     default: null },
+      by:        { type: String,   default: '' },
+      note:      { type: String,   default: '', trim: true, maxlength: 2000 },
+      tags:      { type: [String], default: [] },
+    },
+
     // ── Interview ─────────────────────────────────────────────────────────────
     interviewToken:     { type: String, select: false, default: null },
     interviewExpiresAt: { type: Date,   default: null },
+    // The interview clock (lib/linkClock.js): the window counts from when
+    // the email carrying the link was delivered, and a reminder is scheduled
+    // at Resend for 48h in. Ids are Resend's; null on the dev database.
+    interviewEmailId:     { type: String, default: null, index: true, sparse: true },
+    interviewDeliveredAt: { type: Date,   default: null },
+    interviewReminderId:  { type: String, default: null },
     // The questions as they were when the invite went out (lib/interview.js),
     // so a lead editing their subject's questions never changes an interview
     // already in someone's hands.
@@ -143,6 +167,9 @@ const ContributorSchema = new mongoose.Schema(
     onboarded:           { type: Boolean, default: false },
     onboardingToken:     { type: String,  select: false, default: null },
     onboardingExpiresAt: { type: Date,    default: null },
+    // Counted from delivery, like the interview (lib/linkClock.js).
+    onboardingEmailId:     { type: String, default: null, index: true, sparse: true },
+    onboardingDeliveredAt: { type: Date,   default: null },
 
     status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
     role:   { type: String, enum: ['contributor', 'admin'], default: 'contributor' },
