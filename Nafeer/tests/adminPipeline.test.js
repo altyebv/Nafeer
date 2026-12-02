@@ -11,10 +11,12 @@ describe('pipelineStage', () => {
     expect(pipelineStage({ status: 'approved', onboarded: false })).toBe('onboarding');
     expect(pipelineStage({ status: 'approved', onboarded: true })).toBe('approved');
     expect(pipelineStage({ status: 'rejected', interviewToken: 't' })).toBe('rejected');
+    expect(pipelineStage({ status: 'rejected', talentPool: { invitedAt: new Date() } })).toBe('pool');
+    expect(pipelineStage({ status: 'rejected', talentPool: { invitedAt: null } })).toBe('rejected');
   });
 
   it('names every stage it can return', () => {
-    expect(PIPELINE_STAGES).toEqual(['new', 'invited', 'answered', 'onboarding', 'approved', 'rejected']);
+    expect(PIPELINE_STAGES).toEqual(['new', 'invited', 'answered', 'onboarding', 'approved', 'rejected', 'pool']);
   });
 });
 
