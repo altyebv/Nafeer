@@ -139,7 +139,10 @@ describe('applyDueDecisions', () => {
     await applyDueDecisions(NOW);
     expect(Contributor.updateOne.mock.calls[0][1].$set.status).toBe('rejected');
     expect(sendEmail).toHaveBeenCalledTimes(1);
-    expect(sendEmail).toHaveBeenCalledWith({ to: 'muna@example.com', template: 'application_rejected', data: { name: 'منى' } });
+    const token = Contributor.updateOne.mock.calls[0][1].$set.statusToken;
+    expect(token).toMatch(/^[a-f0-9]{64}$/);   // the friends link needs a status page
+    expect(sendEmail).toHaveBeenCalledWith({ to: 'muna@example.com', template: 'application_rejected',
+      data: { name: 'منى', gender: undefined, friendsLink: expect.stringContaining(`/join/status?token=${token}#friends`) } });
   });
 
   it('a decision another sweep already claimed is skipped — no second email', async () => {
