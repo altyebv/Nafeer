@@ -223,6 +223,23 @@ export const POOL_GROUPS = [
         ],
       },
       {
+        // Not notif_last_call (the away back-off's day-30 message): this is the
+        // streak's own last call, in place of the evening warning.
+        name: 'notif_streak_last_call', label: 'النداء الأخير للسلسلة', notification: true,
+        sentWhen: 'الساعة 11:30 ليلاً، قبل أن ينتهي يوم السلسلة عند منتصف الليل، والسلسلة قائمة ولم يذاكر اليوم. عاجل، ويحلّ محل تنبيه المساء.',
+        placeholders: notifPlaceholders(['name', 'streak'], { always: ['streak'] }),
+        fallback: [
+          { id: 'app_lastcall_1', title: 'نص ساعة وتنقطع ⏰',
+            text: `{streak} بتروح الساعة ${appDigits(12)}. كرت واحد في المراجعة بيلحقها.` },
+          { id: 'app_lastcall_2', title: 'آخر نداء 🚨',
+            text: 'قبل نص الليل، افتح المراجعة دقيقتين. السلسلة لسه في إيدك.',
+            text_female: 'قبل نص الليل، افتحي المراجعة دقيقتين. السلسلة لسه في إيدك.' },
+          { id: 'app_lastcall_3', title: '{streak} على المحك 🔥',
+            text: 'ما تخليها تقيف الليلة. حاجة صغيرة هسع وبتكون أمّنتها.',
+            text_female: 'ما تخليها تقيف الليلة. حاجة صغيرة هسع وبتكوني أمّنتيها.' },
+        ],
+      },
+      {
         name: 'notif_away_short', label: 'غياب قصير', notification: true,
         sentWhen: 'في وقت التذكير، بعد يومين أو ثلاثة من الغياب.',
         placeholders: notifPlaceholders(['name', 'days_away', 'lesson', 'subject'], { always: ['days_away'] }),
