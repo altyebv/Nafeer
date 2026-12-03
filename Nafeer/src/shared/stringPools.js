@@ -61,15 +61,23 @@ export const NOTIF_PLACEHOLDERS = {
                hint: 'إن عُرف الدرس التالي. قد تكون مذكّرة أو مؤنثة، فلا تجعل فعلاً أو صفة تطابقها.' },
 };
 
-/** A pool's placeholders as [{ id, label, sample, … }], with per-pool samples. */
-function notifPlaceholders(ids, samples = {}) {
-  return ids.map((id) => ({ id, ...NOTIF_PLACEHOLDERS[id], ...(samples[id] && { sample: samples[id] }) }));
+/**
+ * A pool's placeholders as [{ id, label, sample, always, … }]. `always` names
+ * the ones the contract marks always: the app sends the pool only when they are
+ * known. `samples` overrides the preview value per pool.
+ */
+function notifPlaceholders(ids, { always = [], samples = {} } = {}) {
+  return ids.map((id) => ({
+    id, ...NOTIF_PLACEHOLDERS[id],
+    ...(samples[id] && { sample: samples[id] }),
+    always: always.includes(id),
+  }));
 }
 
 // A notification pool may use only its own placeholders: the app skips a line
-// naming one it cannot fill, so a foreign one hides the line for good. `always`
-// are the ones the pool's sending condition guarantees (a streak warning always
-// has a streak); a line using nothing else can always be sent.
+// naming one it cannot fill, so a foreign one hides the line for good. Only
+// the `always` ones are sure to be there; a line using no others can always
+// be sent.
 export const NOTIF_MIN_LINES = 4;   // the app does not repeat a line within 7 days
 
 // ─── Pools ────────────────────────────────────────────────────────────────────
@@ -136,7 +144,6 @@ export const POOL_GROUPS = [
         name: 'notif_daily', label: 'التذكير اليومي', notification: true,
         sentWhen: 'في وقت التذكير، إن لم يذاكر الطالب شيئاً اليوم.',
         placeholders: notifPlaceholders(['name', 'streak', 'days_left']),
-        always: [],
         fallback: [
           { id: 'app_daily_1', title: 'الكراسة فاتحة',
             text: 'الشلة كلها قاعدة، فاضل إنت بس. درس واحد ونقوم.',
@@ -159,8 +166,7 @@ export const POOL_GROUPS = [
       {
         name: 'notif_next_lesson', label: 'الدرس التالي', notification: true,
         sentWhen: 'في وقت التذكير، إن لم يذاكر شيئاً اليوم وعُرف درسه التالي. يتناوب مع التذكير اليومي يوماً بيوم، والضغط عليه يفتح الدرس.',
-        placeholders: notifPlaceholders(['name', 'streak', 'lesson', 'subject']),
-        always: ['lesson', 'subject'],
+        placeholders: notifPlaceholders(['name', 'streak', 'lesson', 'subject'], { always: ['lesson', 'subject'] }),
         fallback: [
           { id: 'app_next_1', title: '{lesson}',
             text: 'دا الدرس الجاي في {subject}. خلينا نخلصو الليلة ونرتاح.' },
@@ -177,8 +183,7 @@ export const POOL_GROUPS = [
       {
         name: 'notif_streak_risk', label: 'السلسلة في خطر', notification: true,
         sentWhen: 'آخر المساء (بعد وقت التذكير بساعتين، بين 9 و11 ليلاً)، والسلسلة قائمة ولم يذاكر اليوم.',
-        placeholders: notifPlaceholders(['name', 'streak']),
-        always: ['streak'],
+        placeholders: notifPlaceholders(['name', 'streak'], { always: ['streak'] }),
         fallback: [
           { id: 'app_risk_1', title: 'السلسلة قرّبت تنقطع',
             text: '{streak} من الشغل، ما تضيّعها في آخر ساعة. مراجعة صغيرة بتكفي.',
@@ -196,8 +201,7 @@ export const POOL_GROUPS = [
       {
         name: 'notif_away_short', label: 'غياب قصير', notification: true,
         sentWhen: 'في وقت التذكير، بعد يومين أو ثلاثة من الغياب.',
-        placeholders: notifPlaceholders(['name', 'days_away', 'lesson', 'subject']),
-        always: ['days_away'],
+        placeholders: notifPlaceholders(['name', 'days_away', 'lesson', 'subject'], { always: ['days_away'] }),
         fallback: [
           { id: 'app_short_1', title: 'وينك؟',
             text: 'ليك {days_away} ما ظهرت. نحنا لسه في نفس الصفحة، تعال نكمّل.',
@@ -216,8 +220,7 @@ export const POOL_GROUPS = [
       {
         name: 'notif_away_long', label: 'غياب طويل', notification: true,
         sentWhen: 'في وقت التذكير، في اليوم 5 و7 و14 من الغياب.',
-        placeholders: notifPlaceholders(['name', 'days_away', 'days_left'], { days_away: 'أسبوع' }),
-        always: ['days_away'],
+        placeholders: notifPlaceholders(['name', 'days_away', 'days_left'], { always: ['days_away'], samples: { days_away: 'أسبوع' } }),
         fallback: [
           { id: 'app_long_1', title: 'ليك {days_away}',
             text: 'ما بنلومك، بس الكراسة اتغبّرت. تعال نفتحها سوا.',
@@ -237,7 +240,6 @@ export const POOL_GROUPS = [
         name: 'notif_last_call', label: 'الرسالة الأخيرة', notification: true,
         sentWhen: 'في وقت التذكير، في اليوم 30 من الغياب. بعدها يسكت التطبيق حتى يعود الطالب.',
         placeholders: notifPlaceholders(['name']),
-        always: [],
         fallback: [
           { id: 'app_last_1', title: 'دي آخر مرة نزعجك',
             text: 'ما بنرسل ليك تاني لحدي ما ترجع براك. لما تجهز، نحنا هنا.',
@@ -253,8 +255,7 @@ export const POOL_GROUPS = [
       {
         name: 'notif_exam_countdown', label: 'العد التنازلي للامتحان', notification: true,
         sentWhen: 'في وقت التذكير، قبل الامتحان بـ100 و60 و30 و14 و7 و3 أيام وبيوم واحد، إن لم يذاكر اليوم. يحلّ محل غيره ذلك اليوم، إلا في فترة السكوت.',
-        placeholders: notifPlaceholders(['name', 'days_left']),
-        always: ['days_left'],
+        placeholders: notifPlaceholders(['name', 'days_left'], { always: ['days_left'] }),
         fallback: [
           { id: 'app_exam_1', title: 'فاضل {days_left}',
             text: 'العد التنازلي شغال. كل درس الليلة بيقربك خطوة.' },
@@ -418,9 +419,11 @@ export function checkPool(entries, pool) {
       const count = n === 1 ? 'نص واحد' : n === 2 ? 'نصان' : `${n} نصوص`;
       warnings.push(`في المجموعة ${count} فقط. التطبيق لا يكرر النص الواحد خلال 7 أيام، فالمجموعة الأقل من ${NOTIF_MIN_LINES} نصوص تتكرر كثيراً.`);
     }
-    const safe = entries.some((e) => entryPlaceholders(e, pool).every((p) => pool.always.includes(p)));
+    const sure = pool.placeholders.filter((p) => p.always).map((p) => p.id);
+    const safe = entries.some((e) => entryPlaceholders(e, pool).every((p) => sure.includes(p)));
     if (!safe) {
-      warnings.push('كل النصوص فيها متغيرات قد تغيب (حتى الاسم)، فيتخطاها التطبيق كلها حين يغيب. أضف نصاً واحداً على الأقل بلا متغيرات.');
+      const only = sure.length ? ` أو بالمتغيرات الثابتة وحدها ({${sure.join('}، {')}})` : '';
+      warnings.push(`كل النصوص فيها متغيرات قد تغيب (حتى الاسم)، فقد لا يجد التطبيق ما يرسله لطالب لا يعرف عنه هذه القيم. أضف نصاً واحداً على الأقل بلا متغيرات${only}.`);
     }
   }
   return { errors, warnings };
