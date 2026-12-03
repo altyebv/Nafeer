@@ -83,6 +83,26 @@ describe('checkEntry', () => {
     expect(placeholdersIn('{a} و {b} و {a}')).toEqual(['a', 'b']);
   });
 
+  it('accepts the placeholders a remark pool is always given, there only', () => {
+    expect(checkEntry({ ...ok, text: '{streak} يوم! كدا الشطارة.' }, pool('remark_streak_milestone')).warnings).toEqual([]);
+    expect(checkEntry({ ...ok, text: '{days} من {count}' }, pool('remark_month')).warnings).toEqual([]);
+    expect(checkEntry({ ...ok, text: '{days}. ماشي صاح.' }, pool('remark_streak_milestone')).warnings).toHaveLength(1);
+    expect(checkEntry({ ...ok, text: '{streak} يوم' }, pool('remark_plan_done')).warnings).toHaveLength(1);
+    expect(checkEntry({ ...ok, text: '{streak} يوم' }, pool('greetings_morning')).warnings).toHaveLength(1);
+  });
+
+  it('lists the four remark pools with their fallbacks', () => {
+    const names = ['remark_streak_milestone', 'remark_plan_done', 'remark_month', 'remark_month_empty'];
+    for (const n of names) {
+      const p = pool(n);
+      expect(p.notification).toBeFalsy();
+      expect(p.fallback.length).toBeGreaterThan(0);
+      for (const f of p.fallback) expect(checkEntry({ ...ok, text: f.text, text_female: '' }, p).warnings).toEqual([]);
+    }
+    const { pools } = parsePoolsDoc({ pools: { remark_plan_done: { strings: [{ id: 'r1', text: 'تمام', title: 'x' }] } } });
+    expect(serializePools(pools).remark_plan_done.strings).toEqual([{ id: 'r1', text: 'تمام', weight: 1, tags: [] }]);
+  });
+
   it('in a notification pool, warns only on placeholders that pool cannot fill, titles included', () => {
     const p = pool('notif_streak_risk');
     expect(checkEntry({ ...ok, title: '{streak} يا {name}', text: 'يلا' }, p).warnings).toEqual([]);
