@@ -119,6 +119,19 @@ describe('checkPool', () => {
     expect(checkPool(lessons, pool('notif_next_lesson')).warnings).toEqual([]);
   });
 
+  it('marks the placeholders the contract says are always there', () => {
+    const always = Object.fromEntries(POOLS.filter((p) => p.notification)
+      .map((p) => [p.name, p.placeholders.filter((x) => x.always).map((x) => x.id)]));
+    expect(always).toEqual({
+      notif_daily: [], notif_next_lesson: ['lesson', 'subject'], notif_streak_risk: ['streak'],
+      notif_away_short: ['days_away'], notif_away_long: ['days_away'], notif_last_call: [],
+      notif_exam_countdown: ['days_left'],
+    });
+    const streaky = ['a', 'b', 'c', 'd'].map((id) => line(id, '{streak} يا {name}'));
+    expect(checkPool(streaky, pool('notif_streak_risk')).warnings).toHaveLength(1);
+    expect(checkPool([...streaky, line('e', '{streak} بس')], pool('notif_streak_risk')).warnings).toEqual([]);
+  });
+
   it('accepts every pool filled with the app\'s own lines, bar the short-pool warning', () => {
     for (const p of POOLS.filter((x) => x.notification)) {
       const entries = p.fallback.map(entryFromFallback);
