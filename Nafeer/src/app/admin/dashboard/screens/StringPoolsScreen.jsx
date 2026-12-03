@@ -244,6 +244,12 @@ function PoolEditor({ pool, entries, check, gender, onGender, onChange }) {
                 {f.text_female && <span className="t-caption text-fg-muted">للطالبة: {f.text_female}</span>}
               </div>
             ))}
+            {pool.supplied?.length > 0 && (
+              <p className="t-caption text-fg-subtle">
+                يملأ التطبيق في هذه المجموعة دائماً:{' '}
+                {pool.supplied.map((id, i) => <span key={id}>{i > 0 && '، '}<Token id={id} /></span>)}
+              </p>
+            )}
             <Problems problems={check.byPool[pool.name] || NO_PROBLEMS} />
           </div>
         )}
