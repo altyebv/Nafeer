@@ -138,6 +138,30 @@ export const POOL_GROUPS = [
     ],
   },
   {
+    // The teacher's red ink: one short on-screen line, said to either gender.
+    // No titles and no emoji (the app's own screens use none). `supplied` are
+    // the placeholders the app always passes to that pool.
+    label: 'ملاحظات الأستاذ',
+    pools: [
+      { name: 'remark_streak_milestone', label: 'محطات السلسلة', supplied: ['streak'], fallback: [
+        { when: '3 أيام', text: 'تلاتة أيام. البداية صاح.' },
+        { when: '7 أيام', text: 'أسبوع كامل! كدا الشغل.' },
+        { when: '14 يوماً', text: 'أسبوعين ما وقفت فيهم.' },
+        { when: '30 يوماً', text: 'شهر كامل! تسلم إيدك.' },
+        { when: '60 يوماً', text: 'شهرين. دا انضباط.' },
+        { when: 'غير ذلك (100 يوم)', text: '{streak} يوم! كدا الشطارة.' },
+      ] },
+      { name: 'remark_plan_done', label: 'اكتمال خطة اليوم', fallback: [{ text: 'يوم كامل. تسلم إيدك.' }] },
+      { name: 'remark_month', label: 'شهر فيه أيام كاملة', supplied: ['days', 'count'], fallback: [
+        { when: 'يوم كامل واحد', text: 'يوم كامل واحد. البداية صاح.' },
+        { when: 'يومان', text: 'يومين كاملين. كدا الشغل.' },
+        { when: 'من 3 إلى 7 أيام', text: '{days}. ماشي صاح.' },
+        { when: '8 أيام فأكثر', text: '{days}. شهر محترم.' },
+      ] },
+      { name: 'remark_month_empty', label: 'شهر بلا يوم كامل بعد', fallback: [{ text: 'أول صح أحمر مستنيك.' }] },
+    ],
+  },
+  {
     label: 'الإشعارات',
     pools: [
       {
@@ -276,10 +300,9 @@ const POOL_BY_NAME = Object.fromEntries(POOLS.map((p) => [p.name, p]));
 
 export const isNotificationPool = (name) => !!POOL_BY_NAME[name]?.notification;
 
-// Placeholders no call site supplies yet, outside the notification pools.
-// Today no caller passes any, so every placeholder is a warning: the app skips
-// an entry whose form names one it was not given. Add a name here once a call
-// site passes it.
+// Placeholders every call site supplies, outside the notification pools.
+// Today none, so a placeholder is a warning unless its pool lists it in
+// `supplied`: the app skips an entry whose form names one it was not given.
 export const SUPPLIED_PLACEHOLDERS = [];
 
 const PLACEHOLDER = /\{(\w+)\}/g;
@@ -397,7 +420,7 @@ export function checkEntry(entry, pool) {
       warnings.push(`المتغيرات {${foreign.join('}، {')}} لا يملؤها التطبيق في هذه المجموعة، فلن يُرسل هذا النص ما دامت فيه.`);
     }
   } else {
-    const missing = used.filter((p) => !SUPPLIED_PLACEHOLDERS.includes(p));
+    const missing = used.filter((p) => !SUPPLIED_PLACEHOLDERS.includes(p) && !pool?.supplied?.includes(p));
     if (missing.length) {
       warnings.push(`المتغيرات {${missing.join('}، {')}} لا يمررها التطبيق بعد، فيتخطّى هذا النص ما دامت فيه.`);
     }
