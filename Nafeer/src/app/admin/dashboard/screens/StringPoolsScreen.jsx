@@ -299,6 +299,7 @@ function NotificationIntro({ pool, entries, problems, gender, onGender, onCopy }
                 <li key={p.id} className="flex flex-wrap items-baseline gap-x-2 t-caption">
                   <Token id={p.id} />
                   <span className="text-fg">{p.label}</span>
+                  {p.always && <Badge tone="accent" size="sm">موجود دائماً هنا</Badge>}
                   <span className="text-fg-subtle">{p.hint}</span>
                 </li>
               ))}
