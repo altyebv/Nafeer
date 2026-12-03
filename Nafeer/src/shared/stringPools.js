@@ -390,7 +390,9 @@ export function checkEntry(entry, pool) {
   if (pool?.notification) {
     const allowed = pool.placeholders.map((p) => p.id);
     const foreign = used.filter((p) => !allowed.includes(p));
-    if (foreign.length) {
+    if (foreign.length === 1) {
+      warnings.push(`المتغير {${foreign[0]}} لا يملؤه التطبيق في هذه المجموعة، فلن يُرسل هذا النص ما دام فيه.`);
+    } else if (foreign.length) {
       warnings.push(`المتغيرات {${foreign.join('}، {')}} لا يملؤها التطبيق في هذه المجموعة، فلن يُرسل هذا النص ما دامت فيه.`);
     }
   } else {
