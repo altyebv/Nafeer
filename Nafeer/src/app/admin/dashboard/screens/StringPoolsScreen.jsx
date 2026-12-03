@@ -70,7 +70,9 @@ export function StringPoolsScreen() {
       const res = await fetch('/api/admin/string-pools', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pools, unknown: live.unknown, baseUpdatedAt: live.updatedAt }),
+        // The route reads pools as the doc holds them ({ strings: [...] }), not
+        // the editor's lists.
+        body: JSON.stringify({ pools: serializePools(pools), unknown: live.unknown, baseUpdatedAt: live.updatedAt }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.ok) throw new Error(json.error || 'تعذّر النشر');
