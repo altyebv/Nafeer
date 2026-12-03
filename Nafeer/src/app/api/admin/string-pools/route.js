@@ -44,7 +44,8 @@ export async function GET() {
 
 // ── PUT — publish the whole doc ───────────────────────────────────────────────
 // Body: { pools, unknown, baseUpdatedAt }. Rejects entries the app would drop
-// (blank text, weight ≤ 0, unknown tag); 409 when the doc changed since load.
+// (blank text, weight ≤ 0, unknown tag) and IDs repeated in a pool; 409 when
+// the doc changed since load.
 export async function PUT(req) {
   const authErr = await verifyAdminAuth();
   if (authErr) return authErr;
@@ -55,7 +56,8 @@ export async function PUT(req) {
       return NextResponse.json({ ok: false, error: 'pools مطلوب' }, { status: 400 });
     }
 
-    // Re-parse so only known fields of known pools reach Firestore.
+    // Re-parse so only known fields of known pools reach Firestore, and every
+    // entry has an ID (one written before IDs existed gets its own here).
     const { pools } = parsePoolsDoc({ pools: body.pools });
     const unknown = body.unknown && typeof body.unknown === 'object' ? body.unknown : {};
 
