@@ -58,7 +58,7 @@ describe('entry IDs', () => {
   it('copies a fallback line with its app_ ID, the first form as the general one', () => {
     const f = pool('notif_streak_risk').fallback.find((x) => x.id === 'app_risk_2');
     expect(entryFromFallback(f)).toMatchObject({
-      id: 'app_risk_2', title: 'إلحق!', title_male: '', title_female: 'إلحقي!',
+      id: 'app_risk_2', title: 'إلحق! ⏰', title_male: '', title_female: 'إلحقي! ⏰',
       text: f.text, text_male: '', text_female: f.text_female, weight: 1, tags: [],
     });
   });
