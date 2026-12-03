@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, Copy, CopyPlus, Plus,
 import { Badge, Button, Card, ConfirmButton, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Textarea, cx } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import {
-  POOL_GROUPS, POOL_NAMES, POOL_TAGS, POOLS,
+  NOTIF_PLACEHOLDERS, POOL_GROUPS, POOL_NAMES, POOL_TAGS, POOLS,
   emptyEntry, entryFromFallback, serializePools, validatePools,
 } from '@/shared/stringPools';
 import { ScreenBody } from './AdminFrame';
@@ -307,6 +307,8 @@ function NotificationIntro({ pool, entries, problems, gender, onGender, onCopy }
             <p className="mt-1.5 t-caption text-fg-subtle">
               يملؤها التطبيق بكلمات عربية، فاكتب «فاضل <Token id="days_left" />» لا «فاضل <Token id="days_left" /> يوم».
               وأي متغير قد يغيب فيُتخطّى النص، فاجعل بعض النصوص بلا متغيرات.
+              والإيموجي مرحّب به، ويُفضّل القديم منه (🔥 📖 ⏳ 👀 💪) لأن الهواتف القديمة تعرض الجديد مربعات فارغة.
+              ويعرض الإشعار بجانب اسم التطبيق السلسلة (أو المادة في الدرس التالي)، فلا حاجة لتكرارها.
             </p>
           </dd>
         </div>
@@ -369,7 +371,12 @@ function FallbackLine({ line, pool, gender, present, onCopy }) {
 // body under it — the form for the chosen gender, falling back to the general
 // one, with the pool's placeholders filled by sample values. A placeholder the
 // pool does not have stays raw and marked, as the app would never send it.
+// Beside the app's name, the app's own header: the lesson's subject for a
+// next-lesson reminder, otherwise the live streak. Emoji render as typed.
 function NotificationPreview({ entry, pool, gender, className }) {
+  const header = pool.name === 'notif_next_lesson'
+    ? NOTIF_PLACEHOLDERS.subject.sample
+    : `🔥 ${NOTIF_PLACEHOLDERS.streak.sample}`;
   const pick = (base) => (entry[`${base}_${gender}`] || '').trim() || (entry[base] || '').trim();
   const fill = (s) => s.split(/(\{\w+\})/).map((part, i) => {
     const m = part.match(/^\{(\w+)\}$/);
@@ -389,6 +396,8 @@ function NotificationPreview({ entry, pool, gender, className }) {
           <BookOpen size={12} strokeWidth={2} />
         </span>
         <span className="text-fg-muted">بشير</span>
+        <span aria-hidden="true">·</span>
+        <span>{header}</span>
         <span aria-hidden="true">·</span>
         <span>الآن</span>
         <ChevronDown size={14} aria-hidden="true" className="ms-auto" />
