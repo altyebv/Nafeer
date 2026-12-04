@@ -6,7 +6,7 @@
  *
  *   { pools: { <pool>: { strings: [ {
  *       id, text, text_male?, text_female?, weight, tags,
- *       title?, title_male?, title_female?          ← notification pools only
+ *       title?, title_male?, title_female?, mood?   ← notification pools only
  *   } ] } } }
  *
  * The app reads it on every launch (Basheer: core/data/remote/Stringspool.kt,
@@ -79,6 +79,30 @@ function notifPlaceholders(ids, { always = [], samples = {} } = {}) {
 // the `always` ones are sure to be there; a line using no others can always
 // be sent.
 export const NOTIF_MIN_LINES = 4;   // the app does not repeat a line within 7 days
+
+// The comrade's face beside a notification line (Basheer
+// docs/notification-pools.md §1, `mood`). Blank or unknown = the pool's own
+// `defaultMood` (§3), so a blank choice is never written.
+export const POOL_MOODS = [
+  { id: 'hello',    label: 'ترحيب' },
+  { id: 'proud',    label: 'فخر' },
+  { id: 'cheer',    label: 'تشجيع' },
+  { id: 'worried',  label: 'قلق' },
+  { id: 'sleepy',   label: 'نعاس' },
+  { id: 'thinking', label: 'تفكير' },
+  { id: 'nudge',    label: 'تنبيه' },
+  { id: 'study',    label: 'مذاكرة' },
+  { id: 'cool',     label: 'روقان' },
+  { id: 'party',    label: 'احتفال' },
+  { id: 'panic',    label: 'فزع' },
+  { id: 'sad',      label: 'حزن' },
+  { id: 'faint',    label: 'إغماء' },
+  { id: 'side_eye', label: 'نظرة جانبية' },
+  { id: 'facepalm', label: 'يد على الجبهة' },
+  { id: 'wow',      label: 'دهشة' },
+  { id: 'flex',     label: 'استعراض قوة' },
+];
+export const POOL_MOOD_IDS = POOL_MOODS.map((m) => m.id);
 
 // ─── Pools ────────────────────────────────────────────────────────────────────
 // StringPoolNames, in the app's order. `fallback` is what the app shows while
@@ -165,7 +189,7 @@ export const POOL_GROUPS = [
     label: 'الإشعارات',
     pools: [
       {
-        name: 'notif_daily', label: 'التذكير اليومي', notification: true,
+        name: 'notif_daily', label: 'التذكير اليومي', notification: true, defaultMood: 'nudge',
         sentWhen: 'في وقت التذكير، إن لم يذاكر الطالب شيئاً اليوم.',
         placeholders: notifPlaceholders(['name', 'streak', 'days_left']),
         fallback: [
@@ -188,7 +212,7 @@ export const POOL_GROUPS = [
         ],
       },
       {
-        name: 'notif_next_lesson', label: 'الدرس التالي', notification: true,
+        name: 'notif_next_lesson', label: 'الدرس التالي', notification: true, defaultMood: 'study',
         sentWhen: 'في وقت التذكير، إن لم يذاكر شيئاً اليوم وعُرف درسه التالي. يتناوب مع التذكير اليومي يوماً بيوم، والضغط عليه يفتح الدرس.',
         placeholders: notifPlaceholders(['name', 'streak', 'lesson', 'subject'], { always: ['lesson', 'subject'] }),
         fallback: [
@@ -205,7 +229,7 @@ export const POOL_GROUPS = [
         ],
       },
       {
-        name: 'notif_streak_risk', label: 'السلسلة في خطر', notification: true,
+        name: 'notif_streak_risk', label: 'السلسلة في خطر', notification: true, defaultMood: 'worried',
         sentWhen: 'آخر المساء (بعد وقت التذكير بساعتين، بين 9 و11 ليلاً)، والسلسلة قائمة ولم يذاكر اليوم.',
         placeholders: notifPlaceholders(['name', 'streak'], { always: ['streak'] }),
         fallback: [
@@ -225,7 +249,7 @@ export const POOL_GROUPS = [
       {
         // Not notif_last_call (the away back-off's day-30 message): this is the
         // streak's own last call, in place of the evening warning.
-        name: 'notif_streak_last_call', label: 'النداء الأخير للسلسلة', notification: true,
+        name: 'notif_streak_last_call', label: 'النداء الأخير للسلسلة', notification: true, defaultMood: 'panic',
         sentWhen: 'الساعة 11:30 ليلاً، قبل أن ينتهي يوم السلسلة عند منتصف الليل، والسلسلة قائمة ولم يذاكر اليوم. عاجل، ويحلّ محل تنبيه المساء.',
         placeholders: notifPlaceholders(['name', 'streak'], { always: ['streak'] }),
         fallback: [
@@ -240,7 +264,7 @@ export const POOL_GROUPS = [
         ],
       },
       {
-        name: 'notif_away_short', label: 'غياب قصير', notification: true,
+        name: 'notif_away_short', label: 'غياب قصير', notification: true, defaultMood: 'side_eye',
         sentWhen: 'في وقت التذكير، بعد يومين أو ثلاثة من الغياب.',
         placeholders: notifPlaceholders(['name', 'days_away', 'lesson', 'subject'], { always: ['days_away'] }),
         fallback: [
@@ -259,7 +283,7 @@ export const POOL_GROUPS = [
         ],
       },
       {
-        name: 'notif_away_long', label: 'غياب طويل', notification: true,
+        name: 'notif_away_long', label: 'غياب طويل', notification: true, defaultMood: 'sad',
         sentWhen: 'في وقت التذكير، في اليوم 5 و7 و14 من الغياب.',
         placeholders: notifPlaceholders(['name', 'days_away', 'days_left'], { always: ['days_away'], samples: { days_away: 'أسبوع' } }),
         fallback: [
@@ -278,7 +302,7 @@ export const POOL_GROUPS = [
         ],
       },
       {
-        name: 'notif_last_call', label: 'الرسالة الأخيرة', notification: true,
+        name: 'notif_last_call', label: 'الرسالة الأخيرة', notification: true, defaultMood: 'faint',
         sentWhen: 'في وقت التذكير، في اليوم 30 من الغياب. بعدها يسكت التطبيق حتى يعود الطالب.',
         placeholders: notifPlaceholders(['name']),
         fallback: [
@@ -294,7 +318,7 @@ export const POOL_GROUPS = [
         ],
       },
       {
-        name: 'notif_exam_countdown', label: 'العد التنازلي للامتحان', notification: true,
+        name: 'notif_exam_countdown', label: 'العد التنازلي للامتحان', notification: true, defaultMood: 'flex',
         sentWhen: 'في وقت التذكير، قبل الامتحان بـ100 و60 و30 و14 و7 و3 أيام وبيوم واحد، إن لم يذاكر اليوم. يحلّ محل غيره ذلك اليوم، إلا في فترة السكوت.',
         placeholders: notifPlaceholders(['name', 'days_left'], { always: ['days_left'] }),
         fallback: [
@@ -351,7 +375,7 @@ const TITLE_FIELDS = ['title', 'title_male', 'title_female'];
 export function emptyEntry(taken) {
   return {
     id: newEntryId(taken),
-    title: '', title_male: '', title_female: '',
+    title: '', title_male: '', title_female: '', mood: '',
     text: '', text_male: '', text_female: '',
     weight: 1, tags: [],
   };
@@ -396,6 +420,7 @@ export function parsePoolsDoc(doc) {
         title:        str(s?.title),
         title_male:   str(s?.title_male),
         title_female: str(s?.title_female),
+        mood:         str(s?.mood).trim(),
         text:         str(s?.text),
         text_male:    str(s?.text_male),
         text_female:  str(s?.text_female),
@@ -428,6 +453,9 @@ export function checkEntry(entry, pool) {
   if (badTags.length) errors.push(`وسوم لا يعرفها التطبيق: ${badTags.join('، ')}`);
 
   const used = entryPlaceholders(entry, pool);
+  if (pool?.notification && entry.mood && !POOL_MOOD_IDS.includes(entry.mood)) {
+    warnings.push(`الوجه «${entry.mood}» لا يعرفه التطبيق، فيعرض وجه المجموعة.`);
+  }
   if (pool?.notification) {
     const allowed = pool.placeholders.map((p) => p.id);
     const foreign = used.filter((p) => !allowed.includes(p));
@@ -511,6 +539,7 @@ export function serializePools(pools, unknown = {}) {
         if (e.text_female?.trim()) s.text_female = e.text_female.trim();
         if (pool.notification) {
           for (const f of TITLE_FIELDS) if (e[f]?.trim()) s[f] = e[f].trim();
+          if (e.mood?.trim()) s.mood = e.mood.trim();
         }
         return s;
       }),
