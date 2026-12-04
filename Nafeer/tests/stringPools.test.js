@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  POOL_NAMES, POOLS, checkEntry, checkPool, emptyEntry, entryFromFallback, newEntryId,
+  POOL_MOOD_IDS, POOL_NAMES, POOLS, checkEntry, checkPool, emptyEntry, entryFromFallback, newEntryId,
   parsePoolsDoc, placeholdersIn, serializePools, validatePools,
 } from '@/shared/stringPools';
 
@@ -17,7 +17,7 @@ describe('parsePoolsDoc', () => {
     });
     expect(Object.keys(pools)).toEqual(POOL_NAMES);
     expect(pools.greetings_morning).toEqual([{
-      id: 'g1', title: '', title_male: '', title_female: '',
+      id: 'g1', title: '', title_male: '', title_female: '', mood: '',
       text: 'صباح الخير', text_male: '', text_female: '', weight: 2, tags: ['morning'],
     }]);
     expect(pools.exam_crunch).toEqual([]);
@@ -161,6 +161,38 @@ describe('checkPool', () => {
       expect(r.errors).toEqual([]);
       expect(r.warnings).toHaveLength(entries.length < 4 ? 1 : 0);
     }
+  });
+});
+
+describe('mood', () => {
+  it('gives every notification pool a known default face, and no other pool one', () => {
+    for (const p of POOLS) {
+      if (p.notification) expect(POOL_MOOD_IDS).toContain(p.defaultMood);
+      else expect(p.defaultMood).toBeUndefined();
+    }
+    expect(pool('notif_streak_last_call').defaultMood).toBe('panic');
+  });
+
+  it('round-trips a chosen face, and writes none when blank or outside notification pools', () => {
+    const { pools } = parsePoolsDoc({ pools: {
+      notif_daily: { strings: [{ id: 'a', text: 'يلا', mood: 'party' }, { id: 'b', text: 'هسع', mood: '  ' }] },
+      greetings_morning: { strings: [{ id: 'c', text: 'صباح', mood: 'cool' }] },
+    } });
+    expect(pools.notif_daily.map((e) => e.mood)).toEqual(['party', '']);
+    const out = serializePools(pools);
+    expect(out.notif_daily.strings[0].mood).toBe('party');
+    expect('mood' in out.notif_daily.strings[1]).toBe(false);
+    expect('mood' in out.greetings_morning.strings[0]).toBe(false);
+    expect(serializePools(parsePoolsDoc({ pools: out }).pools)).toEqual(out);
+  });
+
+  it('warns, without blocking, on a face the app does not know', () => {
+    const e = { ...emptyEntry(), text: 'يلا', mood: 'grin' };
+    const r = checkEntry(e, pool('notif_daily'));
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toHaveLength(1);
+    expect(checkEntry({ ...e, mood: 'flex' }, pool('notif_daily')).warnings).toEqual([]);
+    expect(checkEntry({ ...e, mood: '' }, pool('notif_daily')).warnings).toEqual([]);
   });
 });
 
