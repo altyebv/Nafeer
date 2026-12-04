@@ -1,10 +1,10 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, Copy, CopyPlus, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import { Badge, Button, Card, ConfirmButton, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Textarea, cx } from '@/components/ui';
+import { Badge, Button, Card, ConfirmButton, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Select, Textarea, cx } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import {
-  NOTIF_PLACEHOLDERS, POOL_GROUPS, POOL_NAMES, POOL_TAGS, POOLS,
+  NOTIF_PLACEHOLDERS, POOL_GROUPS, POOL_MOODS, POOL_NAMES, POOL_TAGS, POOLS,
   emptyEntry, entryFromFallback, serializePools, validatePools,
 } from '@/shared/stringPools';
 import { ScreenBody } from './AdminFrame';
@@ -600,6 +600,8 @@ function NotificationFields({ pool, gender, entry, gendered, onGendered, onChang
         ) : (
           <Button variant="ghost" size="sm" className="self-start" onClick={onGendered}>أضف صيغة للطالب والطالبة</Button>
         )}
+
+        <MoodField pool={pool} mood={entry.mood} onChange={(mood) => onChange({ mood })} />
       </div>
 
       <div className="flex flex-col gap-1.5 xl:sticky xl:top-4">
@@ -607,5 +609,22 @@ function NotificationFields({ pool, gender, entry, gendered, onGendered, onChang
         <NotificationPreview entry={entry} pool={pool} gender={gender} />
       </div>
     </div>
+  );
+}
+
+// ─── Mood: the comrade's face beside the line ─────────────────────────────────
+// Blank = the pool's own face. A key the app does not know (written outside
+// this editor) stays listed so it is not lost unseen; its warning says so.
+function MoodField({ pool, mood, onChange }) {
+  const label = (id) => POOL_MOODS.find((m) => m.id === id)?.label || id;
+  const unknown = mood && !POOL_MOODS.some((m) => m.id === mood);
+  return (
+    <Field label="وجه الرفيق" hint="الصورة بجانب الإشعار: أحمد للطالب، شيماء للطالبة." className="sm:max-w-xs">
+      <Select value={mood || ''} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{`وجه المجموعة (${label(pool.defaultMood)})`}</option>
+        {POOL_MOODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+        {unknown && <option value={mood}>{mood}</option>}
+      </Select>
+    </Field>
   );
 }
