@@ -31,6 +31,7 @@ const FLAG_GROUPS = [
   { title: 'المحتوى في التطبيق', flags: [
     { key: 'feedEnabled', label: 'بطاقات التغذية', desc: 'المراجعة بالتكرار المتباعد' },
     { key: 'examModeEnabled', label: 'وضع الاختبار', desc: 'محاكاة الامتحان كاملاً' },
+    { key: 'newHomeEnabled', label: 'الرئيسية الجديدة', desc: 'الرفيق وخطة اليوم ورف الكراسات' },
   ] },
   { title: 'التواصل مع الطلاب', flags: [
     { key: 'commCenterEnabled', label: 'مركز التواصل', desc: 'الإعلانات والاستطلاعات في التطبيق' },

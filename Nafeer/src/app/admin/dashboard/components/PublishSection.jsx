@@ -217,6 +217,7 @@ function FlagsPanel({ flags, onFlagChange }) {
   const TOGGLES = [
     { key: 'feedEnabled',      label: 'بطاقات التغذية',    desc: 'شاشة المراجعة بالتكرار المتباعد' },
     { key: 'examModeEnabled',  label: 'وضع الاختبار',       desc: 'محاكاة الامتحانات الكاملة'       },
+    { key: 'newHomeEnabled',   label: 'الرئيسية الجديدة',   desc: 'الرفيق وخطة اليوم ورف الكراسات، من الإطلاق الجاي' },
   ];
 
   return (

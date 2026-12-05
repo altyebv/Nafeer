@@ -11,6 +11,7 @@ const ALLOWED_KEYS = [
   'hotspotEnabled',        // in the app's manifest; gates nothing since marker questions go as FIGURE (docs/contract.md G7)
   'announcementBanner',    // Arabic string or null
   'visibleSubjectIds',     // [] = all visible; ['PHYSICS', 'CHEMISTRY'] = soft-launch
+  'newHomeEnabled',        // the redesigned home (comrade, plan ledger, notebook shelf); applies from the next launch
   // Student comms switches — also written by /api/admin/comms/feature-flags.
   // Listed here so the admin's one app-settings panel can save them all.
   'commCenterEnabled',
@@ -24,6 +25,7 @@ const DEFAULT_FLAGS = {
   hotspotEnabled:     false,
   announcementBanner: null,
   visibleSubjectIds:  [],
+  newHomeEnabled:     false,
   commCenterEnabled:  false,
   feedbackEnabled:    false,
   toursEnabled:       false,
@@ -72,7 +74,7 @@ export async function POST(request) {
   if ('feedEnabled'       in updates && typeof updates.feedEnabled       !== 'boolean') return typErr('feedEnabled');
   if ('examModeEnabled'   in updates && typeof updates.examModeEnabled   !== 'boolean') return typErr('examModeEnabled');
   if ('hotspotEnabled'    in updates && typeof updates.hotspotEnabled    !== 'boolean') return typErr('hotspotEnabled');
-  for (const key of ['commCenterEnabled', 'feedbackEnabled', 'toursEnabled']) {
+  for (const key of ['newHomeEnabled', 'commCenterEnabled', 'feedbackEnabled', 'toursEnabled']) {
     if (key in updates && typeof updates[key] !== 'boolean') return typErr(key);
   }
   if ('visibleSubjectIds' in updates && !Array.isArray(updates.visibleSubjectIds))      return typErr('visibleSubjectIds');
