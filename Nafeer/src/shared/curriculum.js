@@ -87,7 +87,7 @@ export const SUBJECTS_CATALOG = [
     id:      'MATH',
     nameAr:  'رياضيات',
     nameEn:  'Mathematics',
-    track:   TRACKS.LITERARY,
+    track:   TRACKS.COMMON,
     isMajor: false,
     color:   'sand',
     order:   4,
@@ -220,6 +220,15 @@ export const getMathNotation = (subject) => {
   const stored = subject && typeof subject === 'object' ? subject.mathNotation : null;
   const value  = stored || SUBJECTS_BY_ID[id]?.mathNotation;
   return value === MATH_NOTATION.ARABIC ? MATH_NOTATION.ARABIC : MATH_NOTATION.LATIN;
+};
+
+/**
+ * The path a subject is exported under: its track in this list, which is the
+ * source of truth, else what the subject stored when it was opened.
+ */
+export const getSubjectPath = (subject) => {
+  const id = subject?.subjectId ?? subject?.id;
+  return SUBJECTS_BY_ID[id]?.track ?? subject?.path ?? null;
 };
 
 /** All valid subject IDs — use for Mongoose enum validation */

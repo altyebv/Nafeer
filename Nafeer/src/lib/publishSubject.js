@@ -16,7 +16,7 @@ import { closeReferences } from '@/lib/releaseLinks';
 import { describeOmissions } from '@/lib/omissions';
 import { blockMetadataForApp, pieceLessons, pieceForApp, blockGoesToApp, blockTypeForApp, blockContentForApp, questionGoesToApp, questionForApp } from '@/lib/appExport';
 import { uploadFile, getPublicUrl } from '@/lib/supabase';
-import { getMathNotation }        from '@/shared/curriculum';
+import { getMathNotation, getSubjectPath } from '@/shared/curriculum';
 import { getManifest, upsertDeltaSubjectEntry } from '@/lib/FirebaseAdmin';
 import { buildAndUploadDelta, previewDelta } from '@/lib/deltaEngine';
 import crypto from 'crypto';
@@ -163,7 +163,7 @@ export async function publishSubject({ subjectId, mode = 'delta', bump = null, d
       id:       subject.subjectId,
       nameAr:   subject.nameAr,
       nameEn:   subject.nameEn   || null,
-      path:     subject.path,
+      path:     getSubjectPath(subject),
       isMajor:  subject.isMajor  || false,
       order:    subject.order    || 0,
       colorHex: subject.colorHex || null,

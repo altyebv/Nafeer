@@ -13,7 +13,7 @@ import { Exam } from '@/lib/models/Exam';
 import { Piece } from '@/lib/models/Piece';
 import { blockMetadataForApp, pieceLessons, pieceForApp, blockGoesToApp, blockTypeForApp, blockContentForApp, questionGoesToApp, questionForApp } from '@/lib/appExport';
 import { getManifest } from '@/lib/FirebaseAdmin';
-import { getMathNotation } from '@/shared/curriculum';
+import { getMathNotation, getSubjectPath } from '@/shared/curriculum';
 
 // GET /api/export?subjectId=PHYSICS[&includeAll=true]
 //
@@ -126,7 +126,7 @@ export async function GET(request) {
         id: subject.subjectId,
         nameAr: subject.nameAr,
         nameEn: subject.nameEn || null,
-        path: subject.path,
+        path: getSubjectPath(subject),
         isMajor: subject.isMajor || false,
         order: subject.order || 0,
         colorHex: subject.colorHex || null,
