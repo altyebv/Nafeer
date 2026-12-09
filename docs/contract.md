@@ -15,7 +15,7 @@ Sources in the Basheer repo (`D:/Repos/Basheer`):
 | Widgets | `docs/features/widgets.md` |
 | Basheer's own content generator | `scripts/content/kit.mjs` |
 
-Last checked against Basheer on 2026-11-27.
+Last checked against Basheer on 2026-12-10. What changed since 2026-11-27: §6.
 
 ---
 
@@ -32,8 +32,10 @@ single link to a missing row rejects the whole subject. Nafeer therefore
 - lists every kind in `entityIndex`, empty ones too: Basheer removes what a
   listed kind no longer has, and leaves a missing kind alone.
 
-Not covered from this side: Basheer reads `minAppVersion` but does not enforce
-it, and an app that does not know a block type rejects the subject.
+Since 2026-12-08 the app guards older builds itself (§6): a block type it does
+not know is left out, and the manifest's `minVersionCode` sends a build that is
+too old to an update page. Still not guarded: an unknown **question** type, and
+any export `version` other than `"1.0"`, fail the whole subject (G8).
 
 ---
 
@@ -62,9 +64,11 @@ write each block as:
 
 Extra keys (`status`, …) are ignored (`ignoreUnknownKeys`).
 
-**An unknown `type` fails the whole import.** `BlockJson.toEntity` calls
-`BlockType.valueOf(type)`, which throws. In a full seed the whole subject is
-rolled back; in a delta patch the exception is rethrown. Two consequences:
+**An unknown `type` is left out (since 2026-12-08).** `BlockJson.toEntity`
+returns null for a type the build does not know, and the lesson loads without
+that block. Before that it threw and the whole subject was rolled back; builds
+from before 2026-12-08 (the Play test build of 2026-11-05) still do. The rules
+below still hold, because a skipped block is a hole in the lesson:
 
 - Nafeer must never export a type Basheer does not have. Nafeer's `QUESTION`
   block is exported as `CHECKPOINT` (§2a), and only once it names its question.
@@ -267,8 +271,11 @@ A row may also be `{ "cells": [...] }`. Content that cannot be read: an empty ta
 
 A recall question is a question with `isCheckpoint: true` and a `sectionId`.
 The reader asks it inside the lesson, in that section, and only types it can
-ask there: `MCQ`, `TRUE_FALSE`, `ORDER` (`INLINE_QUESTION_TYPES`). Any other
-type is left out. A section may have several.
+ask there: `MCQ`, `TRUE_FALSE`, `ORDER`, and since 2026-12-09 `MATCH` and
+`FILL_BLANK` (`INLINE_QUESTION_TYPES`), and only with a key the app can check
+(`isInlineAskable`): a `FILL_BLANK` needs its word bank in `options`, a `MATCH`
+a complete key. Any other question is left out, without failing anything: it
+just never appears. A section may have several.
 
 Where it is asked is a `CHECKPOINT` block whose `content` is the question's id
 (trimmed). The reader asks it where the block stands
@@ -542,3 +549,49 @@ Found while writing this file. All but G3 were fixed or closed on 2026-11-27.
   `hotspotEnabled` is gone from the dashboard and gates nothing. It stays in
   the manifest because the app's `FeatureFlags` lists it. Still open on the app
   side: locate questions, and partial credit for labels.
+- **G8. Open: unknown question types.** Basheer still calls
+  `QuestionType.valueOf` on each question (`ExportModels.kt`), so a question
+  type it does not know fails the whole subject on that build. Keep every new
+  question type behind `questionGoesToApp` until the builds in use know it, or
+  raise `minVersionCode` in the same publish (§6). Making the app skip such a
+  question, as it skips blocks, is proposed on Basheer's side.
+
+## 6. Changes on Basheer's side, 2026-11-27 to 2026-12-10
+
+### The manifest (`content_config/manifest`)
+
+| Field | Type | What Basheer does |
+|---|---|---|
+| `minVersionCode` | **number** (not a string) | The lowest app `versionCode` allowed to run. A build below it shows only an update page, offline too. `0` or absent: no minimum. |
+| `examDate` | **string** `YYYY-MM-DD` (not a Firestore timestamp, which fails the whole manifest's mapping) | The certificate exam's first day. Copied into every profile on each fetch and right after onboarding. Absent or null: profiles keep their date. |
+| `visibleSubjectIds` | array of subject ids | Non-empty: only these subjects are shown. Empty: all. |
+| subjects[].`minAppVersion` | string | **Read by nothing.** `minVersionCode` replaced it. |
+
+**The rule for format changes.** Once builds are on students' phones they cannot
+be changed. So whenever a publish needs something an older build lacks (a new
+question type, an export `version` other than `"1.0"`, a field that changes
+meaning), raise `minVersionCode` to the first build that has it, **in the same
+publish**. Older installs then show the update page instead of failing quietly.
+A new block type alone does not need it (it is skipped), but the lesson loses
+that block on older builds. Nafeer has no field for `minVersionCode` yet: it is
+typed into the manifest by hand.
+
+### Bundled launch content Nafeer replaces
+
+The app ships one temporary lesson set per subject; a lesson Nafeer publishes
+under the same id replaces it. New since 2026-11-27:
+
+| Subject | Ids | Notes |
+|---|---|---|
+| `MATH_SCIENCE` (الرياضيات المتخصصة) | unit `MATH_SCIENCE_U1`; lessons `MATH_SCIENCE_U1_L1` (مبدأ الاستنتاج الرياضي), `MATH_SCIENCE_U1_L2` (مبدأ العد) | Science path, `mathNotation: ARABIC`, no books. Order 7, after chemistry. |
+| `ENGLISH` | book `ENGLISH_LITERATURE` (Treasure Island); unit `ENGLISH_U1`; lesson `ENGLISH_U1_L1` (Part One) | `contentDirection: LTR`. The SPINE book is no longer bundled. |
+
+Subjects after chemistry moved one place down (geography 8 … Islamic studies
+14). `order` comes from Nafeer's own subject list on publish, so nothing to do.
+
+### Formulas in Arabic notation
+
+The app's formula page (`katex_host.html`) now keeps a symbol such as ∀ on the
+right side of an Arabic letter written next to it (`\forall ر`). Nafeer's
+preview pipeline (`src/lib/math/ArabicMath.js`) should do the same, or write
+`\forall {ر}`, which renders right in both.
