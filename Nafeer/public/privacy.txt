@@ -2,8 +2,8 @@
 
 ## بشير (Basheer)
 
-**تاريخ السريان:** 3 نوفمبر 2026
-**الإصدار:** 1.0
+**تاريخ السريان:** 9 ديسمبر 2026
+**الإصدار:** 1.1
 **النطاق:** تطبيق بشير للأندرويد، جميع الإصدارات.
 
 ---
@@ -42,30 +42,20 @@
 
 ### 3.1 المعلومات الشخصية
 
-أثناء عملية الإعداد الأولي للتطبيق، يُطلب من المستخدم تقديم المعلومات التالية:
+أثناء الإعداد الأولي يطلب بشير:
 
-* الاسم.
-* العمر.
-* الولاية.
-* المدينة.
-* اسم المدرسة.
+* مطلوب: الاسم، النوع، الصف الدراسي، العمر، الولاية، اسم المدرسة (أو التعليم المنزلي)، والمسار الدراسي.
+* اختياري: المدينة، اللقب، الصورة، نبذة قصيرة، التخصص، والبريد الإلكتروني.
 
-هذه المعلومات مطلوبة حالياً لاستكمال عملية الإعداد الأولي.
+يُحفظ ملفك الشخصي على جهازك. **ولا يُرسل اسمك ولقبك وصورتك ونبذتك وبريدك الإلكتروني إلى خوادمنا أبداً.**
 
-يُحفظ ملفك الشخصي على جهازك. **وإذا اخترت مشاركة بيانات التطوير (انظر القسم 6)، فستتم مزامنة ملفك الشخصي أيضاً مع خوادمنا المستضافة لدى Supabase في ألمانيا.** أما إذا رفضت، فيبقى ملفك الشخصي على جهازك ولا يُرسل إلى خوادمنا.
+**فقط إذا اخترت مشاركة استعمالك ومعه مكانك (انظر القسم 6)** تصلنا الولاية والمدينة واسم المدرسة والمسار الدراسي والتخصص والصف والنوع والعمر وهدف المذاكرة اليومي، وتُحفظ في Google Firebase.
 
 لا يطلب التطبيق عنواناً جغرافياً دقيقاً، ولا يجمع إحداثيات GPS أو يتتبع الموقع الجغرافي للمستخدم.
 
 ### 3.2 البريد الإلكتروني
 
-يمكن للمستخدم تقديم بريده الإلكتروني بصورة اختيارية.
-
-يُستخدم البريد الإلكتروني للأغراض التالية:
-
-* الرد على الملاحظات والاستفسارات.
-* إرسال الإعلانات والتحديثات المتعلقة بالتطبيق والخدمات التعليمية، **فقط إذا وافقت على تلقيها**.
-
-لا يُشترط تقديم البريد الإلكتروني لاستخدام التطبيق. والموافقة على تلقي الإعلانات خيار منفصل واختياري، ويمكنك إلغاؤه في أي وقت بمراسلتنا أو باستخدام رابط إلغاء الاشتراك في الرسالة.
+البريد الإلكتروني اختياري، ويبقى على جهازك فقط. لا يصلنا ولا نرسل إليه رسائل. وإذا راسلتنا بنفسك، نستخدم عنوانك للرد عليك.
 
 ### 3.3 البيانات التعليمية
 
@@ -83,37 +73,35 @@
 
 ### 3.4 بيانات الاستخدام والتحليلات
 
-إذا وافقت على مشاركة بيانات التطوير (القسم 6)، فقد يجمع التطبيق إشارات تقنية وسلوكية مرتبطة باستخدامه، وتشمل:
+ما لم تختر عدم مشاركة أي شيء (القسم 6)، يجمع التطبيق إشارات عن طريقة استخدامه، وتشمل:
 
 * التنقل بين الشاشات والواجهات.
-* الوقت المستغرق في الدروس والأنشطة.
-* عدد الأسئلة التي تمت الإجابة عنها.
-* التفاعلات مع الخصائص المختلفة.
-* مدة الجلسات التعليمية.
-* تكرار استخدام التطبيق.
-* الأخطاء التقنية ومعلومات الأعطال.
+* الوقت المستغرق في الدروس والأنشطة، بما في ذلك مدة قراءة كل جزء من الدرس.
+* الأسئلة التي أُجيب عنها، وهل كانت الإجابات صحيحة.
+* التفاعل مع خصائص التطبيق والجولات التعريفية.
+* مدة الجلسات وتكرار الاستخدام، ومجاميع مثل النقاط والأيام المتتالية والدروس المكتملة.
+* التذكيرات: هل ظهر التذكير أو تم تجاوزه، وهل ضغطت عليه، ووقته.
+* طراز الجهاز وإصدار أندرويد وإصدار التطبيق ونوع الشبكة.
 
-تساعد هذه المعلومات في فهم كيفية استخدام التطبيق وتحديد فرص تحسينه.
+حتى إذا اخترت مشاركة استعمالك فقط، فإن بعض هذه السجلات يتضمن مسارك الدراسي، والسجل الذي يُنشأ عند إكمال الإعداد الأولي يتضمن ولايتك وتخصصك.
 
 ### 3.5 المعلومات التقنية
 
-قد يجمع التطبيق معلومات تقنية تتعلق ببيئة التشغيل، ومنها:
+**تقارير الأعطال.** يستخدم بشير خدمة Firebase Crashlytics من Google لمعرفة متى يتوقف التطبيق أو يفشل شيء بداخله. يتضمن التقرير التتبع التقني للخطأ، وطراز الجهاز، وإصدار أندرويد، وإصدار التطبيق، ومعرّف تثبيت عشوائياً، وإصدارات المحتوى، والمادة والدرس المفتوحين. ولا يُضاف المسار والشعبة إلا إذا اخترت مشاركة مكانك. ولا تتضمن التقارير اسمك أو إجاباتك أو أي نص كتبته. **وإذا اخترت عدم مشاركة أي شيء، فلا تُرسل تقارير أعطال.**
 
-* طراز الجهاز.
-* نظام التشغيل وإصداره.
-* إصدار التطبيق.
-* تقارير الأعطال.
-* سجلات التشغيل والأحداث التقنية.
-
-تُسجَّل تقارير الأعطال والأخطاء بواسطة نظام التحليلات الخاص بنا، وليس عبر خدمة خارجية لتقارير الأعطال.  وكأي خدمة عبر الإنترنت، يستقبل مزودو الخدمة لدينا (Google Firebase وSupabase) عنوان IP الخاص بجهازك كلما اتصل التطبيق بهم. ولا نستخدم عناوين IP لتحديد موقعك أو تتبعه.
+وكأي خدمة عبر الإنترنت، يستقبل مزودو الخدمة لدينا (Google Firebase وSupabase) عنوان IP الخاص بجهازك كلما اتصل التطبيق بهم. ولا نستخدم عناوين IP لتحديد موقعك أو تتبعه.
 
 ### 3.6 الإشعارات
 
-إذا سمحت بالإشعارات، فإن خدمة Firebase Cloud Messaging (المقدمة من Google) تمنح جهازك رمز إشعارات (Token) ومعرّف تثبيت Firebase. نستخدمهما فقط لإيصال الرسائل إليك. ويمكنك إيقاف الإشعارات في أي وقت من إعدادات أندرويد.
+تذكيرات بشير يجدولها التطبيق على جهازك، ولا تستخدم خدمة إشعارات خارجية أو رمز إشعارات. ويمكنك إيقافها من التطبيق أو من إعدادات أندرويد.
 
 ### 3.7 الاستبيانات
 
-قد يعرض بشير استبيانات قصيرة داخل التطبيق، والمشاركة فيها اختيارية. تُرسل الإجابات التي تقدمها إلى خوادمنا وتُستخدم لتحسين المحتوى والخصائص. 
+قد يعرض بشير استبيانات قصيرة داخل التطبيق، والمشاركة فيها اختيارية. تُرسل الإجابات التي تقدمها إلى خوادمنا مع معرّف تثبيت عشوائي، وتُستخدم لتحسين المحتوى والخصائص.
+
+### 3.8 النسخ الاحتياطي في أندرويد
+
+إذا كان النسخ الاحتياطي مفعّلاً في هاتفك، فقد ينسخ أندرويد بيانات بشير، ومنها ملفك الشخصي وتقدمك، إلى حسابك الخاص في Google لاستعادتها على هاتف جديد. لا يمكننا الاطلاع على هذه النسخة، وأنت تتحكم فيها من إعدادات هاتفك.
 
 ---
 
@@ -128,7 +116,7 @@
 5. تطوير الخصائص التعليمية والتقنية.
 6. اكتشاف الأخطاء والمشكلات التقنية ومعالجتها.
 7. فهم أنماط استخدام التطبيق وتحسين أدائه.
-8. إيصال الإشعارات والاستبيانات التي سمحت بها.
+8. إظهار التذكيرات التي سمحت بها والاستبيانات التي تختار الإجابة عنها.
 9. التواصل مع المستخدمين عند الحاجة.
 10. تطوير المحتوى التعليمي والخدمات المرتبطة به.
 
@@ -159,26 +147,19 @@
 
 ### 6.1 الموافقة على مشاركة البيانات
 
-خلال عملية الإعداد الأولي، يُمنح المستخدم خياراً واضحاً بشأن مشاركة بيانات الاستخدام والتحليلات، وملفه الشخصي، لأغراض تطوير بشير.
+في نهاية الإعداد الأولي تختار واحداً من ثلاثة خيارات:
 
-المشاركة اختيارية.
+* **استعمالك ومعه مكانك:** بيانات الاستخدام (القسم 3.4) وحقول الملف الشخصي المذكورة في القسم 3.1.
+* **استعمالك فقط:** بيانات الاستخدام دون ملفك الشخصي (انظر الملاحظة في نهاية القسم 3.4).
+* **لا شيء:** لا تُرسل بيانات استخدام ولا ملف شخصي ولا تقارير أعطال.
 
-إذا اختار المستخدم عدم المشاركة:
-
-* لن تُرسل بيانات التحليلات الخاصة بالتطوير ولا الملف الشخصي إلى خوادم بشير.
-* لن تؤثر هذه الاختيارات على إمكانية استخدام الخصائص التعليمية الأساسية.
-* لن يُحرم المستخدم من الخدمات التعليمية بسبب رفضه المشاركة.
-
-تعمل الإشعارات والملاحظات والاستبيانات بصورة مستقلة عن هذا الاختيار، ولا تنقل بيانات إلا وفق ما هو موضح في الأقسام 3.6 و3.7 و14.
+لا يؤثر اختيارك على أي خاصية تعليمية. وتُرسل الملاحظات وإجابات الاستبيانات فقط عندما ترسلها أنت، أياً كان اختيارك. ولا يتيح التطبيق حتى الآن تغيير هذا الاختيار بعد الإعداد الأولي، ولسحب موافقتك تواصل معنا.
 
 ### 6.2 البيانات ذات المعرفات المستعارة
 
-عند الموافقة على مشاركة بيانات التطوير، قد يستخدم التطبيق معرفاً مستعاراً مرتبطاً بالجهاز، يُعرف باسم (Device Hash).
-يساعد هذا المعرف في ربط الأحداث التعليمية والتقنية عبر جلسات استخدام متعددة، وفهم مسار الاستخدام والتقدم بمرور الوقت.
+تحمل البيانات المشاركة معرّفاً عشوائياً ينشئه التطبيق على جهازك، يربط الأحداث عبر جلسات الاستخدام حتى نفهم مسار التعلم بمرور الوقت.
 
-تُزال المعلومات الشخصية المباشرة من بيانات التحليلات قبل إرسالها وفق آلية المعالجة المعتمدة.
-
-ومع ذلك، فإن استخدام معرف مستعار مستمر يعني أن هذه البيانات قد تظل قابلة للربط بين الجلسات، ولذلك لا نصفها بأنها مجهولة الهوية بصورة مطلقة.
+لا تتضمن البيانات اسمك أو بريدك الإلكتروني. ومع ذلك، فإن استمرار المعرّف يعني أنها تظل قابلة للربط بين الجلسات، ولذلك لا نصفها بأنها مجهولة الهوية بصورة مطلقة.
 
 ### 6.3 أغراض التحليلات
 
@@ -199,29 +180,27 @@
 
 ## 7. تخزين البيانات والبنية التحتية
 
-يعتمد بشير على بنية تحتية تقنية خاصة بالمشروع، مع استخدام خدمات Firebase (من Google) وSupabase لتوفير بعض وظائف التخزين والخدمات الخلفية.
+يستخدم بشير خدمتي Google Firebase وSupabase.
 
 **Firebase (من Google):**
 
-* إعدادات التطبيق والنصوص المُدارة عن بُعد.
-* تحديثات التطبيق وتوزيع المحتوى.
-* إيصال الإشعارات (Firebase Cloud Messaging).
+* إعدادات التطبيق والنصوص والإعلانات المُدارة عن بُعد.
+* تخزين بيانات الاستخدام وحقول الملف الشخصي المشاركة والملاحظات وإجابات الاستبيانات.
+* تقارير الأعطال (Firebase Crashlytics).
 
-تُستخدم موارد Firebase المضبوطة على منطقة `me-central`، والتي تقع في الدوحة، قطر. كما تُوضَّح طريقة تعامل Google مع البيانات في [سياسة خصوصية Google](https://policies.google.com/privacy).
+تُستخدم موارد Firebase المضبوطة على منطقة `me-central` في الدوحة، قطر. أما تقارير الأعطال فتعالجها Google وقد تُخزَّن خارج هذه المنطقة، بما في ذلك الولايات المتحدة. راجع [سياسة خصوصية Google](https://policies.google.com/privacy).
 
 **Supabase:**
 
-* الخدمات الخلفية.
-* واجهات برمجة التطبيقات الخاصة بالملاحظات والاستبيانات والتحليلات.
-* تخزين الملف الشخصي، فقط إذا اخترت مشاركة بيانات التطوير.
+* استضافة محتوى الدروس والصور التي ينزّلها التطبيق.
 
-تتم استضافة مجموعة بيانات Supabase المستخدمة حالياً في ألمانيا. راجع [سياسة خصوصية Supabase](https://supabase.com/privacy).
+مشروع Supabase المستخدم حالياً مستضاف في ألمانيا. راجع [سياسة خصوصية Supabase](https://supabase.com/privacy).
 
-قد تتم معالجة البيانات أو تخزينها في قطر وألمانيا بحسب الخدمة المستخدمة وموقع مواردها. ولأن معظم مستخدمي بشير في السودان، فإن استخدام هذه الخدمات يتضمن نقل معلومات من السودان إلى هذه المواقع.
+ولأن معظم مستخدمي بشير في السودان، فإن استخدام هذه الخدمات يتضمن نقل معلومات من السودان إلى دول أخرى.
 
-يستخدم بشير تشفير البيانات أثناء انتقالها عبر الشبكة، وكذلك أثناء تخزينها، وفق آليات التشفير التي توفرها البنية التحتية والخدمات المستخدمة.
+يستخدم بشير تشفير البيانات أثناء انتقالها وأثناء تخزينها وفق الآليات التي توفرها هذه الخدمات.
 
-نستخدم هذه الخدمات ضمن نطاق مسؤولياتها التقنية، ولا نمنحها صلاحية استخدام بيانات المستخدمين لأغراض إعلانية أو تجارية مستقلة نيابة عن بشير.
+ولا نمنح هذه الجهات صلاحية استخدام بيانات المستخدمين لأغراض إعلانية أو تجارية مستقلة نيابة عن بشير.
 
 ---
 
@@ -269,7 +248,6 @@
 | البيانات التحليلية الخام                               | 12 شهراً                          |
 | البيانات التحليلية ذات المعرفات المستعارة              | 24 شهراً                          |
 | الملاحظات وإجابات الاستبيانات                          | 12 شهراً                          |
-| رموز الإشعارات                                         | حتى تنتهي صلاحيتها أو تطلب حذفها  |
 | تقارير الأعطال                                         | 90 يوماً                          |
 | السجلات التشغيلية                                      | من 30 إلى 90 يوماً                |
 
@@ -280,26 +258,21 @@
 
 ## 11. حذف بياناتك <a id="delete"></a>
 
-**من داخل التطبيق:** انتقل إلى **الإعدادات ← الخصوصية ← حذف بياناتي**
-**بدون التطبيق (مثلاً بعد إزالته):** أرسل رسالة إلى [zool@nafeer4sudan.site](mailto:zool@nafeer4sudan.site) بعنوان "طلب حذف بيانات بشير"، واذكر فيها الاسم واسم المدرسة اللذين استخدمتهما في بشير (وبريدك الإلكتروني إن كنت قد قدمته). سنعالج طلبك خلال 30 يوماً ونؤكد لك بالبريد الإلكتروني عند اكتماله.
+أرسل رسالة إلى [zool@nafeer4sudan.site](mailto:zool@nafeer4sudan.site) بعنوان "طلب حذف بيانات بشير". لا يصلنا اسمك أو بريدك مع بياناتك، لذلك اذكر الولاية والمدينة واسم المدرسة والعمر كما أدخلتها في بشير، وتاريخ تثبيتك له بالتقريب. سنعالج طلبك خلال 30 يوماً ونرد عليك بالبريد الإلكتروني.
 
-**ما نحذفه:** ملفك الشخصي وبياناتك التعليمية المحفوظة على خوادمنا، وأي ملاحظات أو إجابات استبيانات مرتبطة بك.
+**ما نحذفه:** حقول الملف الشخصي وبيانات الاستخدام والملاحظات وإجابات الاستبيانات التي نستطيع مطابقتها معك.
 
-**ما قد يبقى:** قد تبقى السجلات التحليلية بصيغة ذات معرفات مستعارة إلى حين انتهاء مدة الاحتفاظ المحددة في القسم 10. أما السجلات التشغيلية وتقارير الأعطال فتُحذف تلقائياً خلال 30 إلى 90 يوماً. وإذا أزلت التطبيق قبل تقديم طلب الحذف، فقد لا نتمكن من مطابقة السجلات ذات المعرفات المستعارة معك.
+**ما قد يبقى:** مجاميع لا تدل على أحد، وسجلات لا نستطيع مطابقتها معك، إلى حين انتهاء مدة الاحتفاظ في القسم 10. وإذا شاركت استعمالك فقط فقد لا نستطيع معرفة سجلاتك. وتُحذف تقارير الأعطال تلقائياً بعد 90 يوماً.
 
-حذف التطبيق من الجهاز لا يعني حذف المعلومات المخزنة على خوادمنا، لذلك يرجى استخدام أحد الخيارين أعلاه.
+حذف التطبيق من الجهاز لا يحذف المعلومات المخزنة على خوادمنا.
 
 ---
 
 ## 12. خصوصية الطلاب والقُصّر
 
-صُمم بشير أساساً لخدمة طلاب المرحلة الثانوية في السودان.
+صُمم بشير لطلاب المرحلة الثانوية في السودان، ويقبل الإعداد الأولي الأعمار من 14 إلى 25 عاماً.
 
-تتراوح الفئة العمرية المسموح بها حالياً في الإعداد الأولي بين 16 و24 عاماً. والتطبيق غير موجه للأطفال دون 16 عاماً.
-
-نولي اهتماماً خاصاً بحماية المعلومات المتعلقة بالطلاب، ولا نستخدم بياناتهم لأغراض الإعلانات الموجهة.
-
-بالنسبة للمستخدمين الذين تقل أعمارهم عن 18 عاماً، يطلب بشير أثناء الإعداد الأولي أن يؤكد المستخدم أن أحد والديه أو وصيه القانوني على علم باستخدامه بشير ويوافق على ممارسات البيانات الموضحة في هذه السياسة. وهذا إقرار ذاتي لا يمكننا التحقق منه بصورة مستقلة. ونحتفظ بهذا الإقرار على جهازك، وعلى خوادمنا إذا شاركت بيانات التطوير.
+نولي اهتماماً خاصاً بحماية معلومات الطلاب، ولا نستخدمها للإعلانات. وإذا كان عمرك دون 18 عاماً، فالرجاء استخدام بشير بعلم أحد والديك أو ولي أمرك.
 
 ويحق لأولياء الأمور والأوصياء التواصل معنا للاستفسار عن البيانات المتعلقة بالقُصّر وطلب الاطلاع عليها أو حذفها وفقاً للقوانين المعمول بها.
 
@@ -317,7 +290,7 @@
 * الاستفسار عن كيفية استخدام المعلومات ومعالجتها.
 * تقديم شكوى تتعلق بالخصوصية أو حماية البيانات.
 
-لممارسة هذه الحقوق، يمكن للمستخدم استخدام خيارات الخصوصية المتاحة داخل التطبيق أو التواصل معنا عبر البريد الإلكتروني:
+لممارسة هذه الحقوق، تواصل معنا عبر البريد الإلكتروني:
 
 **[zool@nafeer4sudan.site](mailto:zool@nafeer4sudan.site)**
 
@@ -380,8 +353,8 @@
 
 ## Basheer (بشير)
 
-**Effective Date:** November 3, 2026
-**Version:** 1.0
+**Effective Date:** December 9, 2026
+**Version:** 1.1
 **Scope:** The Basheer Android application, all releases.
 
 ---
@@ -419,30 +392,20 @@ Basheer collects certain information necessary to provide its educational experi
 
 ### 3.1 Personal Information
 
-During the initial onboarding process, users are required to provide the following information:
+During onboarding, Basheer asks for:
 
-* Name.
-* Age.
-* State.
-* City.
-* School name.
+* Required: name, gender, school grade, age, state, school name (or home schooling) and study path.
+* Optional: city, nickname, photo, a short bio, major and email address.
 
-These details are currently mandatory to complete onboarding.
+Your profile is stored on your device. **Your name, nickname, photo, bio and email address are never sent to our servers.**
 
-Your profile is stored on your device. **If you choose to share development data (see Section 6), your profile is also synced to our servers, hosted by Supabase in Germany.** If you decline, your profile stays on your device and is not sent to our servers.
+**Only if you choose to share your usage together with your location details (see Section 6)** do we receive your state, city, school name, study path, major, grade, gender, age and daily study goal. They are stored in Google Firebase.
 
 Basheer does not request precise geographical addresses and does not collect GPS coordinates or track users' physical locations.
 
 ### 3.2 Email Address
 
-Users may optionally provide an email address.
-
-Email addresses may be used for:
-
-* Responding to feedback and inquiries.
-* Sending application announcements and educational service updates, **only if you have agreed to receive them**.
-
-Providing an email address is not required to use Basheer. Agreeing to receive announcements is a separate, optional choice, and you can opt out at any time by emailing us or using the unsubscribe link in the message.
+Providing an email address is optional. It is kept on your device only. We do not receive it, and we do not send email to it. If you write to us yourself, we use your address to reply.
 
 ### 3.3 Educational Information
 
@@ -460,38 +423,36 @@ This information is used to support the learning experience, provide educational
 
 ### 3.4 Usage and Analytics Information
 
-If you agree to share development data (Section 6), Basheer may collect technical and behavioral signals associated with application usage, including:
+Unless you chose to share nothing (Section 6), Basheer collects signals about how the application is used, including:
 
 * Screen and interface navigation.
-* Time spent on lessons and activities.
-* Number of questions attempted.
-* Interactions with application features.
-* Educational session duration.
-* Application usage frequency.
-* Technical errors and crashes.
+* Time spent on lessons and activities, including how long each part of a lesson was read.
+* Questions answered, and whether the answers were correct.
+* Interactions with application features and tours.
+* Session duration and usage frequency, and totals such as points, streak and lessons completed.
+* Reminders: whether one was shown or skipped, whether you tapped it, and its time.
+* Device model, Android version, application version and network type.
 
-This information helps us understand how the application is used and identify opportunities for improvement.
+Even if you choose to share your usage only, some of these records include your study path, and the one made when you finish onboarding includes your state and major.
 
 ### 3.5 Technical Information
 
-The application may collect information about the user's operating environment, including:
+**Crash reports.** Basheer uses Firebase Crashlytics, a Google service, to learn when the application crashes or when something fails inside it. A report contains the technical trace of the error, the device model, Android version, application version, a random installation identifier, content versions, and the subject and lesson that were open. Your study path and track are added only if you chose to share your location details. Reports never include your name, your answers or text you wrote. **If you chose to share nothing, no crash reports are sent.**
 
-* Device model.
-* Operating system and version.
-* Application version.
-* Crash reports.
-* Operational logs and technical events.
-
-Crash reports and error events are recorded by our own analytics system, not by a third-party crash-reporting service.
 Like any online service, our service providers (Google Firebase and Supabase) receive your device's IP address whenever the application connects to them. We do not use IP addresses to determine or track your location.
 
 ### 3.6 Notifications
 
-If you allow notifications, Firebase Cloud Messaging (provided by Google) assigns your device a notification token and a Firebase installation ID. We use these only to deliver messages to you. You can turn notifications off at any time in your Android settings.
+Basheer's reminders are scheduled by the application on your device. They do not use a push-notification service or a notification token. You can turn them off in the application or in your Android settings.
 
 ### 3.7 Surveys
 
-Basheer may show short in-app surveys. Taking part is optional. Responses you submit are sent to our servers and are used to improve content and features.
+Basheer may show short in-app surveys. Taking part is optional. The answers you submit are sent to our servers with a random installation identifier and are used to improve content and features.
+
+### 3.8 Android Backup
+
+If backup is turned on in your phone, Android may copy Basheer's data, including your profile and progress, to your own Google account, so that it can be restored on a new phone. We cannot see that copy. You control it in your phone's settings.
+
 ---
 
 ## 4. How We Use Information
@@ -505,7 +466,7 @@ We use collected information for the following purposes:
 5. Developing educational and technical features.
 6. Identifying and resolving technical errors and issues.
 7. Understanding application usage patterns and improving performance.
-8. Delivering notifications and surveys you have allowed.
+8. Showing the reminders you allowed and the surveys you choose to answer.
 9. Communicating with users when necessary.
 10. Improving educational content and related services.
 
@@ -536,26 +497,19 @@ Basheer operates an internally developed analytics system designed to help us un
 
 ### 6.1 Consent to Share Data
 
-During onboarding, users are presented with a clear choice regarding the sharing of usage and analytics data, and of their profile, for Basheer's development purposes.
+At the end of onboarding you choose one of three options:
 
-Participation is optional.
+* **Your usage and your location details:** usage data (Section 3.4) and the profile fields listed in Section 3.1.
+* **Your usage only:** usage data, without your profile (see the note at the end of Section 3.4).
+* **Nothing:** no usage data, profile or crash reports are sent.
 
-If a user chooses not to participate:
-
-* Development analytics data and the onboarding profile will not be transmitted to Basheer's servers.
-* The user's access to core educational functionality will not be affected.
-* Users will not be denied educational services because they declined sharing.
-
-Notifications, feedback and surveys work independently of this choice and transmit data only as described in Sections 3.6, 3.7 and 14.
+Your choice does not affect access to any educational feature. Feedback and survey answers are sent only when you submit them, whichever option you chose. The application does not yet let you change this choice after onboarding; to withdraw it, contact us.
 
 ### 6.2 Pseudonymous Data
 
-When a user agrees to share development data, the application may use a pseudonymous identifier associated with the device, known as a Device Hash. 
-This identifier helps connect educational and technical events across multiple application sessions, allowing us to understand usage patterns and learning journeys over time.
+Shared data carries a random identifier created by the application on your device. It connects events across sessions, so that we can understand learning journeys over time.
 
-Direct personal information is removed from analytics data before transmission according to our data-processing procedures.
-
-However, because a persistent pseudonymous identifier may remain, the resulting data can still be linked across multiple sessions. Therefore, we do not describe this data as completely anonymous.
+Your name and email address are not included. However, because the identifier persists, the data can still be linked across sessions. Therefore, we do not describe it as completely anonymous.
 
 ### 6.3 Purposes of Analytics
 
@@ -576,29 +530,27 @@ Analytics signals are collected locally, processed in batches, and synchronized 
 
 ## 7. Data Storage and Infrastructure
 
-Basheer relies on project-managed technical infrastructure and uses Firebase (Google) and Supabase to provide certain storage and backend services.
+Basheer uses Google Firebase and Supabase.
 
 **Firebase (Google):**
 
-* Application configuration and remotely managed text.
-* Application updates and content distribution.
-* Push notification delivery (Firebase Cloud Messaging).
+* Application configuration, remotely managed text and announcements.
+* Storage of usage data, the shared profile fields, feedback and survey answers.
+* Crash reports (Firebase Crashlytics).
 
-Basheer's Firebase resources configured for regional hosting use the `me-central` region, located in Doha, Qatar. Google's handling of data is also described in [Google's Privacy Policy](https://policies.google.com/privacy).
+Basheer's Firebase resources configured for regional hosting use the `me-central` region, located in Doha, Qatar. Crash reports are processed by Google and may be stored outside that region, including in the United States. See [Google's Privacy Policy](https://policies.google.com/privacy).
 
 **Supabase:**
 
-* Backend services.
-* APIs used for feedback, surveys and analytics.
-* Storage of the onboarding profile, only if you chose to share development data.
+* Hosting of the lesson content and pictures the application downloads.
 
-The Supabase database cluster currently used by Basheer is hosted in Germany. See [Supabase's Privacy Policy](https://supabase.com/privacy).
+The Supabase project currently used by Basheer is hosted in Germany. See [Supabase's Privacy Policy](https://supabase.com/privacy).
 
-Depending on the service and resource involved, data may therefore be processed or stored in Qatar and Germany. Because most Basheer users are in Sudan, using these services involves transferring information from Sudan to those locations.
+Because most Basheer users are in Sudan, using these services involves transferring information from Sudan to other countries.
 
-Basheer uses encryption for data in transit and data at rest, through the encryption mechanisms provided by its infrastructure and services.
+Basheer uses encryption for data in transit and data at rest, through the mechanisms provided by these services.
 
-We use these services within the scope of their technical responsibilities and do not authorize them to independently use Basheer user information for advertising or unrelated commercial purposes on our behalf.
+We do not authorize these providers to use Basheer user information for advertising or unrelated commercial purposes on our behalf.
 
 ---
 
@@ -646,7 +598,6 @@ We commit to retaining information for the following periods. After the applicab
 | Raw analytics data                                         | 12 months                        |
 | Pseudonymous analytics data                                | 24 months                        |
 | In-app feedback and survey responses                       | 12 months                        |
-| Notification tokens                                        | Until they expire or you request deletion |
 | Crash reports                                              | 90 days                          |
 | Operational logs                                           | 30–90 days                       |
 
@@ -657,28 +608,23 @@ These periods are applied according to the type of information and its intended 
 
 ## 11. Delete Your Data <a id="delete"></a>
 
-**In the app:** go to **Settings → Privacy → Delete my data**.
-**Without the app (for example, after uninstalling):** email [zool@nafeer4sudan.site](mailto:zool@nafeer4sudan.site) with the subject "Basheer data deletion request", and include the name and school you used in Basheer (and your email address, if you provided one). We will process your request within 30 days and confirm by email when it is done.
+Email [zool@nafeer4sudan.site](mailto:zool@nafeer4sudan.site) with the subject "Basheer data deletion request". We do not receive your name or email address with your data, so include the state, city, school name and age you entered in Basheer, and roughly when you installed it. We will process your request within 30 days and reply by email.
 
-**What we delete:** your profile and learning data held on our servers, and any feedback or survey responses linked to you.
+**What we delete:** the profile fields, usage data, feedback and survey answers we can match to you.
 
-**What may remain:** analytics records may remain in pseudonymous form until their retention period in Section 10 ends. Operational logs and crash reports are deleted automatically within 30–90 days. If you uninstalled before requesting deletion, we may be unable to match pseudonymous records to you.
+**What may remain:** combined counts that identify no one, and records we cannot match to you, until their retention period in Section 10 ends. If you shared your usage only, we may be unable to tell which records are yours. Crash reports are deleted automatically after 90 days.
 
-Uninstalling Basheer does not delete information stored on our servers. Please use one of the options above.
+Uninstalling Basheer does not delete information stored on our servers.
 
 ---
 
 ## 12. Student and Children's Privacy
 
-Basheer is primarily designed to serve secondary-school students in Sudan.
+Basheer is designed for secondary-school students in Sudan. Onboarding accepts ages from 14 to 25.
 
-The application's currently permitted onboarding age range is 16–24 years. Basheer is not intended for children under 16.
+We give particular attention to protecting students' information and do not use it for advertising. If you are under 18, please use Basheer with the knowledge of a parent or guardian.
 
-We give particular attention to protecting information relating to students and do not use their information for targeted advertising.
-
-For users under 18, Basheer asks during onboarding that the user confirm that a parent or legal guardian knows they use Basheer and agrees to the data practices described in this policy. This is a self-declared confirmation; we cannot independently verify it. We store the confirmation on your device and, if you share development data, on our servers.
-
-Parents and legal guardians may contact us to ask about personal information relating to a minor and to request access to or deletion of that information, subject to applicable law.
+Parents and legal guardians may contact us to ask about information relating to a minor and to request access to it or its deletion, subject to applicable law.
 
 ---
 
@@ -694,7 +640,7 @@ Subject to applicable laws and regulations, users may have rights concerning the
 * Asking how their information is used and processed.
 * Submitting privacy or data protection complaints.
 
-To exercise these rights, users may use the privacy options available within the application or contact us at:
+To exercise these rights, contact us at:
 
 **[zool@nafeer4sudan.site](mailto:zool@nafeer4sudan.site)**
 
