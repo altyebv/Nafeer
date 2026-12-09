@@ -270,7 +270,7 @@
 
 ## 12. خصوصية الطلاب والقُصّر
 
-صُمم بشير لطلاب المرحلة الثانوية في السودان، ويقبل الإعداد الأولي الأعمار من 14 إلى 25 عاماً.
+صُمم بشير لطلاب المرحلة الثانوية في السودان، ويقبل الإعداد الأولي الأعمار من 16 إلى 25 عاماً. والتطبيق غير موجه للأطفال دون 16 عاماً.
 
 نولي اهتماماً خاصاً بحماية معلومات الطلاب، ولا نستخدمها للإعلانات. وإذا كان عمرك دون 18 عاماً، فالرجاء استخدام بشير بعلم أحد والديك أو ولي أمرك.
 
@@ -620,7 +620,7 @@ Uninstalling Basheer does not delete information stored on our servers.
 
 ## 12. Student and Children's Privacy
 
-Basheer is designed for secondary-school students in Sudan. Onboarding accepts ages from 14 to 25.
+Basheer is designed for secondary-school students in Sudan. Onboarding accepts ages from 16 to 25. Basheer is not intended for children under 16.
 
 We give particular attention to protecting students' information and do not use it for advertising. If you are under 18, please use Basheer with the knowledge of a parent or guardian.
 
