@@ -4,8 +4,8 @@ import { AlertTriangle, ArrowLeft, ArrowRight, Check, CircleDot, MessageSquarePl
 import { Badge, Button, Card, Select, Textarea, cx } from '@/components/ui';
 import { LessonPhone } from '@/components/editor/lesson/LessonPreviewModal';
 import QuestionTryout from '@/components/editor/quizbank/QuestionTryout';
-import { formatNumber } from '@/lib/format';
-import { REACTIONS, WRONG_PREFIX, anchors, walkFindings } from '@/lib/walk';
+import { formatNumber, formatRelative } from '@/lib/format';
+import { REACTIONS, WRONG_PREFIX, anchors, isRoundTwo, previousNotes, sectionEdits, walkFindings } from '@/lib/walk';
 
 // ─── The review walk (docs/review-conversation.md R3, concept A) ──────────────
 // The trail on one side, the lesson as the student meets it in the middle,
@@ -20,7 +20,7 @@ const MARK = {
   wrong: { icon: AlertTriangle, cls: 'text-danger', label: 'خطأ' },
 };
 
-function Trail({ steps, step, reactions, onGo, onSkip, notesOn }) {
+function Trail({ steps, step, reactions, changed, onGo, onSkip, notesOn }) {
   return (
     <nav aria-label="مسار المراجعة" className="flex flex-col gap-1 lg:sticky lg:top-4">
       <ol className="flex flex-col gap-0.5">
@@ -38,6 +38,7 @@ function Trail({ steps, step, reactions, onGo, onSkip, notesOn }) {
                     : <span className="w-2 h-2 rounded-full border border-line-strong" aria-hidden="true" />}
                 </span>
                 <span className="flex-1 min-w-0 truncate">{s.title}</span>
+                {changed.includes(s.id) && !r && <Badge size="sm" tone="warn">تغيّر</Badge>}
                 {n > 0 && <Badge size="sm" tone="accent">{formatNumber(n)}</Badge>}
               </button>
             </li>
@@ -64,11 +65,47 @@ function Played({ question, onWrong }) {
   );
 }
 
+/** What the author changed in this section, before or after (R4). */
+function Changes({ edits }) {
+  const [side, setSide] = useState('to');
+  const shown = edits.filter((e) => e.words || e.action !== 'edited');
+  if (!shown.length) return null;
+  const what = { created: 'أُضيف', deleted: 'حُذف', edited: 'عُدّل' };
+  return (
+    <section aria-label="ما تغيّر هنا" className="flex flex-col gap-2 p-3 rounded-card bg-warn-surface border border-warn-border">
+      <span className="flex items-center justify-between gap-2">
+        <h3 className="t-label text-warn">ما تغيّر هنا · {formatNumber(shown.length)}</h3>
+        <span role="tablist" aria-label="قبل أو بعد" className="inline-flex p-0.5 rounded-control bg-sunken border border-line">
+          {[['from', 'قبل'], ['to', 'بعد']].map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={side === id} onClick={() => setSide(id)}
+              className={cx('px-2.5 h-7 rounded-control t-caption', side === id ? 'bg-selected text-fg-strong' : 'text-fg-muted')}>{label}</button>
+          ))}
+        </span>
+      </span>
+      <ul className="flex flex-col gap-2">
+        {shown.map((e, i) => (
+          <li key={`${e.id}-${i}`} className="flex flex-col gap-0.5">
+            <span className="t-caption text-fg-subtle">{what[e.action] || e.action} {e.entity === 'section' ? 'القسم' : 'عنصر'}{e.label ? ` · ${e.label}` : ''} · {e.by} · {formatRelative(e.at)}</span>
+            {e.words ? (
+              <p className={cx('read t-label font-normal', side === 'from' ? 'text-fg-muted' : 'text-fg')} dir="auto">
+                {(side === 'from' ? e.words.from : e.words.to) || <span className="text-fg-subtle">— لا شيء —</span>}
+              </p>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function SectionScreen({ lesson, step, onNote }) {
   const s = step.section;
+  const edits = sectionEdits(lesson.edits, s.id);
   const checkpoints = (lesson.checkpoints || []).filter((q) => q.sectionId === s.id);
   const sections = [{ id: s.id, title: s.title, order: s.order, partIndex: 0, learningType: s.learningType, kind: s.kind }];
   return (
+    <div className="flex flex-col gap-4">
+    {edits.length > 0 && <Changes edits={edits} />}
     <div className="flex flex-wrap gap-5 items-start justify-center">
       <div className="shrink-0">
         <LessonPhone lesson={lesson} sections={sections} blocks={s.blocks} questions={checkpoints} height="min(640px, 72dvh)" />
@@ -84,6 +121,50 @@ function SectionScreen({ lesson, step, onNote }) {
           ))}
         </section>
       )}
+    </div>
+    </div>
+  );
+}
+
+/** Round 2: each note of the last return, «عولجت؟» (R4). */
+function PreviousScreen({ lesson, answers, onAnswer }) {
+  const notes = previousNotes(lesson);
+  return (
+    <div className="flex flex-col gap-3 max-w-2xl">
+      <p className="t-label font-normal text-fg-muted">
+        أعدته بهذه الملاحظات. انظر هل عولجت فعلاً: «لا» تضيف ملاحظة جديدة بها تُرسل إن أعدته.
+      </p>
+      {notes.map((n) => {
+        const a = answers[n.id];
+        return (
+          <Card key={n.id} padding="sm">
+            <div className="flex flex-col gap-2">
+              <span className="flex items-center justify-between gap-2 t-caption">
+                <span className="text-fg-accent">{n.anchor?.label || 'الدرس كله'}</span>
+                <Badge size="sm" tone={n.state === 'dropped' ? 'neutral' : n.state === 'fixed' ? 'success' : 'warn'}>
+                  {n.state === 'dropped' ? 'أُسقطت' : n.state === 'fixed' ? `عالجها ${n.stateByName || 'المؤلف'}` : 'مفتوحة'}
+                </Badge>
+              </span>
+              <p className="read t-body text-fg">{n.text}</p>
+              {n.replies?.length > 0 && (
+                <ul className="flex flex-col gap-1 ps-3 border-s-2 border-line">
+                  {n.replies.map((r, i) => (
+                    <li key={i} className="t-label font-normal text-fg-muted"><span className="text-fg-subtle">{r.authorName}:</span> {r.text}</li>
+                  ))}
+                </ul>
+              )}
+              {n.state !== 'dropped' && (
+                <span className="flex items-center gap-2 flex-wrap">
+                  <span className="t-label text-fg-muted">عولجت؟</span>
+                  <Button size="sm" variant={a === 'yes' ? 'primary' : 'secondary'} icon={Check} disabled={!!a} onClick={() => onAnswer(n, 'yes')}>نعم</Button>
+                  <Button size="sm" variant={a === 'no' ? 'danger' : 'secondary'} disabled={!!a} onClick={() => onAnswer(n, 'no')}>لا، لم تُعالج</Button>
+                  {a && <Button size="sm" variant="ghost" onClick={() => onAnswer(n, null)}>تراجع</Button>}
+                </span>
+              )}
+            </div>
+          </Card>
+        );
+      })}
     </div>
   );
 }
@@ -243,6 +324,8 @@ function Reactions({ lesson, step, reaction, notes, composer, setComposer, onRea
  * decision: the checklist and the decision, shown on the last screen.
  */
 export default function ReviewWalk({ lesson, steps, walk, setWalk, decision, onSkip }) {
+  const roundTwo = isRoundTwo(lesson);
+  const onToggleFull = () => setWalk((w) => ({ ...w, full: !w.full, step: 0 }));
   const [composer, setComposer] = useState(null);
   const findings = useMemo(() => walkFindings(lesson), [lesson]);
   const step = Math.min(walk.step, steps.length - 1);
@@ -254,7 +337,23 @@ export default function ReviewWalk({ lesson, steps, walk, setWalk, decision, onS
     ...w,
     // A note outranks تمام: once a screen has a note, it stays marked so.
     reactions: { ...w.reactions, [stepId]: kind === 'ok' && w.reactions[stepId] && w.reactions[stepId] !== 'ok' ? w.reactions[stepId] : kind },
+    // Walked again since it changed.
+    changed: (w.changed || []).filter((id) => id !== stepId),
   }));
+  // «عولجت؟» on a note of the last return. «لا» carries it into the new round
+  // as a draft note; once every note is answered the screen is done.
+  const answer = (note, value) => setWalk((w) => {
+    const answers = { ...(w.answers || {}) };
+    const key = `prev:${note.id}`;
+    let notes = w.notes.filter((n) => n.key !== key);
+    if (value) answers[note.id] = value; else delete answers[note.id];
+    if (value === 'no') notes = [...notes, { key, text: `لم تُعالج بعد: ${note.text}`, anchor: note.anchor || anchors.lesson(), stepId: 'previous' }];
+    const open = previousNotes(lesson).filter((n) => n.state !== 'dropped');
+    const reactions = { ...w.reactions };
+    if (open.every((n) => answers[n.id])) reactions.previous = open.some((n) => answers[n.id] === 'no') ? 'note' : 'ok';
+    else delete reactions.previous;
+    return { ...w, answers, notes, reactions };
+  });
   const addNote = (anchor, text, kind = 'note') => {
     setWalk((w) => ({
       ...w,
@@ -267,7 +366,9 @@ export default function ReviewWalk({ lesson, steps, walk, setWalk, decision, onS
   const notesOn = (stepId) => walk.notes.filter((n) => n.stepId === stepId).length;
 
   let screen;
-  if (current.kind === 'before') {
+  if (current.kind === 'previous') {
+    screen = <PreviousScreen lesson={lesson} answers={walk.answers || {}} onAnswer={answer} />;
+  } else if (current.kind === 'before') {
     screen = <BeforeScreen findings={findings} onNote={startNote} hasNotes={walk.notes.length > 0} onReturnNow={() => go(last)} />;
   } else if (current.kind === 'section') {
     screen = <SectionScreen lesson={lesson} step={current} onNote={startNote} />;
@@ -281,9 +382,24 @@ export default function ReviewWalk({ lesson, steps, walk, setWalk, decision, onS
 
   return (
     <div className={cx('grid grid-cols-1 gap-5 items-start',
-      current.kind === 'checklist' ? 'lg:grid-cols-[200px_minmax(0,1fr)]' : 'lg:grid-cols-[200px_minmax(0,1fr)_300px]')}>
-      <Trail steps={steps} step={step} reactions={walk.reactions} onGo={go} onSkip={onSkip} notesOn={notesOn} />
+      current.kind === 'checklist' || current.kind === 'previous' ? 'lg:grid-cols-[200px_minmax(0,1fr)]' : 'lg:grid-cols-[200px_minmax(0,1fr)_300px]')}>
+      <Trail steps={steps} step={step} reactions={walk.reactions} changed={walk.changed || []} onGo={go} onSkip={onSkip} notesOn={notesOn} />
       <section aria-label={current.title} className="flex flex-col gap-3 min-w-0">
+        {(walk.changed || []).length > 0 && (
+          <p role="status" className="t-label font-normal p-3 rounded-card bg-warn-surface border border-warn-border text-warn">
+            تغيّر الدرس منذ بدأت المشي: علّمنا {formatNumber(walk.changed.length)} من الشاشات «تغيّر». امشِها من جديد قبل الاعتماد؛ ملاحظاتك باقية.
+          </p>
+        )}
+        {roundTwo && (
+          <p className="flex flex-wrap items-center gap-2 t-caption text-fg-subtle">
+            {walk.full
+              ? <>تمشي الدرس كاملاً.</>
+              : <>الجولة {formatNumber(lesson.reviewState.round + 1)}: تمشي ما تغيّر منذ أعدته فقط، والأسئلة والبطاقات لا تُتتبّع تغييراتها.</>}
+            <button type="button" className="text-fg-accent hover:underline" onClick={onToggleFull}>
+              {walk.full ? 'ما تغيّر فقط' : 'امشِ الدرس كاملاً'}
+            </button>
+          </p>
+        )}
         <span className="flex items-center justify-between gap-2 t-caption text-fg-subtle">
           <span>الشاشة {formatNumber(step + 1)} من {formatNumber(steps.length)}</span>
           <span className="flex gap-1">
@@ -293,7 +409,7 @@ export default function ReviewWalk({ lesson, steps, walk, setWalk, decision, onS
         </span>
         {screen}
       </section>
-      {current.kind !== 'checklist' && (
+      {current.kind !== 'checklist' && current.kind !== 'previous' && (
         <Reactions lesson={lesson} step={current} reaction={walk.reactions[current.id]}
           notes={walk.notes.filter((n) => n.stepId === current.id)}
           composer={composer} setComposer={setComposer}
