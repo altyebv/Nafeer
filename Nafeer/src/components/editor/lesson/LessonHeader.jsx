@@ -35,7 +35,19 @@ const ATLAS_STATUS = {
 //   checks missing                     → list them; "complete first" jumps to
 //     the first gap, "send anyway" sends
 //   ready                              → send
-function SubmitAction({ lesson, isSyncing, reviewSuccess, missing, openComments, onSubmitForReview, onJump, onShowComments }) {
+// Why a returned lesson cannot be resent yet: every note must be settled —
+// fixed by the author, or dropped by the reviewer — and some of the open ones
+// may be waiting on the reviewer's answer rather than on the author.
+function blockerText(open, awaiting, reviewer) {
+  const who = reviewer || 'المراجِع';
+  const yours = open - awaiting;
+  if (!awaiting) return 'عالج كل ملاحظة وعلّمها «عولجت»، أو ردّ عليها إن لم توافق، ثم أعد الإرسال.';
+  const theirs = awaiting === 1 ? 'واحدة رددت عليها وتنتظر' : `${formatNumber(awaiting)} رددت عليها وتنتظر`;
+  if (!yours) return `${theirs} ${who}: ${who === 'مالك المنصة' ? 'يحسمها' : 'يسقطها إن اقتنع، أو يردّ'}. يمكنك متابعة التعديل حتى ذلك.`;
+  return `منها ${theirs} ${who}، والباقي عليك: عالجه وعلّمه «عولجت».`;
+}
+
+function SubmitAction({ lesson, isSyncing, reviewSuccess, missing, openComments, awaitingReviewer = 0, reviewerName, onSubmitForReview, onJump, onShowComments }) {
   const label = reviewSuccess ? 'أُرسل للمراجعة' : lesson.reviewState?.returned ? 'أعد الإرسال' : 'إرسال للمراجعة';
   const icon = reviewSuccess ? Check : Send;
 
@@ -44,7 +56,7 @@ function SubmitAction({ lesson, isSyncing, reviewSuccess, missing, openComments,
       <ConfirmButton
         variant="primary" size="sm" icon={icon} tone="primary"
         title={`بقي ${arCount(openComments, { one: 'ملاحظة واحدة', two: 'ملاحظتان', few: 'ملاحظات', many: 'ملاحظة' })} من المراجِع`}
-        description="عالج كل ملاحظة وعلّمها «عولجت»، ثم أعد الإرسال."
+        description={blockerText(openComments, awaitingReviewer, reviewerName)}
         cancelLabel="اعرض الملاحظات"
         onCancel={onShowComments}
       >
@@ -112,7 +124,7 @@ export default function LessonHeader({
   tabs, activeTab, onTabChange,
   onBack, onSave, onPreview, onHistory, onNotes, onSettings, onVariations, variationsCount = 0,
   onSubmitForReview, onApprove,
-  missing = [], openComments = 0, onJump, onShowComments,
+  missing = [], openComments = 0, awaitingReviewer = 0, reviewerName, onJump, onShowComments,
 }) {
   const returned = lesson.atlasStatus === 'draft' && lesson.reviewState?.returned;
   const status = ATLAS_STATUS[returned ? 'returned' : lesson.atlasStatus];
@@ -163,7 +175,8 @@ export default function LessonHeader({
             lesson={lesson} isAdmin={isAdmin} isSyncing={isSyncing}
             reviewSuccess={reviewSuccess} approveSuccess={approveSuccess}
             onSubmitForReview={onSubmitForReview} onApprove={onApprove}
-            missing={missing} openComments={openComments} onJump={onJump} onShowComments={onShowComments}
+            missing={missing} openComments={openComments} awaitingReviewer={awaitingReviewer} reviewerName={reviewerName}
+            onJump={onJump} onShowComments={onShowComments}
           />
         </div>
       </div>
