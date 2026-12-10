@@ -27,11 +27,33 @@ const MediaSchema = new mongoose.Schema(
     type:        { type: String, enum: MEDIA_TYPES, required: true },
     alt:         { type: String, default: '', trim: true },
     uploadedBy:  { type: String, required: true },
+
+    // ── Upload requests (UI pass U6) ─────────────────────────────────────────
+    // A contributor's upload waits as `pending` until a lead of the subject
+    // (canReview) accepts it into the library or rejects it with a reason.
+    // The library and the picker show only `approved`; records from before
+    // requests existed have no status and count as approved.
+    status:          { type: String, enum: ['approved', 'pending', 'rejected'], default: 'approved' },
+    title:           { type: String, default: '', trim: true, maxlength: 120 },   // a readable name
+    lessonContentId: { type: String, default: null },                            // «لأي درس؟»
+    note:            { type: String, default: '', trim: true, maxlength: 500 },   // a word for the lead
+    submittedAt:     { type: Date, default: null },                               // set on (re)send; null = not a request
+    review: {
+      type: new mongoose.Schema({
+        by:     { type: String, required: true },
+        byName: { type: String, default: '' },
+        at:     { type: Date, required: true },
+        reason: { type: String, default: '' },
+      }, { _id: false }),
+      default: null,
+    },
   },
   { timestamps: true }
 );
 
 MediaSchema.index({ subjectId: 1, type: 1, createdAt: -1 });
+MediaSchema.index({ subjectId: 1, status: 1, submittedAt: 1 });
+MediaSchema.index({ uploadedBy: 1, submittedAt: -1 });
 
 export const Media =
   mongoose.models.Media || mongoose.model('Media', MediaSchema);
