@@ -1,409 +1,363 @@
 'use client';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useMediaStore } from '@/store/mediaStore';
-import { SUBJECTS_CATALOG } from '@/shared/curriculum';
+import { useDataStore } from '@/store/dataStore';
+import { useShallow } from 'zustand/react/shallow';
+import { useLayout } from '@/hooks/useBreakpoint';
+import { SUBJECTS_BY_ID, SUBJECTS_CATALOG, TRACK_CONFIG } from '@/shared/curriculum';
 import EditorPage from '@/components/editor/layout/EditorPage';
-import { Check, Copy, ExternalLink, Image as ImageIcon, TriangleAlert, Upload, X } from 'lucide-react';
+import { lessonHref } from '@/components/editor/layout/nav';
+import MediaRequests from '@/components/editor/media/MediaRequests';
+import { formatBytes } from '@/lib/format';
+import { NOUNS, arCount } from '@/lib/arCount';
+import { Badge, Button, ConfirmButton, EmptyState, Field, IconButton, Input, Select, Textarea, cx } from '@/components/ui';
+import Drawer from '@/components/ui/Drawer';
+import { Check, Copy, Image as ImageIcon, Search, Upload, X } from 'lucide-react';
+
+// ─── MediaPage ────────────────────────────────────────────────────────────────
+// UI pass U6 (canvas «Media · proposed»):
+//   1. contributors upload as a request; a lead accepts or rejects it
+//      (MediaRequests, and the lead's /editor/lead/media)
+//   2. bigger pictures, one line under each: a readable name and where it is used
+//   3. unused pictures and missing alt text are flagged and filterable
+//   4. a panel shows the picture with its alt text, editable by whoever may
+//   5. one upload button; a file dropped anywhere on the page starts it
+// The owner still uploads straight into the library.
 
 const ACCEPT = 'image/jpeg,image/png,image/gif,image/webp,image/svg+xml';
 
-// Theme-aware status colours — the raw green/purple here had no light variant
-// and measured 1.44:1 on the cream page.
-const TYPE_BADGE = {
-  IMAGE: { label: 'صورة',  bg: 'bg-success-surface', text: 'text-success', border: 'border-success-border' },
-  GIF:   { label: 'متحرك', bg: 'bg-special-surface', text: 'text-special', border: 'border-special-border' },
-};
+const nameOf = (m) => m.title || m.filename?.replace(/\.[a-z0-9]+$/i, '') || 'صورة';
 
-function formatBytes(bytes) {
-  if (bytes < 1024)       return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+// One line under a tile: what needs doing first, else where it is used.
+function usageLine(m) {
+  if (!m.alt?.trim()) return { text: 'بلا نص بديل', warn: true };
+  const lessons = [...new Set((m.usage || []).map((u) => u.lessonId))];
+  if (!m.usage) return { text: '' };
+  if (!lessons.length) return { text: 'غير مستعملة', warn: true };
+  if (lessons.length === 1) return { text: `في «${m.usage[0].title}»` };
+  return { text: lessons.length === 2 ? 'في درسين' : `في ${lessons.length} دروس` };
 }
 
-// ─── MediaPage ────────────────────────────────────────────────────────────────
-export default function MediaPage({ subjectId, contributor }) {
+const FILTERS = [
+  { id: 'all',    label: 'الكل',          test: () => true },
+  { id: 'unused', label: 'غير مستعملة',   test: (m) => m.usage && !m.usage.length },
+  { id: 'noalt',  label: 'بلا نص بديل',   test: (m) => !m.alt?.trim() },
+  { id: 'gif',    label: 'متحركة',        test: (m) => m.type === 'GIF' },
+];
+
+export default function MediaPage({ subjectId, contributor, canCurate = false }) {
   const isAdmin = contributor?.role === 'admin';
+  const { media, mediaLoading, mediaError, setMedia, setMediaLoading, setMediaError, addMediaItem, removeMediaItem } = useMediaStore();
+  const subject = useDataStore(useShallow((s) => s.subject));
+  const inline = useLayout().isDesktop;
 
-  const { media, mediaLoading, mediaError, setMedia, setMediaLoading, setMediaError,
-          addMediaItem, removeMediaItem } = useMediaStore();
+  const [view, setView]                   = useState('library');   // 'library' | 'requests'
+  const [filter, setFilter]               = useState('all');
+  const [search, setSearch]               = useState('');
+  const [adminSubject, setAdminSubject]   = useState(subjectId || 'all');
+  const [openId, setOpenId]               = useState(null);
+  const [mine, setMine]                   = useState(null);        // my requests (contributors)
+  const [droppedFile, setDroppedFile]     = useState(null);
+  const [dragging, setDragging]           = useState(false);
+  const [uploading, setUploading]         = useState(false);
+  const [uploadError, setUploadError]     = useState(null);
+  const fileRef = useRef(null);
 
-  // ── filter state ──────────────────────────────────────────────────────────
-  const [filterSubject,  setFilterSubject]  = useState(isAdmin ? 'all' : subjectId);
-  const [filterType,     setFilterType]     = useState('all');
-  const [search,         setSearch]         = useState('');
-  const [copiedId,       setCopiedId]       = useState(null);
-  const [deletingId,     setDeletingId]     = useState(null);
-  const [confirmDelete,  setConfirmDelete]  = useState(null); // contentId of item pending confirmation
-
-  // ── upload state ──────────────────────────────────────────────────────────
-  const [uploadSubject,  setUploadSubject]  = useState(subjectId || 'common');
-  const [uploadAlt,      setUploadAlt]      = useState('');
-  const [uploading,      setUploading]      = useState(false);
-  const [uploadError,    setUploadError]    = useState(null);
-  const [dragOver,       setDragOver]       = useState(false);
-  const fileInputRef = useRef(null);
-
-  // ── fetch ─────────────────────────────────────────────────────────────────
+  // ── Loading: the library with usage, and (contributors) their requests ────
   const fetchMedia = useCallback(async () => {
     setMediaLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (isAdmin && filterSubject !== 'all') params.set('subjectId', filterSubject);
-      const res  = await fetch(`/api/media?${params}`);
-      const json = await res.json();
+      const params = new URLSearchParams({ usage: '1' });
+      if (isAdmin && adminSubject !== 'all') params.set('subjectId', adminSubject);
+      const json = await fetch(`/api/media?${params}`).then((r) => r.json());
       if (!json.ok) throw new Error(json.error || 'فشل تحميل الوسائط');
       setMedia(json.data);
-    } catch (e) {
-      setMediaError(e.message);
-    }
-  }, [isAdmin, filterSubject]); // eslint-disable-line react-hooks/exhaustive-deps
+    } catch (e) { setMediaError(e.message); }
+  }, [isAdmin, adminSubject]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const fetchMine = useCallback(async () => {
+    if (isAdmin) return;
+    try {
+      const json = await fetch('/api/media/requests').then((r) => r.json());
+      if (json.ok) setMine(json.data.mine);
+    } catch { /* the header just shows no count */ }
+  }, [isAdmin]);
 
   useEffect(() => { fetchMedia(); }, [fetchMedia]);
+  useEffect(() => { fetchMine(); }, [fetchMine]);
 
-  // ── upload ────────────────────────────────────────────────────────────────
-  const handleUpload = async (files) => {
-    if (!files?.length) return;
-    setUploadError(null);
-    setUploading(true);
+  // ── Upload: the owner straight in, a contributor through a request ────────
+  const startUpload = (files) => {
+    const file = files?.[0];
+    if (!file) return;
+    if (isAdmin) { uploadDirect(files); return; }
+    setDroppedFile(file);
+    setView('requests');
+  };
 
+  const uploadDirect = async (files) => {
+    setUploading(true); setUploadError(null);
     for (const file of Array.from(files)) {
       const fd = new FormData();
       fd.append('file', file);
-      fd.append('subjectId', uploadSubject);
-      fd.append('alt', uploadAlt);
-
+      fd.append('subjectId', adminSubject === 'all' ? (subjectId || 'common') : adminSubject);
       try {
-        const res  = await fetch('/api/media', { method: 'POST', body: fd });
-        const json = await res.json();
+        const json = await fetch('/api/media', { method: 'POST', body: fd }).then((r) => r.json());
         if (!json.ok) throw new Error(json.error);
-        addMediaItem(json.data);
-      } catch (e) {
-        setUploadError(`فشل رفع "${file.name}": ${e.message}`);
-      }
+        addMediaItem({ ...json.data, usage: [] });
+      } catch (e) { setUploadError(`فشل رفع «${file.name}»: ${e.message}`); }
     }
-
     setUploading(false);
-    setUploadAlt('');
-    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (fileRef.current) fileRef.current.value = '';
   };
 
-  // ── delete ────────────────────────────────────────────────────────────────
-  const handleDelete = async (contentId) => {
-    setDeletingId(contentId);
-    setConfirmDelete(null);
-    try {
-      const res  = await fetch(`/api/media/${contentId}`, { method: 'DELETE' });
-      const json = await res.json();
-      if (!json.ok) throw new Error(json.error);
-      removeMediaItem(contentId);
-    } catch (e) {
-      alert(`فشل الحذف: ${e.message}`);
-    } finally {
-      setDeletingId(null);
-    }
-  };
+  const updateItem = (item) => setMedia(media.map((m) => (m.contentId === item.contentId ? { ...m, ...item } : m)));
 
-  // ── copy URL ──────────────────────────────────────────────────────────────
-  const copyUrl = (url, contentId) => {
-    navigator.clipboard.writeText(url).then(() => {
-      setCopiedId(contentId);
-      setTimeout(() => setCopiedId(null), 2000);
-    });
-  };
+  // ── Derived ───────────────────────────────────────────────────────────────
+  const term = search.trim().toLowerCase();
+  const active = FILTERS.find((f) => f.id === filter) || FILTERS[0];
+  const filtered = media.filter((m) => active.test(m)
+    && (!term || `${m.title || ''} ${m.filename} ${m.alt || ''}`.toLowerCase().includes(term)));
+  const usedCount = media.filter((m) => m.usage?.length).length;
+  const noAltCount = media.filter((m) => !m.alt?.trim()).length;
+  const pendingMine = (mine || []).filter((r) => r.status === 'pending');
+  const open = media.find((m) => m.contentId === openId) || null;
+  const catalog = subjectId ? SUBJECTS_BY_ID[subjectId] : null;
+  const track = catalog ? TRACK_CONFIG[catalog.track] : null;
 
-  // ── filtered list ─────────────────────────────────────────────────────────
-  const filtered = media.filter((m) => {
-    if (filterType !== 'all' && m.type !== filterType) return false;
-    if (search && !m.filename.toLowerCase().includes(search.toLowerCase()) &&
-        !m.alt?.toLowerCase().includes(search.toLowerCase())) return false;
-    return true;
-  });
+  if (view === 'requests') {
+    return (
+      <MediaRequests
+        subjectId={subjectId}
+        initialFile={droppedFile}
+        mine={mine}
+        onBack={() => { setView('library'); setDroppedFile(null); }}
+        onChanged={() => { fetchMine(); fetchMedia(); }}
+      />
+    );
+  }
 
-  // ── subject label helper ──────────────────────────────────────────────────
-  const subjectLabel = (id) => {
-    if (id === 'common') return 'مشترك';
-    return SUBJECTS_CATALOG.find((s) => s.id === id)?.nameAr || id;
-  };
+  const panel = open && (
+    <MediaDetail key={open.contentId} item={open} inline={inline} isAdmin={isAdmin}
+      canEdit={canCurate || open.uploadedBy === contributor?.id}
+      onClose={() => setOpenId(null)} onUpdated={updateItem}
+      onDeleted={() => { removeMediaItem(open.contentId); setOpenId(null); }} />
+  );
 
   return (
-    <EditorPage width="wide" className="space-y-8 font-arabic">
+    <EditorPage width={inline && open ? 'full' : 'wide'}>
+      <div
+        onDragOver={(e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); setDragging(true); } }}
+        onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false); }}
+        onDrop={(e) => { e.preventDefault(); setDragging(false); startUpload(e.dataTransfer.files); }}
+        className={cx('relative flex flex-col gap-5 min-h-[60vh] rounded-card', dragging && 'outline-2 outline-dashed outline-line-accent outline-offset-8')}
+      >
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <span className="t-caption text-fg-subtle">
+              {isAdmin ? 'كل المواد' : `${subject?.nameAr || catalog?.nameAr || ''}${track ? ` · ${track.label}` : ''}`}
+            </span>
+            <h1 className="t-h1 text-fg-strong">الوسائط</h1>
+            <span className="t-label text-fg-muted">
+              {arCount(media.length, NOUNS.image, 'لا صور بعد')}{media.length ? ` · ${usedCount ? `${usedCount} مستعملة في دروس` : 'لا شيء مستعمل في الدروس'}` : ''}
+              {noAltCount > 0 && <> · <span className="text-warn">{noAltCount} بلا نص بديل</span></>}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
+              <Select aria-label="المادة" value={adminSubject} onChange={(e) => setAdminSubject(e.target.value)} className="w-auto">
+                <option value="all">كل المواد</option>
+                <option value="common">مشترك</option>
+                {SUBJECTS_CATALOG.map((s) => <option key={s.id} value={s.id}>{s.nameAr}</option>)}
+              </Select>
+            )}
+            {!isAdmin && (
+              <Button variant="secondary" onClick={() => setView('requests')}>
+                طلباتي{pendingMine.length > 0 && <Badge size="sm" tone="warn" className="ms-1.5">{pendingMine.length} بانتظار</Badge>}
+              </Button>
+            )}
+            <Button variant="primary" icon={Upload} as="label" disabled={uploading}>
+              {uploading ? 'جارٍ الرفع…' : isAdmin ? 'ارفع صوراً' : 'اطلب رفع صورة'}
+              <input ref={fileRef} type="file" accept={ACCEPT} multiple={isAdmin} className="sr-only"
+                onChange={(e) => { startUpload(e.target.files); e.target.value = ''; }} />
+            </Button>
+          </div>
+        </header>
 
-      {/* ── Page header ──────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-sand-200">مكتبة الوسائط</h1>
-          <p className="text-ink-500 text-sm mt-0.5">
-            {isAdmin
-              ? 'رفع وإدارة الصور لجميع المواد'
-              : `الصور المتاحة لمادة ${subjectLabel(subjectId)}`}
-          </p>
+        {!isAdmin && (
+          <p className="t-caption text-fg-subtle -mt-2">تُرفع الصورة للمكتبة بعد أن يقبلها قائد المادة. اسحب صورة إلى أي مكان في الصفحة لتبدأ طلباً.</p>
+        )}
+        {uploadError && <p role="alert" className="t-label text-danger">{uploadError}</p>}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative flex-1 min-w-56">
+            <span className="sr-only">ابحث في الصور</span>
+            <Search size={15} className="absolute top-1/2 -translate-y-1/2 start-3 text-fg-subtle" aria-hidden="true" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث بالاسم أو النص البديل…" className="ps-9" />
+          </label>
+          <div role="radiogroup" aria-label="تصفية الصور" className="flex flex-wrap gap-1.5">
+            {FILTERS.map((f) => {
+              const n = media.filter(f.test).length;
+              if (f.id !== 'all' && !n) return null;
+              return (
+                <button key={f.id} type="button" role="radio" aria-checked={filter === f.id} onClick={() => setFilter(f.id)}
+                  className={cx('inline-flex items-center gap-1.5 h-9 px-3 rounded-chip border t-label transition-colors',
+                    filter === f.id ? 'bg-accent-wash border-line-accent text-fg-accent' : 'border-line-strong text-fg hover:bg-hover')}>
+                  {f.label}<span className="t-caption tabular-nums opacity-75">{n}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <span className="text-xs text-ink-600 font-mono">{filtered.length} ملف</span>
+
+        <div className="flex flex-col lg:flex-row lg:items-start gap-6">
+          <section aria-label="الصور" className="flex-1 min-w-0">
+            {mediaError ? (
+              <EmptyState title="تعذّر تحميل الصور" description={mediaError} action={<Button onClick={fetchMedia}>أعد المحاولة</Button>} />
+            ) : mediaLoading && !media.length ? (
+              <p className="t-body text-fg-subtle">جارٍ التحميل…</p>
+            ) : filtered.length === 0 && !pendingMine.length ? (
+              <EmptyState icon={ImageIcon}
+                title={media.length ? 'لا نتائج مطابقة' : 'لا صور في المكتبة بعد'}
+                description={media.length ? 'جرّب كلمة أخرى أو تصفية أخرى.'
+                  : isAdmin ? 'ارفع أول صورة، أو اسحبها إلى هنا.' : 'اطلب رفع أول صورة: يقبلها قائد المادة فتظهر هنا للجميع.'} />
+            ) : (
+              <ul className={cx('grid gap-4 grid-cols-2 sm:grid-cols-3', open && inline ? 'xl:grid-cols-3' : 'lg:grid-cols-4')}>
+                {filter === 'all' && !term && pendingMine.map((r) => (
+                  <li key={r.contentId}>
+                    <button type="button" onClick={() => setView('requests')} className="w-full text-start flex flex-col gap-1.5 group">
+                      <span className="relative block aspect-[4/3] rounded-card overflow-hidden border border-dashed border-warn-border bg-sunken">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={r.url} alt="" className="w-full h-full object-cover opacity-60" loading="lazy" />
+                        <span className="absolute top-2 start-2"><Badge size="sm" tone="warn">طلبك · بانتظار القائد</Badge></span>
+                      </span>
+                      <span className="t-label text-fg-strong truncate">{r.title || nameOf(r)}</span>
+                    </button>
+                  </li>
+                ))}
+                {filtered.map((m) => {
+                  const line = usageLine(m);
+                  return (
+                    <li key={m.contentId}>
+                      <button type="button" onClick={() => setOpenId(m.contentId)} aria-current={openId === m.contentId ? 'true' : undefined}
+                        className="w-full text-start flex flex-col gap-1.5 group">
+                        <span className={cx('block aspect-[4/3] rounded-card overflow-hidden border bg-sunken transition-colors',
+                          openId === m.contentId ? 'border-line-accent ring-2 ring-line-accent' : 'border-line group-hover:border-line-strong')}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={m.url} alt={m.alt || ''} className="w-full h-full object-cover" loading="lazy" />
+                        </span>
+                        <span className="t-label text-fg-strong truncate">{nameOf(m)}</span>
+                        <span className={cx('t-caption truncate -mt-1', line.warn ? 'text-warn' : 'text-fg-muted')}>
+                          {line.text}{m.type === 'GIF' ? `${line.text ? ' · ' : ''}متحركة` : ''}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+          {inline && panel}
+        </div>
       </div>
 
-      {/* ── Upload zone (admin only) ──────────────────────────────────────── */}
-      {isAdmin && (
-        <div className="rounded-xl border border-ink-800 overflow-hidden">
-          <div className="px-4 py-3 bg-ink-900/60 border-b border-ink-800 flex items-center gap-2">
-            <Upload size={15} strokeWidth={1.9} className="text-sand-500" />
-            <span className="text-sm text-sand-300 font-semibold">رفع ملفات جديدة</span>
-          </div>
+      {!inline && open && <Drawer onClose={() => setOpenId(null)} labelledBy="media-detail-title" size="lg">{panel}</Drawer>}
+    </EditorPage>
+  );
+}
 
-          <div className="p-4 space-y-4">
-            {/* Subject + alt row */}
-            <div className="flex gap-3">
-              <div className="flex-1">
-                <label className="block text-xs text-ink-500 mb-1.5">المادة</label>
-                <select
-                  value={uploadSubject}
-                  onChange={(e) => setUploadSubject(e.target.value)}
-                  className="w-full px-3 py-2 bg-ink-950 border border-ink-800 rounded-lg text-sand-100 text-sm focus:ring-1 focus:ring-sand-600 focus:outline-none"
-                >
-                  <option value="common">مشترك (لجميع المواد)</option>
-                  {SUBJECTS_CATALOG.map((s) => (
-                    <option key={s.id} value={s.id}>{s.nameAr}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex-1">
-                <label className="block text-xs text-ink-500 mb-1.5">النص البديل (اختياري)</label>
-                <input
-                  type="text"
-                  value={uploadAlt}
-                  onChange={(e) => setUploadAlt(e.target.value)}
-                  placeholder="وصف الصورة للقارئات الصوتية…"
-                  className="w-full px-3 py-2 bg-ink-950 border border-ink-800 rounded-lg text-sand-100 text-sm placeholder-ink-600 focus:ring-1 focus:ring-sand-600 focus:outline-none"
-                />
-              </div>
-            </div>
+// ─── The picture, its alt text and where it is used ──────────────────────────
+function MediaDetail({ item, inline, isAdmin, canEdit, onClose, onUpdated, onDeleted }) {
+  const [title, setTitle] = useState(item.title || '');
+  const [alt, setAlt] = useState(item.alt || '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const dirty = title !== (item.title || '') || alt !== (item.alt || '');
+  const lessons = useMemo(() => item.usage || [], [item.usage]);
 
-            {/* Drop zone */}
-            <div
-              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-              onDragLeave={() => setDragOver(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragOver(false);
-                handleUpload(e.dataTransfer.files);
-              }}
-              onClick={() => fileInputRef.current?.click()}
-              className={`
-                flex flex-col items-center justify-center gap-2 p-8
-                border-2 border-dashed rounded-xl cursor-pointer transition-all
-                ${dragOver
-                  ? 'border-sand-500 bg-sand-900/10'
-                  : 'border-ink-700 hover:border-ink-600 hover:bg-ink-900/30'}
-                ${uploading ? 'pointer-events-none opacity-60' : ''}
-              `}
-            >
-              {uploading ? (
-                <>
-                  <span className="inline-block w-5 h-5 border-2 border-sand-500 border-t-transparent rounded-full animate-spin" />
-                  <span className="text-ink-500 text-sm">جاري الرفع…</span>
-                </>
-              ) : (
-                <>
-                  <Upload size={28} strokeWidth={1.6} className="text-ink-600" />
-                  <span className="text-ink-400 text-sm">اسحب الملفات هنا أو اضغط للتصفح</span>
-                  <span className="text-ink-500 text-xs">JPEG · PNG · GIF · WebP · SVG — حتى 4 ميغابايت</span>
-                </>
-              )}
-            </div>
+  const save = async () => {
+    setSaving(true); setError(null);
+    try {
+      const json = await fetch(`/api/media/${item.contentId}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'edit', title, alt }),
+      }).then((r) => r.json());
+      if (!json.ok) throw new Error(json.error);
+      onUpdated({ contentId: item.contentId, title: json.data.title, alt: json.data.alt });
+    } catch (e) { setError(e.message); }
+    setSaving(false);
+  };
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept={ACCEPT}
-              multiple
-              className="hidden"
-              onChange={(e) => handleUpload(e.target.files)}
-            />
+  const remove = async () => {
+    const json = await fetch(`/api/media/${item.contentId}`, { method: 'DELETE' }).then((r) => r.json()).catch(() => ({}));
+    if (json.ok) onDeleted(); else setError(json.error || 'تعذّر الحذف');
+  };
 
-            {uploadError && (
-              <p className="text-red-400 text-xs bg-red-900/20 border border-red-900/40 rounded-lg px-3 py-2">
-                <TriangleAlert size={13} strokeWidth={1.9} className="inline ml-1" /> {uploadError}
-              </p>
-            )}
-          </div>
+  const copy = () => navigator.clipboard.writeText(item.url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); });
+
+  return (
+    <aside aria-labelledby="media-detail-title"
+      className={cx('flex flex-col min-h-0', !inline && 'h-full',
+        inline && 'w-[28rem] shrink-0 sticky top-24 max-h-[calc(100dvh-8rem)] rounded-card border border-line-strong bg-raised overflow-hidden')}>
+      <div className="flex items-start justify-between gap-2 px-4 py-3 border-b border-line">
+        <div className="flex flex-col gap-0.5 min-w-0">
+          <h2 id="media-detail-title" className="t-title text-fg-strong truncate">{nameOf(item)}</h2>
+          <span className="t-caption text-fg-subtle truncate" dir="auto">{item.filename} · {formatBytes(item.size)}{item.type === 'GIF' ? ' · متحركة' : ''}</span>
         </div>
-      )}
+        <IconButton icon={X} size="sm" label="إغلاق" onClick={onClose} />
+      </div>
 
-      {/* ── Filters ──────────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-3 flex-wrap">
-        {/* Admin: subject filter */}
-        {isAdmin && (
-          <select
-            value={filterSubject}
-            onChange={(e) => setFilterSubject(e.target.value)}
-            className="px-3 py-1.5 bg-ink-900 border border-ink-800 rounded-lg text-ink-300 text-xs focus:ring-1 focus:ring-sand-600 focus:outline-none"
-          >
-            <option value="all">كل المواد</option>
-            <option value="common">مشترك</option>
-            {SUBJECTS_CATALOG.map((s) => (
-              <option key={s.id} value={s.id}>{s.nameAr}</option>
-            ))}
-          </select>
+      <div className="flex flex-col gap-4 p-4 overflow-y-auto min-h-0">
+        <a href={item.url} target="_blank" rel="noopener noreferrer" className="block rounded-control overflow-hidden border border-line bg-sunken">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={item.url} alt={item.alt || ''} className="w-full max-h-72 object-contain" />
+        </a>
+
+        {canEdit ? (
+          <>
+            <Field label="الاسم" hint="اسم مقروء يظهر تحت الصورة">
+              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={nameOf(item)} />
+            </Field>
+            <Field label="النص البديل" hint="يقرؤه قارئ الشاشة للطالب">
+              <Textarea value={alt} onChange={(e) => setAlt(e.target.value)} rows={3} placeholder="صف ما في الصورة كما يحتاجه الطالب…" />
+            </Field>
+            {error && <p role="alert" className="t-label text-danger">{error}</p>}
+            {dirty && <Button variant="primary" onClick={save} disabled={saving} className="w-fit">{saving ? 'جارٍ الحفظ…' : 'احفظ'}</Button>}
+          </>
+        ) : (
+          <div className="flex flex-col gap-1">
+            <span className="t-label text-fg-muted">النص البديل · يقرؤه قارئ الشاشة للطالب</span>
+            <p className={cx('t-body', item.alt ? 'text-fg' : 'text-warn')}>{item.alt || 'لا نص بديل بعد. يضيفه قائد المادة.'}</p>
+          </div>
         )}
 
-        {/* Type filter */}
-        {['all', 'IMAGE', 'GIF'].map((t) => (
-          <button
-            key={t}
-            onClick={() => setFilterType(t)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
-              filterType === t
-                ? 'bg-sand-800/60 text-sand-300 border-sand-700'
-                : 'bg-ink-900 text-ink-500 border-ink-800 hover:border-ink-600 hover:text-ink-300'
-            }`}
-          >
-            {t === 'all' ? 'الكل' : t === 'IMAGE' ? 'صور' : 'متحركة'}
-          </button>
-        ))}
-
-        {/* Search */}
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="بحث في الأسماء…"
-          className="flex-1 min-w-[160px] px-3 py-1.5 bg-ink-900 border border-ink-800 rounded-lg text-ink-300 text-xs placeholder-ink-600 focus:ring-1 focus:ring-sand-600 focus:outline-none"
-        />
+        <div className="flex flex-col gap-1.5">
+          <span className="t-label text-fg-muted">مستعملة في</span>
+          {!item.usage ? <span className="t-caption text-fg-subtle">—</span>
+            : !lessons.length ? <span className="t-label text-warn">لا يعرضها أي درس بعد</span>
+            : (
+              <ul className="flex flex-col gap-1">
+                {lessons.map((u) => (
+                  <li key={`${u.lessonId}-${u.section}`} className="t-label">
+                    <Link href={lessonHref(u.lessonId)} className="text-fg-accent hover:underline">{u.title}</Link>
+                    <span className="text-fg-subtle"> ← القسم {u.section}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+        </div>
       </div>
 
-      {/* ── Error / loading states ────────────────────────────────────────── */}
-      {mediaError && (
-        <div className="flex items-center gap-2 px-4 py-3 bg-red-900/20 border border-red-900/40 rounded-xl text-red-400 text-sm">
-          <TriangleAlert size={16} strokeWidth={1.9} /><span>{mediaError}</span>
-          <button onClick={fetchMedia} className="mr-auto text-xs underline hover:no-underline">إعادة المحاولة</button>
-        </div>
-      )}
-
-      {mediaLoading && !media.length && (
-        <div className="flex items-center justify-center py-20">
-          <span className="inline-block w-6 h-6 border-2 border-sand-600 border-t-transparent rounded-full animate-spin" />
-        </div>
-      )}
-
-      {/* ── Media grid ───────────────────────────────────────────────────── */}
-      {!mediaLoading && !mediaError && (
-        <>
-          {filtered.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 gap-3 text-ink-600">
-              <ImageIcon size={42} strokeWidth={1.5} />
-              <p className="text-sm font-arabic">
-                {media.length === 0
-                  ? (isAdmin ? 'لا توجد ملفات بعد — ارفع أول صورة أعلاه' : 'لا توجد وسائط لهذه المادة بعد')
-                  : 'لا توجد نتائج لهذا البحث'}
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
-              {filtered.map((item) => {
-                const badge     = TYPE_BADGE[item.type] || TYPE_BADGE.IMAGE;
-                const isCopied  = copiedId  === item.contentId;
-                const isDeleting = deletingId === item.contentId;
-                const pendingDel = confirmDelete === item.contentId;
-
-                return (
-                  <div
-                    key={item.contentId}
-                    className="group relative rounded-xl border border-ink-800 overflow-hidden bg-ink-900/40 hover:border-ink-700 transition-all"
-                  >
-                    {/* Thumbnail */}
-                    <div className="aspect-square bg-ink-950 flex items-center justify-center overflow-hidden">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={item.url}
-                        alt={item.alt || item.filename}
-                        className="w-full h-full object-cover"
-                        loading="lazy"
-                      />
-                    </div>
-
-                    {/* Info row */}
-                    <div className="px-2 py-2 space-y-1">
-                      {/* filename */}
-                      <p
-                        className="text-xs text-ink-300 truncate leading-tight"
-                        title={item.filename}
-                      >
-                        {item.filename}
-                      </p>
-
-                      {/* badges row */}
-                      <div className="flex items-center gap-1 flex-wrap">
-                        <span className={`px-1.5 py-0.5 rounded-md text-[10px] border ${badge.bg} ${badge.text} ${badge.border}`}>
-                          {badge.label}
-                        </span>
-                        {isAdmin && (
-                          <span className="px-1.5 py-0.5 rounded-md text-[10px] border bg-ink-800 text-ink-500 border-ink-700">
-                            {subjectLabel(item.subjectId)}
-                          </span>
-                        )}
-                        <span className="text-[10px] text-ink-500 mr-auto">{formatBytes(item.size)}</span>
-                      </div>
-                    </div>
-
-                    {/* Action bar — shown on hover */}
-                    <div className="flex items-center gap-0 border-t border-ink-800/60">
-                      {/* Copy URL */}
-                      <button
-                        onClick={() => copyUrl(item.url, item.contentId)}
-                        title="نسخ الرابط"
-                        className={`flex-1 flex items-center justify-center py-1.5 text-xs transition-colors ${
-                          isCopied ? 'text-emerald-400' : 'text-ink-600 hover:text-ink-300'
-                        }`}
-                      >
-                        {isCopied ? <Check size={14} strokeWidth={2.1} /> : <Copy size={14} strokeWidth={1.9} />}
-                      </button>
-
-                      {/* Open in new tab */}
-                      <a
-                        href={item.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="فتح في تبويب جديد"
-                        className="flex-1 flex items-center justify-center py-1.5 text-xs text-ink-600 hover:text-ink-300 transition-colors"
-                      >
-                        <ExternalLink size={14} strokeWidth={1.9} />
-                      </a>
-
-                      {/* Delete (admin only) */}
-                      {isAdmin && (
-                        pendingDel ? (
-                          <>
-                            <button
-                              onClick={() => handleDelete(item.contentId)}
-                              disabled={isDeleting}
-                              className="flex-1 py-1.5 text-xs text-red-400 hover:text-red-300 font-semibold transition-colors"
-                            >
-                              {isDeleting ? '…' : 'تأكيد'}
-                            </button>
-                            <button
-                              onClick={() => setConfirmDelete(null)}
-                              className="flex-1 py-1.5 text-xs text-ink-600 hover:text-ink-400 transition-colors"
-                            >
-                              إلغاء
-                            </button>
-                          </>
-                        ) : (
-                          <button
-                            onClick={() => setConfirmDelete(item.contentId)}
-                            title="حذف"
-                            className="flex-1 flex items-center justify-center py-1.5 text-xs text-ink-500 hover:text-red-500 transition-colors"
-                          >
-                            <X size={14} strokeWidth={1.9} />
-                          </button>
-                        )
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </>
-      )}
-    </EditorPage>
+      <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-t border-line mt-auto">
+        <Button variant="secondary" icon={copied ? Check : Copy} onClick={copy}>{copied ? 'نُسخ' : 'نسخ الرابط'}</Button>
+        {isAdmin && !lessons.length && (
+          <ConfirmButton variant="ghost" title="حذف هذه الصورة؟" description="تُحذف من المكتبة والتخزين، ولا رجعة فيها." onConfirm={remove} align="end">
+            حذف
+          </ConfirmButton>
+        )}
+      </div>
+    </aside>
   );
 }
