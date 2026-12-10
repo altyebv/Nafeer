@@ -5,14 +5,15 @@ import { Lesson }          from '@/lib/models/Lesson';
 import { Unit }            from '@/lib/models/Unit';
 import { initialChangelog } from '@/lib/models/versioning';
 import { ensureSystemSeedContributor } from '@/lib/SeedActor';
+import { nextLessonNumber, publishedIds } from '@/lib/curriculumIds';
 
 // ─── POST /api/admin/curriculum/lessons ───────────────────────────────────────
 // Create a new skeleton lesson inside an existing unit.
-// Body: { subjectId, unitContentId, contentId, title, order, estimatedMinutes? }
+// Body: { subjectId, unitContentId, title, estimatedMinutes? }
 //
-// contentId must be unique — the client generates it following the convention:
-//   SUBJECTID_UNITCONTENTID_L{order}
-// We validate uniqueness server-side and reject duplicates.
+// The id is chosen here, not by the client: `${subjectId}_U${u}_L${n}`, with n
+// never reused, even after a delete (lib/curriculumIds.js). The lesson's order
+// is n too. A client's contentId and order are ignored.
 
 export async function POST(request) {
   const authErr = await verifyAdminAuth();
@@ -20,11 +21,11 @@ export async function POST(request) {
 
   try {
     const body = await request.json();
-    const { subjectId, unitContentId, contentId, title, order, estimatedMinutes = 15 } = body;
+    const { subjectId, unitContentId, title, estimatedMinutes = 15 } = body;
 
-    if (!subjectId || !unitContentId || !contentId || !title || order == null) {
+    if (!subjectId || !unitContentId || !title) {
       return NextResponse.json(
-        { ok: false, error: 'الحقول المطلوبة: subjectId, unitContentId, contentId, title, order' },
+        { ok: false, error: 'الحقول المطلوبة: subjectId, unitContentId, title' },
         { status: 400 }
       );
     }
@@ -43,7 +44,14 @@ export async function POST(request) {
       );
     }
 
-    // Reject duplicate contentId
+    const [local, published] = await Promise.all([
+      Lesson.find({ subjectId }).select('contentId').lean(),
+      publishedIds(subjectId, 'LESSON'),
+    ]);
+    const order = nextLessonNumber(subjectId, local.map((l) => l.contentId), published);
+    const contentId = `${subjectId}_${unitContentId.split('_').pop()}_L${order}`;
+
+    // Still taken (an id outside the pattern, or a race): refuse, never overwrite.
     const existing = await Lesson.findOne({ contentId }).lean();
     if (existing) {
       return NextResponse.json(
