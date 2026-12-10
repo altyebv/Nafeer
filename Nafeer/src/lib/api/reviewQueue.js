@@ -10,7 +10,9 @@ import { Section }  from '@/lib/models/Section';
 import { Block }    from '@/lib/models/Block';
 import { Contributor } from '@/lib/models/Contributor';
 import { trackStat } from '@/lib/trackStat';
-import { ReviewError, validateReturnComments } from '@/lib/review';
+import { ReviewError, validateReturnComments, noteState } from '@/lib/review';
+import { buildThread, reviewTally } from '@/lib/conversation';
+import { LessonHistory } from '@/lib/models/LessonHistory';
 import { getLessonWithContent } from '@/lib/api/lessons';
 import { REAL_PEOPLE } from '@/lib/SeedActor';
 import { SubjectGuide } from '@/lib/models/SubjectGuide';
@@ -127,7 +129,7 @@ export async function returnLesson(contentId, { comments = [], summary = '' } = 
     authorName: reviewerName,
     authorRole: reviewer?.role === 'lead' ? 'lead' : 'admin',
     noteType:   'review_feedback',
-    resolved:   false,
+    state:      'open',
     createdAt:  now,
     anchor:     c.anchor,
     round,
@@ -304,7 +306,9 @@ export async function getLessonForReview(contentId) {
     .filter((n) => n.noteType === 'review_feedback')
     .map((n) => ({
       id: String(n._id), text: n.text, anchor: n.anchor || { kind: 'lesson' }, round: n.round ?? 0,
-      resolved: !!n.resolved, resolvedAt: n.resolvedAt || null, resolvedByName: n.resolvedByName || null,
+      state: noteState(n), stateAt: n.stateAt || null, stateByName: n.stateByName || null,
+      replies: (n.replies || []).map((r) => ({ authorName: r.authorName, authorRole: r.authorRole, text: r.text, at: r.at })),
+      escalated: n.escalated?.at ? { at: n.escalated.at, byName: n.escalated.byName } : null,
       createdAt: n.createdAt, authorName: n.authorName,
     }));
 
@@ -344,5 +348,47 @@ export async function getLessonForReview(contentId) {
     })),
     review,
     checklist: guide?.checklist || [],
+  };
+}
+
+// ─── getReviewThread ──────────────────────────────────────────────────────────
+// The review conversation of a lesson (docs/review-conversation.md R1): its
+// review notes with their replies, the rounds, and what the author changed
+// between a return and the next send (lib/conversation.js buildThread).
+// Three reads: the lesson's notes, its sends and approvals, and the section and
+// block edits since it was first sent.
+export async function getReviewThread(contentId) {
+  await connectDB();
+  const [lesson, marks] = await Promise.all([
+    Lesson.findOne({ contentId }).select('contentId title status notes reviewState reviewedAt').lean(),
+    LessonHistory.find({ lessonContentId: contentId, action: { $in: ['reviewed', 'approved'] } })
+      .select('action byName timestamp').sort({ timestamp: 1 }).limit(100).lean(),
+  ]);
+  if (!lesson) return null;
+
+  const firstSend = marks.find((h) => h.action === 'reviewed')?.timestamp;
+  const edits = firstSend
+    ? await LessonHistory.find({
+      lessonContentId: contentId,
+      entityType: { $in: ['section', 'block'] },
+      timestamp: { $gt: firstSend },
+    }).select('action entityType entityContentId entityLabel byName diff timestamp')
+      .sort({ timestamp: 1 }).limit(500).lean()
+    : [];
+
+  return {
+    contentId: lesson.contentId,
+    title: lesson.title,
+    status: lesson.status,
+    round: lesson.reviewState?.round || 0,
+    returned: !!lesson.reviewState?.returned,
+    tally: reviewTally(lesson.notes, lesson.reviewState?.round || 0),
+    events: buildThread({
+      notes: lesson.notes || [],
+      reviewState: lesson.reviewState || {},
+      status: lesson.status,
+      reviewedAt: lesson.reviewedAt || null,
+      history: [...marks, ...edits],
+    }),
   };
 }
