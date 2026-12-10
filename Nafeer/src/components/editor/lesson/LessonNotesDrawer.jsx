@@ -4,6 +4,7 @@ import { Check, ClipboardList, Flag, MessageCircle, RotateCcw, Send, X } from 'l
 import Drawer from '@/components/editor/shared/Drawer';
 import { useSubjectStore } from '@/store/subjectStore';
 import { openNotes } from '@/lib/waiting';
+import { noteState } from '@/lib/review';
 import { formatDate } from '@/lib/format';
 
 // ─── LessonNotesDrawer ────────────────────────────────────────────────────────
@@ -54,10 +55,12 @@ function NoteCard({ note, currentUser, onResolve, onDelete }) {
   const isAdmin  = currentUser?.role === 'admin';
   const canDelete = isOwn || isAdmin;
   const Icon = cfg.icon;
+  const state = noteState(note);
+  const done = state !== 'open';
 
   return (
-    <div className={`rounded-xl border p-3 space-y-2 transition-opacity ${note.resolved ? 'opacity-40' : ''}
-      ${cfg.bg} ${note.resolved ? 'border-ink-800/30' : 'border-ink-700/40'}`}>
+    <div className={`rounded-xl border p-3 space-y-2 transition-opacity ${done ? 'opacity-40' : ''}
+      ${cfg.bg} ${done ? 'border-ink-800/30' : 'border-ink-700/40'}`}>
 
       {/* Header row */}
       <div className="flex items-center gap-2">
@@ -77,16 +80,18 @@ function NoteCard({ note, currentUser, onResolve, onDelete }) {
 
         {/* Actions */}
         <div className="flex items-center gap-1 shrink-0">
-          <button
-            onClick={() => onResolve(note._id, !note.resolved)}
-            className={`text-[10px] px-2 py-1 rounded-lg border font-arabic transition-colors
-              ${note.resolved
-                ? 'border-ink-700/40 text-ink-600 hover:text-ink-400 hover:border-ink-600'
-                : 'border-emerald-800/40 text-emerald-600 hover:bg-emerald-900/20'}`}
-            title={note.resolved ? 'إعادة فتح' : 'وضع علامة محلول'}
-          >
-            {note.resolved ? <RotateCcw size={12} strokeWidth={1.9} /> : <Check size={12} strokeWidth={2.1} />}
-          </button>
+          {state !== 'dropped' && note.noteType !== 'message' && (
+            <button
+              onClick={() => onResolve(note._id, !done)}
+              className={`text-[10px] px-2 py-1 rounded-lg border font-arabic transition-colors
+                ${done
+                  ? 'border-ink-700/40 text-ink-600 hover:text-ink-400 hover:border-ink-600'
+                  : 'border-emerald-800/40 text-emerald-600 hover:bg-emerald-900/20'}`}
+              title={done ? 'إعادة فتح' : 'وضع علامة محلول'}
+            >
+              {done ? <RotateCcw size={12} strokeWidth={1.9} /> : <Check size={12} strokeWidth={2.1} />}
+            </button>
+          )}
           {canDelete && (
             <button
               onClick={() => onDelete(note._id)}
@@ -172,14 +177,14 @@ export default function LessonNotesDrawer({ lessonId, currentUser, onClose, onCo
   };
 
   // ── Resolve ──────────────────────────────────────────────────────────────────
-  const handleResolve = async (noteId, resolved) => {
+  const handleResolve = async (noteId, fixed) => {
     const prev = notes;
-    setNotes((n) => n.map((x) => x._id === noteId ? { ...x, resolved } : x));
+    setNotes((n) => n.map((x) => x._id === noteId ? { ...x, state: fixed ? 'fixed' : 'open' } : x));
     try {
       const res = await fetch(`/api/content/lessons/${lessonId}/notes/${noteId}`, {
         method:  'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ resolved }),
+        body:    JSON.stringify({ action: fixed ? 'fix' : 'unfix' }),
       });
       const data = await res.json();
       if (!data.ok) setNotes(prev);
@@ -206,12 +211,12 @@ export default function LessonNotesDrawer({ lessonId, currentUser, onClose, onCo
 
   // ── Filtered view ────────────────────────────────────────────────────────────
   const visible = notes.filter((n) => {
-    if (filter === 'open') return !n.resolved;
+    if (filter === 'open') return noteState(n) === 'open';
     if (filter === 'flag') return n.noteType === 'flag';
     return true;
   });
 
-  const openCount = notes.filter((n) => !n.resolved).length;
+  const openCount = notes.filter((n) => noteState(n) === 'open').length;
   const flagCount = notes.filter((n) => n.noteType === 'flag').length;
 
   return (
