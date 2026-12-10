@@ -57,7 +57,7 @@ export default function TableAnswer({ question, onChange }) {
                 aria-label={`عنوان العمود ${c + 1}`} />
               {width > 1 && (
                 <button type="button" onClick={() => removeCol(c)} title="حذف العمود" aria-label={`حذف العمود ${c + 1}`}
-                  className="text-fg-subtle hover:text-red-400 text-xs px-1">×</button>
+                  className="text-fg-subtle hover:text-danger text-xs px-1">×</button>
               )}
             </div>
           ))}
@@ -68,19 +68,19 @@ export default function TableAnswer({ question, onChange }) {
               {row.map((x, c) => (
                 <div key={c} className="flex items-center gap-1">
                   <input type="text" value={x.value} onChange={(e) => setCell(r, c, { value: e.target.value })}
-                    className={`${cell} ${x.blank ? 'border-emerald-700 bg-emerald-900/15 text-emerald-200' : 'border-line bg-sunken text-fg'}`}
+                    className={`${cell} ${x.blank ? 'border-success-border bg-success-surface text-success' : 'border-line bg-sunken text-fg'}`}
                     placeholder={x.blank ? 'إجابة الخانة' : ''} aria-label={`الصف ${r + 1}، العمود ${c + 1}`} />
                   <button type="button" onClick={() => setCell(r, c, { blank: !x.blank })} aria-pressed={x.blank}
                     title={x.blank ? 'يملؤها الطالب — اضغط لإظهارها' : 'اجعلها خانة يملؤها الطالب'}
                     aria-label={`الصف ${r + 1}، العمود ${c + 1}: يملؤها الطالب`}
-                    className={`shrink-0 w-6 h-6 rounded-md border text-xs font-arabic ${x.blank ? 'border-emerald-700 text-emerald-300 bg-emerald-900/30' : 'border-line text-fg-subtle hover:text-fg-muted'}`}>
+                    className={`shrink-0 w-6 h-6 rounded-md border text-xs font-arabic ${x.blank ? 'border-success-border text-success bg-success-surface' : 'border-line text-fg-subtle hover:text-fg-muted'}`}>
                     ؟
                   </button>
                 </div>
               ))}
               <button type="button" onClick={() => removeRow(r)} disabled={model.rows.length === 1}
                 title="حذف الصف" aria-label={`حذف الصف ${r + 1}`}
-                className="text-fg-subtle hover:text-red-400 disabled:opacity-30 text-sm px-1">×</button>
+                className="text-fg-subtle hover:text-danger disabled:opacity-30 text-sm px-1">×</button>
             </div>
           ))}
         </div>
@@ -102,7 +102,7 @@ export default function TableAnswer({ question, onChange }) {
             <input type="text" value={w} onChange={(e) => setExtra(i, e.target.value)}
               className={`${cell} border-line bg-sunken text-fg`} placeholder="إجابة قريبة لكنها خاطئة" />
             <button type="button" onClick={() => change({ ...model, extra: model.extra.filter((_, j) => j !== i) })}
-              title="حذف" aria-label="حذف الإجابة الخاطئة" className="text-fg-subtle hover:text-red-400 text-sm px-1">×</button>
+              title="حذف" aria-label="حذف الإجابة الخاطئة" className="text-fg-subtle hover:text-danger text-sm px-1">×</button>
           </div>
         ))}
         <button type="button" onClick={() => change({ ...model, extra: [...model.extra, ''] })}
@@ -111,7 +111,7 @@ export default function TableAnswer({ question, onChange }) {
         </button>
       </div>
 
-      {issues.map((m) => <p key={m} className="t-caption text-amber-500 font-arabic">{m}</p>)}
+      {issues.map((m) => <p key={m} className="t-caption text-warn font-arabic">{m}</p>)}
     </div>
   );
 }
