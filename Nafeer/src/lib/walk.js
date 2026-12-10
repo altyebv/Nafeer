@@ -40,15 +40,78 @@ export const anchors = {
  *   feed        the feed cards
  *   checklist   the subject's checklist, then the decision
  */
-export function walkSteps(lesson) {
+export function walkSteps(lesson, { changesOnly = false } = {}) {
   const steps = [{ id: 'before', kind: 'before', title: 'قبل أن تبدأ', anchor: anchors.meta() }];
+  // Round 2+: the notes of the last return, each asked «عولجت؟» (R4).
+  if (previousNotes(lesson).length) {
+    steps.push({ id: 'previous', kind: 'previous', title: 'ملاحظات الجولة السابقة', anchor: anchors.lesson() });
+  }
+  const touched = changesOnly ? sectionsTouched(lesson.edits) : null;
   (lesson.sections || []).forEach((s, si) => {
+    if (touched && !touched.has(s.id)) return;
     steps.push({ id: `section:${s.id}`, kind: 'section', title: s.title || `القسم ${si + 1}`, section: s, index: si, anchor: anchors.section(s, si) });
   });
-  if (lesson.questions?.length) steps.push({ id: 'questions', kind: 'questions', title: 'الأسئلة', anchor: anchors.lesson() });
-  if (lesson.feed?.length) steps.push({ id: 'feed', kind: 'feed', title: 'بطاقات التغذية', anchor: anchors.lesson() });
+  // Question and card edits are not in the lesson's history: a changes-only
+  // walk cannot tell, so it leaves them to «امشِ الدرس كاملاً».
+  if (!changesOnly && lesson.questions?.length) steps.push({ id: 'questions', kind: 'questions', title: 'الأسئلة', anchor: anchors.lesson() });
+  if (!changesOnly && lesson.feed?.length) steps.push({ id: 'feed', kind: 'feed', title: 'بطاقات التغذية', anchor: anchors.lesson() });
   steps.push({ id: 'checklist', kind: 'checklist', title: 'القرار', anchor: anchors.lesson() });
   return steps;
+}
+
+/** Whether the lesson came back after a return: round 2 or later, in review. */
+export const isRoundTwo = (lesson) => lesson.status === 'review' && (lesson.reviewState?.round || 0) > 0;
+
+/** The notes of the last return (lesson.review rows of the current round). */
+export function previousNotes(lesson) {
+  if (!isRoundTwo(lesson)) return [];
+  const round = lesson.reviewState.round;
+  return (lesson.review || []).filter((n) => (n.round ?? 0) === round);
+}
+
+/** Sections an edit touched: the section itself, or one of its blocks. */
+function sectionsTouched(edits = [], after = null) {
+  const out = new Set();
+  for (const e of edits) {
+    if (after && new Date(e.at) <= new Date(after)) continue;
+    if (e.sectionId) out.add(e.sectionId);
+  }
+  return out;
+}
+
+/**
+ * The screens an edit after `after` touched: a section's screen for its own
+ * edits and its blocks', «قبل أن تبدأ» for the lesson's details.
+ */
+export function changedStepIds(steps, edits = [], after = null) {
+  const ids = new Set(steps.map((s) => s.id));
+  const out = new Set();
+  for (const e of edits) {
+    if (after && new Date(e.at) <= new Date(after)) continue;
+    const id = e.sectionId ? `section:${e.sectionId}` : 'before';
+    out.add(ids.has(id) ? id : 'before');
+  }
+  return [...out];
+}
+
+/** The edits that touched one section, oldest first. */
+export const sectionEdits = (edits = [], sectionId) => edits.filter((e) => e.sectionId === sectionId);
+
+/**
+ * A walk loaded for the lesson as served now. When it was carried from an
+ * earlier stamp (the lesson changed while it was walked), the screens changed
+ * since it was read lose their reactions and are marked, so the walk is not
+ * complete until they are walked again; its notes stay. A change the history
+ * cannot place (a checkpoint, say) marks every screen of the lesson.
+ */
+export function reconcileWalk(walk, steps, edits = [], servedAt = null) {
+  if (!walk.carried) return walk.readAt ? walk : { ...walk, readAt: servedAt };
+  let changed = changedStepIds(steps, edits, walk.carried.readAt);
+  if (!changed.length) changed = steps.filter((s) => s.kind === 'section' || s.kind === 'before').map((s) => s.id);
+  const reactions = { ...walk.reactions };
+  changed.forEach((id) => { delete reactions[id]; });
+  const { carried, ...rest } = walk;
+  return { ...rest, reactions, changed: [...new Set([...(walk.changed || []), ...changed])], readAt: servedAt, skipped: false };
 }
 
 const blank = (v) => !String(v ?? '').trim();
@@ -111,15 +174,29 @@ export function loadWalk(storage, contentId, stamp) {
   const fresh = { step: 0, reactions: {}, notes: [], skipped: false };
   if (!storage) return fresh;
   try {
-    const raw = storage.getItem(walkKey(contentId, stamp));
+    let raw = storage.getItem(walkKey(contentId, stamp));
+    let carried = null;
+    if (!raw) {
+      // A walk of an earlier stamp: the lesson changed while it was walked.
+      for (let i = 0; i < storage.length; i += 1) {
+        const k = storage.key(i);
+        if (k?.startsWith(`${PREFIX}${contentId}:`)) { raw = storage.getItem(k); carried = { stamp: k.slice(`${PREFIX}${contentId}:`.length) }; break; }
+      }
+    }
     if (!raw) return fresh;
     const saved = JSON.parse(raw);
-    return {
+    const walk = {
       step: Number.isInteger(saved.step) ? saved.step : 0,
       reactions: saved.reactions && typeof saved.reactions === 'object' ? saved.reactions : {},
       notes: Array.isArray(saved.notes) ? saved.notes.filter((n) => n && typeof n.text === 'string' && n.anchor) : [],
       skipped: !!saved.skipped,
+      full: !!saved.full,
+      changed: Array.isArray(saved.changed) ? saved.changed : [],
+      answers: saved.answers && typeof saved.answers === 'object' ? saved.answers : {},
+      readAt: saved.readAt || null,
     };
+    if (carried) walk.carried = { ...carried, readAt: walk.readAt };
+    return walk;
   } catch {
     return fresh;
   }
