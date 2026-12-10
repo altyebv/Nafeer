@@ -1,15 +1,15 @@
 # ISLAMIC_STUDIES — الدراسات الإسلامية (from the book's table of contents)
 # ## unit (الباب)   ### lesson group (الفصل)   - lesson
 # Left out: المقدمة, and the مقدمة lessons of سورة محمد and علم أصول الفقه.
-# Verse ranges in Western digits. The print gives «(ب)» the range «16 – 15»,
-# a misprint, so that lesson has no range until the right one is known.
+# Verse ranges in Western digits. The print gives «(ب)» the range «16 – 15», a
+# misprint; 27–38 (the rest of the surah) confirmed by the user, 2026-12-10.
 
 ## القرآن الكريم وعلومه
 ### تفسير سورة محمد
 - أحوال الكافرين والمؤمنين وقتالهم للكافرين (الآيات 1–9)
 - المؤمنون والكافرون في الدنيا والآخرة (الآيات 10–15)
 - المنافقون والمؤمنون (أ) (الآيات 16–26)
-- المنافقون والمؤمنون (ب)
+- المنافقون والمؤمنون (ب) (الآيات 27–38) [ISLAMIC_STUDIES_U1_L4]
 ### الآيات المختارة
 - أداء الأمانات وطاعة الرسول ﷺ (النساء 58–59)
 - بعض أحكام تتعلق بصلاة الجمعة (الجمعة 9–11)
