@@ -58,7 +58,7 @@ describe('waitingItems', () => {
 describe('comments reach the store', () => {
   const doc = {
     contentId: 'L', title: 'L', status: 'draft', version: 3, reviewedAt: null,
-    notes: [{ _id: 'a', authorName: 'سارة', noteType: 'comment' }, { _id: 'b', resolved: true }],
+    notes: [{ _id: 'a', authorName: 'سارة', noteType: 'comment' }, { _id: 'b', state: 'fixed' }, { _id: 'c', state: 'dropped' }],
   };
 
   it('keeps the unresolved ones', () => {
