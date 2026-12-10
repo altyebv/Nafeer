@@ -1,5 +1,5 @@
 'use client';
-import { ArrowRight, Check, Clock3, Eye, NotebookPen, Send, Upload } from 'lucide-react';
+import { ArrowRight, Check, Clock3, Eye, Link2, NotebookPen, Send, Settings2, Upload } from 'lucide-react';
 import { Badge, Button, ConfirmButton, IconButton, Menu, SaveStatus, Tabs } from '@/components/ui';
 import { arCount, formatNumber } from '@/lib/format';
 
@@ -12,7 +12,9 @@ import { arCount, formatNumber } from '@/lib/format';
 //
 //   identity   back to the unit · title · Atlas status
 //   status     one SaveStatus pill (saved / saving / N unsaved / failed + retry)
-//   actions    معاينة · ⋯ (السجل، الملاحظات) · حفظ · one primary action
+//   actions    إعدادات الدرس · ⋯ (السجل، الملاحظات، التنويعات، المعاينة)
+//              · one primary action. No manual save (UI pass U1): autosave
+//              runs, and the SaveStatus pill's retry is the only save control.
 //   tabs       the shared Tabs, with counts, a done mark and an unsaved dot
 //
 // The primary action depends on role and status, exactly as before:
@@ -108,7 +110,8 @@ export default function LessonHeader({
   saveState, savedAt, unsavedCount, syncError, isSyncing,
   reviewSuccess, approveSuccess, notesCount,
   tabs, activeTab, onTabChange,
-  onBack, onSave, onPreview, onHistory, onNotes, onSubmitForReview, onApprove,
+  onBack, onSave, onPreview, onHistory, onNotes, onSettings, onVariations, variationsCount = 0,
+  onSubmitForReview, onApprove,
   missing = [], openComments = 0, onJump, onShowComments,
 }) {
   const returned = lesson.atlasStatus === 'draft' && lesson.reviewState?.returned;
@@ -144,17 +147,18 @@ export default function LessonHeader({
             onRetry={onSave}
             detail={typeof syncError === 'string' ? syncError : undefined}
           />
-          <IconButton icon={Eye} label="معاينة" size="sm" onClick={onPreview} className="sm:hidden" />
-          <Button variant="ghost" size="sm" icon={Eye} onClick={onPreview} className="hidden sm:inline-flex">معاينة</Button>
+          <IconButton icon={Settings2} label="إعدادات الدرس" size="sm" onClick={onSettings} className="sm:hidden" />
+          <Button variant="ghost" size="sm" icon={Settings2} onClick={onSettings} className="hidden sm:inline-flex">إعدادات الدرس</Button>
           <Menu
             size="sm"
-            label="المزيد: السجل والملاحظات"
+            label="المزيد"
             items={[
-              { id: 'history', label: 'سجل التغييرات', icon: Clock3, onSelect: onHistory },
+              { id: 'history', label: 'السجل والنسخ', icon: Clock3, onSelect: onHistory },
               { id: 'notes', label: 'الملاحظات', icon: NotebookPen, count: notesCount, onSelect: onNotes },
+              { id: 'variations', label: 'التنويعات', icon: Link2, count: variationsCount, onSelect: onVariations },
+              { id: 'preview', label: 'معاينة كاملة', icon: Eye, onSelect: onPreview },
             ]}
           />
-          <Button size="sm" onClick={onSave} loading={isSyncing} className="shrink-0">حفظ</Button>
           <PrimaryAction
             lesson={lesson} isAdmin={isAdmin} isSyncing={isSyncing}
             reviewSuccess={reviewSuccess} approveSuccess={approveSuccess}
