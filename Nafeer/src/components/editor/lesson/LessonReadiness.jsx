@@ -1,6 +1,7 @@
 'use client';
-import { Check, Circle, CircleCheck, Clock3, MessageSquareWarning, ArrowLeft } from 'lucide-react';
-import { Button, cx } from '@/components/ui';
+import { useState } from 'react';
+import { Check, Circle, CircleCheck, Clock3, CornerDownLeft, MessageSquareWarning, ArrowLeft } from 'lucide-react';
+import { Badge, Button, Textarea, cx } from '@/components/ui';
 import { formatNumber, formatRelative } from '@/lib/format';
 import { noteState } from '@/lib/review';
 
@@ -27,7 +28,55 @@ const ANCHOR_FALLBACK = {
   lesson: 'الدرس كله', meta: 'بيانات الدرس', section: 'قسم', block: 'عنصر', question: 'سؤال', feed: 'بطاقة تغذية',
 };
 
-function ReviewBlock({ lesson, reviewState, comments, onJump, onResolve, resolvingId }) {
+// The answers under a comment, and the author's own «ردّ» (docs/review-conversation.md R2).
+function Replies({ comment, reviewer, onReply }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const replies = comment.replies || [];
+  const state = noteState(comment);
+  const waiting = state === 'open' && replies.at(-1)?.authorRole === 'contributor';
+  const send = async () => {
+    if (!text.trim()) return;
+    setBusy(true); setError(null);
+    try { await onReply(comment._id, text.trim()); setText(''); setOpen(false); }
+    catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <>
+      {replies.length > 0 && (
+        <ul className="flex flex-col gap-1.5 ps-3 border-s-2 border-line">
+          {replies.map((r, i) => (
+            <li key={i} className="flex flex-col gap-0.5">
+              <p className="t-label font-normal text-fg leading-relaxed">{r.text}</p>
+              <span className="t-caption text-fg-subtle">{r.authorName} · {formatRelative(r.at)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {comment.escalated?.at && state === 'open' && <Badge size="sm" tone="info">عند مالك المنصة ليحسمها</Badge>}
+      {waiting && !comment.escalated?.at && <span className="t-caption text-info">تنتظر ردّ {reviewer || 'المراجِع'}</span>}
+      {open ? (
+        <div className="flex flex-col gap-2">
+          <Textarea aria-label="ردّك على الملاحظة" rows={2} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)}
+            placeholder="لماذا لا توافق، أو ما الذي تحتاج توضيحه؟"
+            onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(); }} />
+          {error && <p role="alert" className="t-caption text-danger">{error}</p>}
+          <span className="flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => { setOpen(false); setText(''); }}>إلغاء</Button>
+            <Button size="sm" loading={busy} disabled={!text.trim()} onClick={send}>أرسل الرد</Button>
+          </span>
+        </div>
+      ) : state === 'open' && onReply && (
+        <Button size="sm" variant="ghost" icon={CornerDownLeft} className="self-start" onClick={() => setOpen(true)}>ردّ</Button>
+      )}
+    </>
+  );
+}
+
+function ReviewBlock({ lesson, reviewState, comments, onJump, onResolve, onReply, resolvingId }) {
   if (lesson.atlasStatus === 'review') {
     return (
       <section role="status" className="flex gap-3 p-4 rounded-card bg-info-surface border border-info-border text-info">
@@ -68,8 +117,8 @@ function ReviewBlock({ lesson, reviewState, comments, onJump, onResolve, resolvi
             {comments.length === 0
               ? 'دون ملاحظات مكتوبة — راجع الدرس ثم أعد إرساله.'
               : open
-                ? `عولجت ${formatNumber(comments.length - open)} من ${formatNumber(comments.length)} — عالج الباقي ثم أعد الإرسال.`
-                : 'عولجت كل الملاحظات — يمكنك إعادة الإرسال.'}
+                ? `حُسمت ${formatNumber(comments.length - open)} من ${formatNumber(comments.length)} — عالج الباقي أو ردّ عليه، ثم أعد الإرسال.`
+                : 'حُسمت كل الملاحظات — يمكنك إعادة الإرسال.'}
           </p>
         </div>
       </div>
@@ -90,6 +139,7 @@ function ReviewBlock({ lesson, reviewState, comments, onJump, onResolve, resolvi
                   {where} <ArrowLeft size={12} strokeWidth={2} aria-hidden="true" />
                 </button>
                 <p className={cx('t-body text-fg leading-relaxed', done && 'line-through decoration-fg-subtle')}>{c.text}</p>
+                <Replies comment={c} reviewer={reviewState.returnedByName} onReply={onReply} />
                 <div className="flex items-center justify-between gap-2">
                   <span className="t-caption text-fg-subtle">
                     {done ? `${state === 'dropped' ? 'أسقطها' : 'عالجها'} ${c.stateByName || ''} ${formatRelative(c.stateAt)}`.replace(/\s+/g, ' ') : ''}
@@ -131,7 +181,7 @@ const HELP = {
 const SEED_NAME = 'System Seed';
 
 export default function LessonReadiness({
-  lesson, reviewState, comments = [], onResolve, resolvingId,
+  lesson, reviewState, comments = [], onResolve, onReply, resolvingId,
   checks, onJump,
   attribution, lessonIndex, unitLessonCount, prevLesson, nextLesson, onNavigateLesson,
 }) {
@@ -142,7 +192,7 @@ export default function LessonReadiness({
     <div className="flex flex-col gap-4">
       <ReviewBlock
         lesson={lesson} reviewState={reviewState} comments={comments}
-        onJump={onJump} onResolve={onResolve} resolvingId={resolvingId}
+        onJump={onJump} onResolve={onResolve} onReply={onReply} resolvingId={resolvingId}
       />
 
       <section aria-labelledby="readiness-title" className="flex flex-col gap-3 p-4 rounded-card bg-raised border border-line">
