@@ -325,7 +325,7 @@ function NoteEvent({ e, thread, mine, endpoints, call, onChanged }) {
             <ConfirmButton size="sm" variant="ghost" tone="accent" icon={ArrowUpLeft} title="رفع الملاحظة لمالك المنصة؟" align="end"
               description="حين لا تتفقان: يقرأ المالك الملاحظة والردود ويحسمها."
               confirmLabel="ارفعها" onConfirm={() => act('escalate')} disabled={!!busy}>
-              اسأل المالك
+              اسأل مالك المنصة
             </ConfirmButton>
           )}
         </div>
@@ -337,6 +337,9 @@ function NoteEvent({ e, thread, mine, endpoints, call, onChanged }) {
             onChange={(ev) => setText(ev.target.value)} placeholder="اكتب ردّك…"
             onKeyDown={(ev) => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && text.trim()) act('reply', { text }); }} />
           <span className="flex gap-2 justify-end">
+            {!text && e.state === 'open' && (
+              <Button size="sm" variant="ghost" onClick={() => setText('ما زالت قائمة: ')} className="me-auto">ما زالت قائمة</Button>
+            )}
             <Button size="sm" variant="ghost" onClick={() => { setReplying(false); setText(''); }}>إلغاء</Button>
             <Button size="sm" loading={busy === 'reply'} disabled={!text.trim()} onClick={() => act('reply', { text })}>أرسل الرد</Button>
           </span>
