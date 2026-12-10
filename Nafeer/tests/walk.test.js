@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { clearWalk, loadWalk, saveWalk, walkComplete, walkFindings, walkKey, walkSteps } from '@/lib/walk';
+
+// docs/review-conversation.md R3: the walk's screens, findings and drafts.
+
+const lesson = (over = {}) => ({
+  id: 'L1', title: 'درس', summary: 'ملخص', hook: 'سؤال؟',
+  sections: [
+    { id: 's1', title: 'الفكرة', blocks: [{ id: 'b1', type: 'TEXT', content: 'نص' }] },
+    { id: 's2', title: 'مثال', blocks: [{ id: 'b2', type: 'IMAGE', content: '' }, { id: 'b3', type: 'TEXT', content: ' ' }] },
+  ],
+  questions: [{ id: 'q1', text: 'سؤال', type: 'MCQ' }],
+  feed: [],
+  checkpoints: [],
+  draftConcepts: [],
+  ...over,
+});
+
+function memoryStorage() {
+  const m = new Map();
+  return {
+    get length() { return m.size; },
+    key: (i) => [...m.keys()][i] ?? null,
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
+  };
+}
+
+describe('walkSteps', () => {
+  it('goes findings, each section, questions, then the decision; no feed screen without cards', () => {
+    expect(walkSteps(lesson()).map((s) => s.id)).toEqual(['before', 'section:s1', 'section:s2', 'questions', 'checklist']);
+  });
+
+  it('anchors a section screen as the reader labels it', () => {
+    expect(walkSteps(lesson())[2].anchor).toEqual({ kind: 'section', id: 's2', label: 'القسم 2: مثال' });
+  });
+});
+
+describe('walkFindings', () => {
+  it('finds what the phone hides, and marks an image not uploaded as blocking', () => {
+    const f = walkFindings(lesson({ summary: '', checkpoints: [{ id: 'c1', type: 'MATCH', sectionId: 's1', textAr: 'صل' }] }));
+    const ids = f.map((x) => x.id);
+    expect(ids).toEqual(expect.arrayContaining(['summary', 'image:b2', 'blank:b3', 'inline:c1']));
+    expect(f.find((x) => x.id === 'image:b2').blocks).toBe(true);
+    expect(f.find((x) => x.id === 'blank:b3').anchor).toEqual({ kind: 'block', id: 'b3', label: 'القسم 2 · العنصر 2' });
+    expect(f.find((x) => x.id === 'inline:c1').anchor.id).toBe('s1');
+  });
+
+  it('leaves out checkpoints the app asks inside the lesson', () => {
+    const f = walkFindings(lesson({ checkpoints: [{ id: 'c1', type: 'MCQ', sectionId: 's1' }] }));
+    expect(f.some((x) => x.id === 'inline:c1')).toBe(false);
+  });
+
+  it('names draft concepts and held cards', () => {
+    const f = walkFindings(lesson({ draftConcepts: ['التعرية'], feed: [{ id: 'f1', held: 'مفهومها مسودة' }] }));
+    expect(f.map((x) => x.id)).toEqual(expect.arrayContaining(['concepts', 'held:f1']));
+  });
+});
+
+describe('walkComplete', () => {
+  const steps = walkSteps(lesson());
+  it('needs a reaction on every screen before the decision', () => {
+    expect(walkComplete(steps, { before: 'ok', 'section:s1': 'ok', 'section:s2': 'note' })).toBe(false);
+    expect(walkComplete(steps, { before: 'ok', 'section:s1': 'ok', 'section:s2': 'note', questions: 'ok' })).toBe(true);
+  });
+  it('is complete when skipped on purpose', () => {
+    expect(walkComplete(steps, {}, true)).toBe(true);
+  });
+});
+
+describe('walk drafts', () => {
+  it('saves and loads per lesson and stamp, and drops other stamps of the lesson', () => {
+    const st = memoryStorage();
+    st.setItem(walkKey('L2', 'x'), '{}');
+    saveWalk(st, 'L1', 'old', { step: 1, reactions: {}, notes: [], skipped: false });
+    saveWalk(st, 'L1', 'new', { step: 2, reactions: { before: 'ok' }, notes: [{ text: 'ن', anchor: { kind: 'lesson' } }], skipped: false });
+    expect(st.getItem(walkKey('L1', 'old'))).toBeNull();
+    expect(st.getItem(walkKey('L2', 'x'))).toBe('{}');
+    const w = loadWalk(st, 'L1', 'new');
+    expect(w.step).toBe(2);
+    expect(w.notes).toHaveLength(1);
+    expect(loadWalk(st, 'L1', 'other')).toEqual({ step: 0, reactions: {}, notes: [], skipped: false });
+  });
+
+  it('survives broken storage and clears a lesson', () => {
+    const st = memoryStorage();
+    st.setItem(walkKey('L1', 's'), 'not json');
+    expect(loadWalk(st, 'L1', 's').step).toBe(0);
+    clearWalk(st, 'L1');
+    expect(st.length).toBe(0);
+    expect(loadWalk(null, 'L1', 's').notes).toEqual([]);
+  });
+});
