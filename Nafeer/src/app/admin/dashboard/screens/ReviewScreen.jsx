@@ -3,13 +3,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, EmptyState, PageHeader, Select } from '@/components/ui';
 import { formatRelative } from '@/lib/format';
 import { SUBJECTS_BY_ID, SUBJECTS_CATALOG } from '@/shared/curriculum';
-import { ADMIN_REVIEW_ENDPOINTS as API, LessonReview, OtherItems, reviewCall } from '@/components/review/LessonReview';
+import { ADMIN_REVIEW_ENDPOINTS as API, OtherItems, reviewCall } from '@/components/review/LessonReview';
+import { ReviewThread } from '@/components/review/ReviewConversation';
 import { ScreenBody } from './AdminFrame';
 
 // ─── Review ───────────────────────────────────────────────────────────────────
 // DS2 step 3 (canvas board AdReview): the queue oldest first, every subject;
-// the lesson itself is reviewed in components/review/LessonReview, which the
-// lead's inbox (/editor/lead) shares.
+// each lesson opens as its review conversation (components/review/
+// ReviewConversation, docs/review-conversation.md), which the lead's inbox
+// (/editor/lead) shares.
 //
 // Concepts, feed cards and questions sent on their own keep the simple
 // approve / return-with-a-note row below the lessons.
@@ -77,7 +79,11 @@ export function ReviewScreen({ onTotalChange }) {
               );
             })}
           </nav>
-          {current && <LessonReview key={current.contentId} item={current} onDone={() => { setSelected(null); load(); }} />}
+          {current && (
+            <ReviewThread key={current.contentId} endpoints={API}
+              row={{ contentId: current.contentId, type: 'lesson', title: current.label, status: 'review', mine: false, why: 'review' }}
+              onDone={() => { setSelected(null); load(); }} />
+          )}
         </div>
       )}
 
