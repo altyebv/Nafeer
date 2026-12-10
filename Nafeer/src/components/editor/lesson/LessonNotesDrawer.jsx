@@ -108,6 +108,22 @@ function NoteCard({ note, currentUser, onResolve, onDelete }) {
       <p className="text-sm text-ink-200 font-arabic leading-relaxed whitespace-pre-wrap pr-9">
         {note.text}
       </p>
+
+      {/* The conversation under a review note (docs/review-conversation.md);
+          the author answers from the readiness panel. */}
+      {note.replies?.length > 0 && (
+        <ul className="mr-9 pr-3 border-r-2 border-ink-700/50 space-y-1.5">
+          {note.replies.map((r, i) => (
+            <li key={i}>
+              <p className="text-[13px] text-ink-300 font-arabic leading-relaxed whitespace-pre-wrap">{r.text}</p>
+              <span className="text-[10px] text-ink-500 font-arabic">{r.authorName} · {relativeTime(r.at)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {note.escalated?.at && state === 'open' && (
+        <p className="mr-9 text-[11px] text-sky-400 font-arabic">رُفعت لمالك المنصة ليحسمها</p>
+      )}
     </div>
   );
 }
@@ -210,11 +226,12 @@ export default function LessonNotesDrawer({ lessonId, currentUser, onClose, onCo
   };
 
   // ── Filtered view ────────────────────────────────────────────────────────────
+  // Newest review round first; within a round, oldest first.
   const visible = notes.filter((n) => {
     if (filter === 'open') return noteState(n) === 'open';
     if (filter === 'flag') return n.noteType === 'flag';
     return true;
-  });
+  }).sort((a, b) => (b.round ?? 0) - (a.round ?? 0) || new Date(a.createdAt) - new Date(b.createdAt));
 
   const openCount = notes.filter((n) => noteState(n) === 'open').length;
   const flagCount = notes.filter((n) => n.noteType === 'flag').length;
