@@ -6,6 +6,8 @@
 //
 // Pure, so it can be tested. Shown by components/editor/pages/DashboardWaiting.jsx.
 
+import { noteState } from '@/lib/review';
+
 /** An approval stays on the list this long. */
 export const APPROVED_DAYS = 7;
 const DAY_MS = 86_400_000;
@@ -15,7 +17,7 @@ export const WAITING_KINDS = ['returned', 'reply', 'approved'];
 
 /** The unresolved notes of a lesson document, trimmed to what the list needs. */
 export const openNotes = (notes) => (notes || [])
-  .filter((n) => !n.resolved)
+  .filter((n) => noteState(n) === 'open')
   .map((n) => ({
     id:         String(n._id),
     authorId:   n.authorId ? String(n.authorId) : null,
