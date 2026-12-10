@@ -1,9 +1,10 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { Children, useState, useEffect } from 'react';
 import { useDataStore }    from '@/store/dataStore';
 import { openNotes }       from '@/lib/waiting';
 import { useShallow } from 'zustand/react/shallow';
 import { useAtlasSync }    from '@/hooks/useAtlasSync';
+import { useSubjectFeedItems } from '@/hooks/useSubjectFeedItems';
 import { getLessonStatus, STATUS_CONFIG } from '@/lib/LessonStatus';
 import SectionEditor        from '@/components/editor/lesson/SectionEditor';
 import LessonQuestionsPanel from '@/components/editor/lesson/LessonQuestionsPanel';
@@ -26,6 +27,7 @@ import {
   Target,
   TriangleAlert,
   CloudOff,
+  Settings2,
   Upload,
   X,
 } from 'lucide-react';
@@ -43,7 +45,7 @@ import { useOnline } from '@/hooks/useOnline';
 import UndoToast from '@/components/editor/shared/UndoToast';
 import EditorPage from '@/components/editor/layout/EditorPage';
 import { NAV_BY_ID, lessonHref } from '@/components/editor/layout/nav';
-import { Badge, Button, Card as UiCard, Drawer, EmptyState, Field as UiField, IconButton, Input, TabPanel, Textarea } from '@/components/ui';
+import { Badge, Button, Card as UiCard, Drawer, EmptyState, Field as UiField, IconButton, Input, Segmented, TabPanel, Textarea } from '@/components/ui';
 import { arCount, changesLabel as changesLabelShort, formatNumber } from '@/lib/format';
 import { SECTION_KIND_CONFIG } from '@/shared/constants';
 import { rememberLessonOpened } from '@/lib/lessonReadiness';
@@ -54,19 +56,17 @@ const SCAFFOLD_TITLE_RE = /^الدرس\s+\d+$/;
 // Whether the content tab shows the phone beside it — a per-browser choice.
 const LIVE_PREVIEW_KEY = 'nafeer-editor-live-preview';
 
-// The variations step had a component but no tab — nothing could open it. It
-// is the fifth tab now, named as its own heading names it: an alternative is
-// only one of four variation types (بديل، متطلب، توسع، مبسطة).
+// Three tabs, opening on the content (UI pass U1, canvas «Lesson editor ·
+// proposed»). The old البيانات tab is the «إعدادات الدرس» drawer, its hook and
+// next-lesson fields are the «بداية الدرس» / «خاتمة الدرس» cards inside the
+// content, and التنويعات is a drawer from the ⋯ menu.
 const TABS = [
-  { id: 'meta',       label: 'البيانات'  },
   { id: 'body',       label: 'المحتوى'   },
   { id: 'questions',  label: 'الأسئلة'   },
   { id: 'feed',       label: 'التغذية'   },
-  { id: 'variations', label: 'التنويعات' },
 ];
 
 const PART_NAMES_AR = ['الأوَّل', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'];
-const PART_NUMS_AR  = ['1', '2', '3', '4', '5', '6'];
 
 // Navigation props are gone: the lesson has its own route, so "back" and
 // "next lesson" are real URL moves and unitId is derived from the lesson
@@ -94,7 +94,9 @@ export default function LessonEditorPage({
   const syncError  = useEditorStore((s) => s.syncError);
   const lastSynced = useEditorStore((s) => s.lastSynced);
 
-  const [activeTab,     setActiveTab]     = useState('meta');
+  const [activeTab,     setActiveTab]     = useState('body');
+  const [showSettings,  setShowSettings]  = useState(false);
+  const [showVariations, setShowVariations] = useState(false);
   const [reviewSuccess, setReviewSuccess] = useState(false);
   const [approveSuccess, setApproveSuccess] = useState(false);
   const [showPreview,   setShowPreview]   = useState(false);
@@ -102,7 +104,6 @@ export default function LessonEditorPage({
   const [showHistory,      setShowHistory]      = useState(false);
   const [showLinkVariation, setShowLinkVariation] = useState(false);
   const [notesCount,       setNotesCount]       = useState(0);
-  const [versionLabel,     setVersionLabel]     = useState('');
   const [variations,       setVariations]       = useState([]);
   // Attribution data fetched from the lesson GET response (populated server-side)
   const [attribution,      setAttribution]      = useState(null);
@@ -189,6 +190,8 @@ export default function LessonEditorPage({
 
   // Read-only viewers have nothing to save — and every save would be refused.
   useAutosave(access?.canEdit === false ? null : lessonId, subjectId, syncAll);
+  // The feed tab shows this lesson's cards, which the subject load doesn't bring.
+  useSubjectFeedItems(subjectId);
 
   const lessonSections = sections.filter((s) => s.lessonId === lessonId).sort((a, b) => a.order - b.order);
   const sectionIds     = lessonSections.map((s) => s.id);
@@ -225,7 +228,6 @@ export default function LessonEditorPage({
   const completedChecks = checklist.filter((c) => c.done).length;
 
   const tabDone = (id) => {
-    if (id === 'meta')      return checklist.slice(0,2).every(c => c.done);
     if (id === 'body')      return checklist.slice(2,4).every(c => c.done);
     if (id === 'questions') return !!checklist[4]?.done;
     if (id === 'feed')      return !!checklist[5]?.done;
@@ -236,13 +238,14 @@ export default function LessonEditorPage({
     body:       lessonSections.length,
     questions:  lessonQuestions.length,
     feed:       lessonFeedItems.length,
-    variations: variations.length,
   };
   const tabItems = TABS.map((t) => ({
     ...t,
     count: tabCount[t.id] || undefined,   // no "0" badge on every empty tab
     done:  tabDone(t.id) && t.id !== activeTab,
-    dirty: (t.id === 'meta' && !!lesson?._dirty) || (t.id === 'body' && contentUnsaved > 0),
+    // The start/end cards write lesson fields, so the content tab carries
+    // the lesson's own unsaved mark too.
+    dirty: t.id === 'body' && (contentUnsaved > 0 || !!lesson?._dirty),
   }));
 
   // One save state for the header pill, from what editorStore already tracks.
@@ -255,21 +258,22 @@ export default function LessonEditorPage({
     unsavedCount > 0 ? 'dirty'  :
     lastSynced       ? 'saved'  : 'idle';
 
-  // Manual save. The SaveStatus pill reports the outcome; errors and
-  // conflicts surface there and in LessonConflicts.
+  // Save now — the SaveStatus pill's retry. Autosave does the rest; errors and
+  // conflicts surface in the pill and in LessonConflicts.
   const handleSave = async () => {
     if (!subjectId) return;
-    try {
-      await syncAll(lessonId, subjectId, { versionLabel });
-      setVersionLabel('');   // the label tagged this save; the next one starts clean
-    } catch { /* shown by SaveStatus */ }
+    try { await syncAll(lessonId, subjectId); } catch { /* shown by SaveStatus */ }
   };
+  // «سمِّ هذه النسخة» in the history drawer: a save tagged with that label.
+  const nameVersion = (label) => syncAll(lessonId, subjectId, { versionLabel: label });
 
   // Open a tab and, when given a section or block id, scroll it into view —
   // used by "go to conflict", the readiness checks and the review comments.
+  // 'meta' (title, summary) is the settings drawer now.
   const jumpTo = (tab, contentId = null) => {
-    setActiveTab(tab);
     setShowReadiness(false);
+    if (tab === 'meta') { setShowSettings(true); return; }
+    setActiveTab(tab);
     if (!contentId) return;
     setTimeout(() => {
       const block = blocks.find((b) => b.id === contentId);
@@ -440,6 +444,8 @@ export default function LessonEditorPage({
         onPreview={() => setShowPreview(true)}
         onHistory={() => setShowHistory(true)}
         onNotes={() => setShowNotes(true)}
+        onSettings={() => setShowSettings(true)}
+        onVariations={() => setShowVariations(true)} variationsCount={variations.length}
         onSubmitForReview={handleSubmitForReview} onApprove={handleApprove}
         missing={checklist.filter((c) => !c.done)} openComments={openComments}
         onJump={jumpTo} onShowComments={() => setShowReadiness(true)}
@@ -451,21 +457,21 @@ export default function LessonEditorPage({
       {/* Content column + readiness panel. The panel sits beside the steps at
           xl and up, where there is room; below that a one-line bar opens it as
           a drawer (DS2 step 2, canvas board «الجاهزية والإرسال»). */}
-      <div className={`flex-1 w-full ${showPhone ? 'max-w-[76rem]' : 'max-w-[68rem]'} mx-auto flex gap-8 px-4 sm:px-6`}>
+      <div className={`flex-1 w-full ${activeTab === 'body' ? (showPhone ? 'max-w-[90rem]' : 'max-w-[84rem]') : 'max-w-[68rem]'} mx-auto flex gap-8 px-4 sm:px-6`}>
       <div className="flex-1 min-w-0 max-w-4xl mx-auto xl:mx-0 xl:max-w-none flex flex-col">
 
       {/* Notices sit in the content column, above the step — not in the sticky
           header, which used to grow a row for each of them. */}
       <div className="w-full pt-5 flex flex-col gap-3 empty:hidden">
-        {/* Someone else opened this lesson recently — they may be editing it.
-            Read from the lesson GET; costs nothing extra. */}
-        {openedBy && (
+      {/* One notice line (UI pass U1): the most urgent shows, «+N تنبيه»
+          opens the rest. Children are in order of urgency. */}
+      <NoticeStack>
+        {!online && (
           <div role="status" className="flex items-start gap-2.5 px-4 py-3 rounded-card bg-info-surface border border-info-border text-info t-label font-normal">
-            <Clock3 size={16} strokeWidth={1.75} className="shrink-0 mt-0.5" aria-hidden="true" />
-            <span className="flex-1 leading-relaxed">
-              آخر من فتح هذا الدرس: {openedBy.name || 'زميل'}، {minutesAgo(openedBy.at)}. قد يكون العمل عليه جارياً الآن — تُحفظ تعديلاتك تلقائياً، وستُنبَّه إن تعارضت مع تعديلات أخرى.
-            </span>
-            <IconButton icon={X} label="إخفاء التنبيه" size="sm" onClick={() => setOpenedBy(null)} className="-my-1.5" />
+            <CloudOff size={16} strokeWidth={1.75} className="shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="leading-relaxed">
+              انقطع الاتصال. تابع الكتابة — {unsavedCount ? `${changesLabelShort(unsavedCount)} محفوظة على هذا الجهاز` : 'كل ما تكتبه يُحفظ على هذا الجهاز'}، وتُرفع تلقائياً حين يعود الاتصال. لا تمسح بيانات المتصفح قبل ذلك.
+            </p>
           </div>
         )}
 
@@ -493,15 +499,6 @@ export default function LessonEditorPage({
           </div>
         )}
 
-        {!online && (
-          <div role="status" className="flex items-start gap-2.5 px-4 py-3 rounded-card bg-info-surface border border-info-border text-info t-label font-normal">
-            <CloudOff size={16} strokeWidth={1.75} className="shrink-0 mt-0.5" aria-hidden="true" />
-            <p className="leading-relaxed">
-              انقطع الاتصال. تابع الكتابة — {unsavedCount ? `${changesLabelShort(unsavedCount)} محفوظة على هذا الجهاز` : 'كل ما تكتبه يُحفظ على هذا الجهاز'}، وتُرفع تلقائياً حين يعود الاتصال. لا تمسح بيانات المتصفح قبل ذلك.
-            </p>
-          </div>
-        )}
-
         {/* Approved warning — only shown to contributors, not admins */}
         {lesson.atlasStatus === 'approved' && currentUser?.role !== 'admin' && (
           <div role="note" className="flex items-start gap-2.5 px-4 py-3 rounded-card bg-warn-surface border border-warn-border text-warn t-label font-normal">
@@ -517,11 +514,24 @@ export default function LessonEditorPage({
           </div>
         )}
 
+        {/* Least urgent last: someone else opened it recently. Read from the
+            lesson GET; costs nothing extra. */}
+        {openedBy && (
+          <div role="status" className="flex items-start gap-2.5 px-4 py-3 rounded-card bg-info-surface border border-info-border text-info t-label font-normal">
+            <Clock3 size={16} strokeWidth={1.75} className="shrink-0 mt-0.5" aria-hidden="true" />
+            <span className="flex-1 leading-relaxed">
+              آخر من فتح هذا الدرس: {openedBy.name || 'زميل'}، {minutesAgo(openedBy.at)}. قد يكون العمل عليه جارياً الآن — تُحفظ تعديلاتك تلقائياً، وستُنبَّه إن تعارضت مع تعديلات أخرى.
+            </span>
+            <IconButton icon={X} label="إخفاء التنبيه" size="sm" onClick={() => setOpenedBy(null)} className="-my-1.5" />
+          </div>
+        )}
+      </NoticeStack>
+
         {/* Below xl: the readiness panel folds into this bar. */}
         <button
           type="button"
           onClick={() => setShowReadiness(true)}
-          className={`${showPhone ? '' : 'xl:hidden '}hidden sm:flex items-center gap-3 w-full px-4 h-12 rounded-card bg-raised border border-line text-start t-ui hover:border-line-strong transition-colors`}
+          className={`xl:hidden hidden sm:flex items-center gap-3 w-full px-4 h-12 rounded-card bg-raised border border-line text-start t-ui hover:border-line-strong transition-colors`}
         >
           <span className="text-fg-strong">جاهزية الدرس</span>
           <span dir="ltr" className="t-num text-fg-muted">{formatNumber(completedChecks)} / 6</span>
@@ -535,22 +545,12 @@ export default function LessonEditorPage({
 
       {/* ── Step canvas ─────────────────────────────────────────────────────── */}
       <div className="flex-1 w-full pt-8 pb-28 sm:pb-8">
-        <TabPanel idBase="lesson" id="meta" active={activeTab === 'meta'}>
-          <StepMeta
-            lesson={lesson} unit={unit} unitLessons={unitLessons} lessonIndex={lessonIndex}
-            checklist={checklist} completedChecks={completedChecks} statusCfg={statusCfg}
-            lessonSections={lessonSections} lessonBlocks={lessonBlocks}
-            updateLesson={updateLesson} patchMeta={patchMeta}
-            versionLabel={versionLabel} onVersionLabelChange={setVersionLabel}
-            onNext={() => setActiveTab('body')}
-          />
-        </TabPanel>
         <TabPanel idBase="lesson" id="body" active={activeTab === 'body'}>
           <StepBody
             lesson={lesson} lessonSections={lessonSections} lessonBlocks={lessonBlocks}
             subjectId={subjectId} lessonId={lessonId} unitId={unitId} onAddSection={handleAddSection} onAddNewPart={handleAddNewPart}
             livePreview={showPhone} onToggleLivePreview={toggleLivePreview} onFocusSection={setFocusSectionId}
-            onPrev={() => setActiveTab('meta')} onNext={() => setActiveTab('questions')}
+            patchMeta={patchMeta} onNext={() => setActiveTab('questions')}
           />
         </TabPanel>
         <TabPanel idBase="lesson" id="questions" active={activeTab === 'questions'}>
@@ -569,33 +569,30 @@ export default function LessonEditorPage({
             onNavigateLesson={goToLesson} onBack={goBack}
           />
         </TabPanel>
-        <TabPanel idBase="lesson" id="variations" active={activeTab === 'variations'}>
-          <StepVariations
-            lesson={lesson}
-            variations={variations}
-            onOpenLinkModal={() => setShowLinkVariation(true)}
-            onUnlink={handleUnlinkVariation}
-            onPrev={() => setActiveTab('feed')}
-          />
-        </TabPanel>
       </div>
       </div>
 
-      {showPhone ? (
-        <aside aria-label="معاينة حية" className="hidden xl:block w-[22rem] shrink-0 py-8">
-          <div className="sticky top-32 flex flex-col gap-2">
-            <span className="t-caption text-fg-subtle">كما يراه الطالب في بشير · يتبع ما تختاره في المخطط</span>
-            <LessonPhone lesson={lesson} sections={lessonSections} blocks={lessonBlocks} questions={lessonQuestions}
-              focusSectionId={focusSectionId} height="calc(100dvh - 11rem)" />
-          </div>
-        </aside>
-      ) : (
-        <aside aria-label="جاهزية الدرس والمراجعة" className="hidden xl:block w-80 shrink-0 py-8">
-          <div className="sticky top-32 max-h-[calc(100dvh-9rem)] overflow-y-auto scrollbar-none">
-            {readinessPanel}
-          </div>
-        </aside>
-      )}
+      {/* One side column (UI pass U1): readiness, or — on the content tab —
+          the phone, switched at its top. The choice is remembered. */}
+      <aside aria-label={showPhone ? 'معاينة حية' : 'جاهزية الدرس والمراجعة'}
+        className={`hidden xl:block ${showPhone ? 'w-[22rem]' : 'w-80'} shrink-0 py-8`}>
+        <div className="sticky top-32 flex flex-col gap-3">
+          {activeTab === 'body' && (
+            <Segmented size="sm" label="العمود الجانبي" value={showPhone ? 'phone' : 'readiness'}
+              onChange={(v) => { if ((v === 'phone') !== showPhone) toggleLivePreview(); }}
+              items={[{ id: 'readiness', label: 'الجاهزية' }, { id: 'phone', label: 'الهاتف' }]} />
+          )}
+          {showPhone ? (
+            <>
+              <span className="t-caption text-fg-subtle">كما يراه الطالب في بشير · يتبع ما تختاره في المخطط</span>
+              <LessonPhone lesson={lesson} sections={lessonSections} blocks={lessonBlocks} questions={lessonQuestions}
+                focusSectionId={focusSectionId} height="calc(100dvh - 13rem)" />
+            </>
+          ) : (
+            <div className="max-h-[calc(100dvh-12rem)] overflow-y-auto scrollbar-none">{readinessPanel}</div>
+          )}
+        </div>
+      </aside>
       </div>
 
       <UndoToast />
@@ -615,7 +612,7 @@ export default function LessonEditorPage({
             else handleAddNewPart();
           }}>+ إضافة عنصر</Button>
         ) : (
-          <Button variant="secondary" className="flex-1 h-11" onClick={handleSave}>حفظ الآن</Button>
+          <Button variant="secondary" className="flex-1 h-11" icon={Settings2} onClick={() => setShowSettings(true)}>إعدادات الدرس</Button>
         )}
       </div>
 
@@ -649,7 +646,41 @@ export default function LessonEditorPage({
         <LessonHistoryDrawer
           lessonId={lessonId}
           onClose={() => setShowHistory(false)}
+          onNameVersion={subjectId ? nameVersion : undefined}
         />
+      )}
+
+      {showSettings && (
+        <Drawer onClose={() => setShowSettings(false)} labelledBy="settings-drawer-title" size="lg">
+          <div className="flex items-center justify-between px-5 py-3 border-b border-line">
+            <h2 id="settings-drawer-title" className="t-title text-fg-strong">إعدادات الدرس</h2>
+            <IconButton icon={X} label="إغلاق" size="sm" onClick={() => setShowSettings(false)} />
+          </div>
+          <div className="p-5 overflow-y-auto">
+            <StepMeta
+              lesson={lesson} unit={unit} unitLessons={unitLessons} lessonIndex={lessonIndex}
+              statusCfg={statusCfg} lessonSections={lessonSections} lessonBlocks={lessonBlocks}
+              updateLesson={updateLesson}
+            />
+          </div>
+        </Drawer>
+      )}
+
+      {showVariations && (
+        <Drawer onClose={() => setShowVariations(false)} labelledBy="variations-drawer-title">
+          <div className="flex items-center justify-between px-5 py-3 border-b border-line">
+            <h2 id="variations-drawer-title" className="t-title text-fg-strong">التنويعات</h2>
+            <IconButton icon={X} label="إغلاق" size="sm" onClick={() => setShowVariations(false)} />
+          </div>
+          <div className="p-5 overflow-y-auto">
+            <StepVariations
+              lesson={lesson}
+              variations={variations}
+              onOpenLinkModal={() => setShowLinkVariation(true)}
+              onUnlink={handleUnlinkVariation}
+            />
+          </div>
+        </Drawer>
       )}
 
       {showLinkVariation && (
@@ -668,7 +699,10 @@ export default function LessonEditorPage({
 // DS2 step 5: the shared Field and Card, every control labelled and wired to
 // its hint, a group ID example taken from this lesson's own unit, and the
 // version label that now actually travels with the next manual save.
-function StepMeta({ lesson, unit, unitLessons, lessonIndex, statusCfg, lessonSections, lessonBlocks, updateLesson, patchMeta, versionLabel, onVersionLabelChange, onNext }) {
+// UI pass U1: this is the «إعدادات الدرس» drawer now — the hook and
+// next-lesson fields moved into the content (LessonStartCard/LessonEndCard)
+// and the version label into the history drawer.
+function StepMeta({ lesson, unit, unitLessons, lessonIndex, statusCfg, lessonSections, lessonBlocks, updateLesson }) {
   const scaffoldTitle = lesson.title && SCAFFOLD_TITLE_RE.test(lesson.title.trim());
   const groupExample = `${lesson.unitId || 'UNIT'}_G1`;
   const groupDescription = (() => {
@@ -677,12 +711,9 @@ function StepMeta({ lesson, unit, unitLessons, lessonIndex, statusCfg, lessonSec
   })();
 
   return (
-    <div className="flex flex-col gap-5 max-w-2xl">
+    <div className="flex flex-col gap-5">
       <div className="flex items-start justify-between gap-3">
-        <div className="flex flex-col gap-0.5">
-          <h2 className="t-h3 text-fg-strong">بيانات الدرس</h2>
-          <p className="t-label text-fg-muted">{unit?.title} · درس {lessonIndex + 1} من {unitLessons.length}</p>
-        </div>
+        <p className="t-label text-fg-muted">{unit?.title} · درس {lessonIndex + 1} من {unitLessons.length}</p>
         <span className={`t-caption px-2.5 py-1 rounded-chip border ${statusCfg.badge}`}>{statusCfg.label}</span>
       </div>
 
@@ -706,27 +737,6 @@ function StepMeta({ lesson, unit, unitLessons, lessonIndex, statusCfg, lessonSec
               <span className="t-body text-fg-muted">{lessonSections.length} أقسام · {lessonBlocks.length} عناصر</span>
             </div>
           </div>
-        </div>
-      </UiCard>
-
-      <UiCard title="التحفيز والتوجيه" actions={<span className="t-caption text-fg-subtle">اختياري · يراه الطالب قبل البدء</span>}>
-        <div className="flex flex-col gap-4">
-          <UiField label="السؤال التحفيزي" hint="يستثير فضول الطالب قبل البدء">
-            <Textarea rows={2} value={lesson.metadata?.hook || ''} onChange={(e) => patchMeta({ hook: e.target.value || null })}
-              placeholder="هل تساءلت كيف يحدد الملاحون موقعهم؟" />
-          </UiField>
-          <UiField label="إجابة السؤال التحفيزي" hint="تظهر قرب نهاية الدرس، بعد أن يقرأ الطالب ما يكفي لفهمها">
-            <Textarea rows={2} value={lesson.metadata?.hookAnswer || ''} onChange={(e) => patchMeta({ hookAnswer: e.target.value || null })} />
-          </UiField>
-          <div className="flex flex-col gap-1.5">
-            <span className="t-label text-fg">ستتعلم في هذا الدرس</span>
-            <OrientationInput value={lesson.metadata?.orientation || []} onChange={(v) => patchMeta({ orientation: v })} />
-            <span className="t-caption text-fg-subtle">نقاط توجيهية تظهر قبل المحتوى</span>
-          </div>
-          <UiField label="جملة الانتقال للدرس التالي" hint="على بطاقة الإتمام — تشجّع على الدرس التالي">
-            <Input value={lesson.metadata?.forwardPull || ''} onChange={(e) => patchMeta({ forwardPull: e.target.value || null })}
-              placeholder="درس واحد يفصلك عن إكمال الوحدة…" />
-          </UiField>
         </div>
       </UiCard>
 
@@ -763,16 +773,66 @@ function StepMeta({ lesson, unit, unitLessons, lessonIndex, statusCfg, lessonSec
         </div>
       </UiCard>
 
-      <UiCard title="وسم الإصدار" actions={<span className="t-caption text-fg-subtle">اختياري</span>}>
-        <UiField label="اسم قصير لهذه النسخة"
-          hint="يُرفق بالحفظ اليدوي التالي (زر «حفظ») ويظهر في سجل التعديلات، ثم يُفرَّغ. الحفظ التلقائي لا يحمله.">
-          <Input value={versionLabel} maxLength={80} onChange={(e) => onVersionLabelChange(e.target.value.slice(0, 80))}
-            placeholder="مثال: بعد ملاحظات المراجِع" />
-        </UiField>
-        {versionLabel && <p className="mt-1 t-caption text-fg-subtle tabular-nums" dir="ltr">{versionLabel.length}/80</p>}
-      </UiCard>
+    </div>
+  );
+}
 
-      <StepFooter onNext={onNext} nextLabel="المحتوى ←" />
+// ─── Start / end of the lesson ────────────────────────────────────────────────
+// The hook and the orientation open the lesson; the hook's answer and the
+// pull to the next lesson close it. They sit where the student meets them —
+// above the first section and below the last (UI pass U1).
+function LessonStartCard({ lesson, patchMeta }) {
+  return (
+    <UiCard title="بداية الدرس" actions={<span className="t-caption text-fg-subtle">اختياري · يراه الطالب قبل المحتوى</span>}>
+      <div className="flex flex-col gap-4">
+        <UiField label="السؤال التحفيزي" hint="يستثير فضول الطالب قبل البدء">
+          <Textarea rows={2} value={lesson.metadata?.hook || ''} onChange={(e) => patchMeta({ hook: e.target.value || null })}
+            placeholder="هل تساءلت كيف يحدد الملاحون موقعهم؟" />
+        </UiField>
+        <div className="flex flex-col gap-1.5">
+          <span className="t-label text-fg">ستتعلم في هذا الدرس</span>
+          <OrientationInput value={lesson.metadata?.orientation || []} onChange={(v) => patchMeta({ orientation: v })} />
+          <span className="t-caption text-fg-subtle">نقاط توجيهية تظهر قبل المحتوى</span>
+        </div>
+      </div>
+    </UiCard>
+  );
+}
+
+function LessonEndCard({ lesson, patchMeta }) {
+  return (
+    <UiCard title="خاتمة الدرس" actions={<span className="t-caption text-fg-subtle">اختياري · يراه الطالب بعد المحتوى</span>}>
+      <div className="flex flex-col gap-4">
+        <UiField label="إجابة السؤال التحفيزي" hint="تظهر قرب نهاية الدرس، بعد أن يقرأ الطالب ما يكفي لفهمها">
+          <Textarea rows={2} value={lesson.metadata?.hookAnswer || ''} onChange={(e) => patchMeta({ hookAnswer: e.target.value || null })}
+            placeholder={lesson.metadata?.hook ? `جواب: ${lesson.metadata.hook}` : undefined} />
+        </UiField>
+        <UiField label="جملة الانتقال للدرس التالي" hint="على بطاقة الإتمام — تشجّع على الدرس التالي">
+          <Input value={lesson.metadata?.forwardPull || ''} onChange={(e) => patchMeta({ forwardPull: e.target.value || null })}
+            placeholder="درس واحد يفصلك عن إكمال الوحدة…" />
+        </UiField>
+      </div>
+    </UiCard>
+  );
+}
+
+// ─── Notice line ──────────────────────────────────────────────────────────────
+// Up to seven banners used to stack above the content. Now the first (most
+// urgent — children come in that order) shows, and «+N تنبيه» opens the rest.
+function NoticeStack({ children }) {
+  const [open, setOpen] = useState(false);
+  const notices = Children.toArray(children).filter(Boolean);
+  if (!notices.length) return null;
+  const rest = notices.length - 1;
+  return (
+    <div className="flex flex-col gap-2">
+      {open ? notices : notices[0]}
+      {rest > 0 && (
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+          className="self-start t-caption text-fg-accent hover:underline">
+          {open ? 'أخفِ التنبيهات الأخرى' : `+${formatNumber(rest)} ${rest === 1 ? 'تنبيه' : 'تنبيهات'}`}
+        </button>
+      )}
     </div>
   );
 }
@@ -780,6 +840,33 @@ function StepMeta({ lesson, unit, unitLessons, lessonIndex, statusCfg, lessonSec
 // ─── Lesson outline ───────────────────────────────────────────────────────────
 // The sections at a glance: role, title, how full. Jumping scrolls the editor
 // and, when it is open, the phone beside it (DS2 step 4, EdContentTab).
+// UI pass U1: from lg up it is a sticky column beside the sections, with the
+// lesson's start and end as its first and last stops; below lg, chips.
+function LessonOutlineColumn({ sections, blocks, onPick }) {
+  const stop = 'w-full flex items-baseline gap-2 px-2.5 py-1.5 rounded-control text-start hover:bg-hover';
+  return (
+    <nav aria-label="مخطط الدرس" className="flex flex-col gap-0.5">
+      <span className="t-caption text-fg-subtle px-2.5 pb-1.5">المخطط</span>
+      <button type="button" className={stop} onClick={() => onPick('lesson-start')}>
+        <span className="t-label text-fg-muted">بداية الدرس</span>
+      </button>
+      {sections.map((s, i) => {
+        const n = blocks.filter((b) => b.sectionId === s.id).length;
+        return (
+          <button key={s.id} type="button" className={stop} onClick={() => onPick(s.id)}>
+            <span className="t-caption text-fg-subtle tabular-nums w-4 shrink-0">{i + 1}</span>
+            <span className="flex-1 min-w-0 t-label text-fg truncate">{s.title}</span>
+            <span className={`t-caption shrink-0 ${n ? 'text-fg-subtle' : 'text-warn'}`}>{n || 'فارغ'}</span>
+          </button>
+        );
+      })}
+      <button type="button" className={stop} onClick={() => onPick('lesson-end')}>
+        <span className="t-label text-fg-muted">خاتمة الدرس</span>
+      </button>
+    </nav>
+  );
+}
+
 function LessonOutline({ sections, blocks, onPick }) {
   if (sections.length < 2) return null;
   return (
@@ -801,7 +888,7 @@ function LessonOutline({ sections, blocks, onPick }) {
 }
 
 // ─── Step 2: Body ─────────────────────────────────────────────────────────────
-function StepBody({ lesson, lessonSections, lessonBlocks, subjectId, lessonId, unitId, onAddSection, onAddNewPart, onPrev, onNext, livePreview, onToggleLivePreview, onFocusSection }) {
+function StepBody({ lesson, lessonSections, lessonBlocks, subjectId, lessonId, unitId, onAddSection, onAddNewPart, onNext, livePreview, onToggleLivePreview, onFocusSection, patchMeta }) {
   const partsMap = lessonSections.reduce((acc, s) => {
     const p = s.partIndex ?? 0;
     if (!acc[p]) acc[p] = [];
@@ -812,8 +899,17 @@ function StepBody({ lesson, lessonSections, lessonBlocks, subjectId, lessonId, u
   const maxPart     = partKeys.length > 0 ? Math.max(...partKeys) : 0;
   const isMultiPart = partKeys.length > 1 || maxPart > 0;
 
+  const pick = (id) => {
+    document.querySelector(`[data-sync-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (id !== 'lesson-start' && id !== 'lesson-end') onFocusSection(id);
+  };
+
   return (
-    <div className="space-y-3">
+    <div className="lg:flex lg:items-start lg:gap-6">
+    <div className="hidden lg:block w-52 shrink-0 sticky top-32 max-h-[calc(100dvh-9rem)] overflow-y-auto scrollbar-none">
+      <LessonOutlineColumn sections={lessonSections} blocks={lessonBlocks} onPick={pick} />
+    </div>
+    <div className="flex-1 min-w-0 space-y-3">
       <div className="flex items-baseline gap-3 mb-6">
         <h2 className="text-base font-semibold text-sand-200 font-arabic">محتوى الدرس</h2>
         <span className="text-sm text-ink-400 font-arabic">
@@ -825,16 +921,17 @@ function StepBody({ lesson, lessonSections, lessonBlocks, subjectId, lessonId, u
             {partKeys.length} أجزاء
           </span>
         )}
-        <Button size="sm" variant={livePreview ? 'primary' : 'secondary'} icon={Smartphone} onClick={onToggleLivePreview}
-          aria-pressed={livePreview} className="ms-auto">
-          {livePreview ? 'إخفاء المعاينة' : 'معاينة بجانبه'}
+        {/* From xl the side column switches to the phone; below, a modal. */}
+        <Button size="sm" variant="secondary" icon={Smartphone} onClick={onToggleLivePreview} className="ms-auto xl:hidden">
+          معاينة
         </Button>
       </div>
 
-      <LessonOutline sections={lessonSections} blocks={lessonBlocks} onPick={(id) => {
-        document.querySelector(`[data-sync-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        onFocusSection(id);
-      }} />
+      <div className="lg:hidden">
+        <LessonOutline sections={lessonSections} blocks={lessonBlocks} onPick={pick} />
+      </div>
+
+      <div data-sync-id="lesson-start" className="scroll-mt-36"><LessonStartCard lesson={lesson} patchMeta={patchMeta} /></div>
 
       {lessonSections.length === 0 && (
         <div
@@ -851,29 +948,16 @@ function StepBody({ lesson, lessonSections, lessonBlocks, subjectId, lessonId, u
         <div key={partIdx} className="space-y-3">
 
           {/* Part break — only shown when there are multiple parts */}
+          {/* Plain part divider (UI pass U1) — was a «part» label in code
+              font beside a 6rem watermark digit. */}
           {isMultiPart && (
-            <div className="relative mt-8 mb-4">
-              <div className="flex items-center mb-3">
-                <div className="w-6 h-0.5 bg-sand-700/60 rounded-full" />
-                <div className="flex-1 h-px bg-ink-800/50" />
-              </div>
-              <div className="flex items-end justify-between">
-                <div className="flex items-baseline gap-3">
-                  <span className="text-sm font-mono text-ink-500 uppercase">part</span>
-                  <span className="text-sm font-semibold text-sand-600 font-arabic">
-                    الجزء {PART_NAMES_AR[pi] || (pi + 1)}
-                  </span>
-                  <span className="text-sm text-ink-500 font-arabic">
-                    {partsMap[partIdx].length} {partsMap[partIdx].length === 1 ? 'قسم' : 'أقسام'}
-                  </span>
-                </div>
-                <span
-                  className="text-8xl font-bold font-arabic leading-none select-none pointer-events-none"
-                  style={{ color: 'rgba(212,137,30,0.07)' }}
-                >
-                  {PART_NUMS_AR[pi] || (pi + 1)}
-                </span>
-              </div>
+            <div role="separator" aria-label={`الجزء ${PART_NAMES_AR[pi] || (pi + 1)}`} className="flex items-center gap-3 pt-6 pb-2">
+              <span className="h-px flex-1 bg-line" aria-hidden="true" />
+              <span className="t-label text-fg-strong">الجزء {PART_NAMES_AR[pi] || (pi + 1)}</span>
+              <span className="t-caption text-fg-subtle">
+                {partsMap[partIdx].length} {partsMap[partIdx].length === 1 ? 'قسم' : 'أقسام'}
+              </span>
+              <span className="h-px flex-1 bg-line" aria-hidden="true" />
             </div>
           )}
 
@@ -902,7 +986,10 @@ function StepBody({ lesson, lessonSections, lessonBlocks, subjectId, lessonId, u
         </button>
       )}
 
-      <StepFooter onPrev={onPrev} onNext={onNext} prevLabel="→ البيانات" nextLabel="الأسئلة ←" />
+      <div data-sync-id="lesson-end" className="pt-4 scroll-mt-36"><LessonEndCard lesson={lesson} patchMeta={patchMeta} /></div>
+
+      <StepFooter onNext={onNext} nextLabel="الأسئلة ←" />
+    </div>
     </div>
   );
 }
@@ -1008,13 +1095,12 @@ function StepFeed({ lessonId, unitId, subjectId, lessonConceptIds, lessonFeedIte
 }
 
 // ─── Step 5: Variations ───────────────────────────────────────────────────────
-function StepVariations({ lesson, variations, onOpenLinkModal, onUnlink, onPrev }) {
+function StepVariations({ lesson, variations, onOpenLinkModal, onUnlink }) {
   return (
-    <div className="space-y-5 max-w-2xl">
+    <div className="space-y-5">
       <div className="flex items-center gap-3 pb-1">
         <div>
-          <h2 className="text-base font-semibold text-sand-200 font-arabic">التنويعات</h2>
-          <p className="text-sm text-ink-400 font-arabic mt-0.5">
+          <p className="text-sm text-ink-400 font-arabic">
             دروس مرتبطة بهذا الدرس كبديل أو متطلب أو توسع أو نسخة مبسطة
           </p>
         </div>
@@ -1157,7 +1243,6 @@ function StepVariations({ lesson, variations, onOpenLinkModal, onUnlink, onPrev 
         })}
       </div>
 
-      <StepFooter onPrev={onPrev} prevLabel="→ التغذية" />
     </div>
   );
 }
