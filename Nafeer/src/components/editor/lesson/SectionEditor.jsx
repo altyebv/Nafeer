@@ -10,7 +10,7 @@ import { ChevronDown, ChevronLeft, GripVertical, Lightbulb, Plus, Trash2 } from 
 import { useDataStore } from '@/store/dataStore';
 import { useShallow } from 'zustand/react/shallow';
 import { LEARNING_TYPES, LEARNING_TYPE_CONFIG, SECTION_KIND_CONFIG, BLOCK_TYPE_CONFIG } from '@/shared/constants';
-import { Badge, Segmented, Select, cx } from '@/components/ui';
+import { Badge, cx } from '@/components/ui';
 import BlockEditor    from '@/components/editor/blocks/BlockEditor';
 import AddBlockMenu   from '@/components/editor/blocks/AddBlockMenu';
 import ConceptLinker  from '@/components/editor/shared/ConceptLinker';
@@ -176,8 +176,10 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
       className={cx('bg-raised rounded-card border border-s-4 overflow-hidden scroll-mt-40', PURPOSE_EDGE[purpose], conflict ? 'border-warn-border' : 'border-line')}
     >
       {/* ── Header: what this section is ─────────────────────────────────── */}
-      <div className="flex flex-col gap-3 px-4 py-3 bg-sunken border-b border-line">
-        <div className="flex items-center gap-2">
+      {/* One row (UI pass U1): title, then purpose and role as chips — they
+          used to fill a second row of labelled controls. Wraps on a phone. */}
+      <div className="px-4 py-2.5 bg-sunken border-b border-line">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
           <GripVertical size={16} className="hidden sm:block shrink-0 text-fg-subtle cursor-grab" aria-hidden="true" />
           <button type="button" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}
             aria-label={collapsed ? 'افتح القسم' : 'طيّ القسم'}
@@ -185,10 +187,8 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
             <Chevron size={16} />
           </button>
 
-          <div className="flex-1 min-w-0 flex flex-col">
-            <span className="t-caption text-fg-subtle">
-              القسم {index + 1}{kind !== 'GENERAL' ? ` · ${SECTION_KIND_CONFIG[kind].label}` : ''}
-            </span>
+          <span className="t-caption text-fg-subtle tabular-nums shrink-0" aria-hidden="true">{index + 1}</span>
+          <div className="flex-1 min-w-[10rem] flex flex-col">
             {isEditingTitle ? (
               <input
                 id={titleId}
@@ -210,31 +210,19 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
             )}
           </div>
 
-          <UnsavedDot show={!!section._dirty && !conflict} />
-          <span className="hidden sm:inline t-caption text-fg-subtle tabular-nums shrink-0">
-            {sectionBlocks.length ? `${sectionBlocks.length} عناصر` : 'فارغ'}
-          </span>
-          <button type="button" onClick={handleDelete} aria-label={`حذف القسم «${section.title}»`} title="حذف القسم (يمكن التراجع)"
-            className="w-8 h-8 inline-flex items-center justify-center rounded-control text-fg-muted hover:text-danger hover:bg-hover touch-target"><Trash2 size={15} /></button>
-        </div>
-
-        {!collapsed && (
-          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-5 gap-y-3 sm:ps-9">
-            <span className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-              <span className="t-caption text-fg-muted">الغرض</span>
-              <Segmented label="غرض القسم" size="sm" value={purpose}
-                onChange={(v) => updateSection(section.id, { learningType: v })} items={PURPOSE_ITEMS} />
-            </span>
-            <label className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-              <span className="t-caption text-fg-muted">الدور</span>
-              <Select value={kind} onChange={(e) => updateSection(section.id, { kind: e.target.value })}
-                title="يظهر للطالب فوق عنوان القسم" className="h-10 sm:h-8 w-full sm:w-36">
-                {Object.entries(SECTION_KIND_CONFIG).map(([key, cfg]) => (
-                  <option key={key} value={key}>{cfg.label}</option>
-                ))}
-              </Select>
-            </label>
-            {maxPart > 0 && (
+          <select value={purpose} aria-label="غرض القسم" title="غرض القسم"
+            onChange={(e) => updateSection(section.id, { learningType: e.target.value })}
+            className="h-8 px-2.5 rounded-chip bg-page border border-line-strong t-caption text-fg hover:border-line-accent cursor-pointer touch-target">
+            {PURPOSE_ITEMS.map((it) => <option key={it.id} value={it.id}>{it.label}</option>)}
+          </select>
+          <select value={kind} aria-label="دور القسم" title="يظهر للطالب فوق عنوان القسم"
+            onChange={(e) => updateSection(section.id, { kind: e.target.value })}
+            className="h-8 px-2.5 rounded-chip bg-page border border-line-strong t-caption text-fg hover:border-line-accent cursor-pointer touch-target">
+            {Object.entries(SECTION_KIND_CONFIG).map(([key, cfg]) => (
+              <option key={key} value={key}>{key === 'GENERAL' ? 'بلا دور' : cfg.label}</option>
+            ))}
+          </select>
+            {maxPart > 0 && !collapsed && (
               <span className="flex items-center gap-1">
                 <span className="t-caption text-fg-muted">الجزء</span>
                 <button type="button" onClick={() => setPartIndex(-1)} disabled={partIndex === 0} aria-label="انقل للجزء السابق"
@@ -244,8 +232,13 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
                   className="w-7 h-7 rounded-control text-fg-muted hover:bg-hover touch-target">›</button>
               </span>
             )}
-          </div>
-        )}
+          <UnsavedDot show={!!section._dirty && !conflict} />
+          <span className="hidden sm:inline t-caption text-fg-subtle tabular-nums shrink-0">
+            {sectionBlocks.length ? `${sectionBlocks.length} عناصر` : 'فارغ'}
+          </span>
+          <button type="button" onClick={handleDelete} aria-label={`حذف القسم «${section.title}»`} title="حذف القسم (يمكن التراجع)"
+            className="w-8 h-8 inline-flex items-center justify-center rounded-control text-fg-muted hover:text-danger hover:bg-hover touch-target"><Trash2 size={15} /></button>
+        </div>
       </div>
 
       {conflict && <div className="px-4 pt-3"><ConflictCard conflict={conflict} /></div>}
