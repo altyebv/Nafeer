@@ -190,11 +190,10 @@ function Tree({ data, setData }) {
   }, [data.units]);
 
   const addLesson = async (unit, title) => {
-    const order = Math.max(0, ...data.units.flatMap((u) => u.lessons.map((l) => Number(l.id.match(/_L(\d+)$/)?.[1]) || 0))) + 1;
-    const suffix = unit.id.split('_').pop();
+    // The server picks the id and order (never reusing a published one).
     const json = await api('/api/admin/curriculum/lessons', {
       method: 'POST',
-      body: { subjectId: data.id, unitContentId: unit.id, contentId: `${data.id}_${suffix}_L${order}`, title, order, estimatedMinutes: 15 },
+      body: { subjectId: data.id, unitContentId: unit.id, title, estimatedMinutes: 15 },
     });
     const l = json.lesson;
     const row = { id: l.contentId, mongoId: String(l._id), title: l.title, status: l.status || 'draft', returned: false, hasSummary: false, sections: 0, blocks: 0, questions: 0, feed: 0 };
