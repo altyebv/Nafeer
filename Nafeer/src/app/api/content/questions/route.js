@@ -9,9 +9,7 @@ import {
 import { trackStat } from '@/lib/trackStat';
 import { markerIssues } from '@/lib/markerQuestion';
 import { readBody, assertInput, invalidData } from '@/lib/limits';
-
-const generateId = (prefix) =>
-  `${prefix}_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+import { generateId } from '@/lib/generateId';
 
 export async function GET(request) {
   try {
