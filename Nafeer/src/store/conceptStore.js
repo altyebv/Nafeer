@@ -1,9 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { persistConfig } from './persistConfig';
-
-const generateId = (prefix) =>
-  `${prefix}_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+import { generateId } from '@/lib/generateId';
 
 // ─── conceptStore ─────────────────────────────────────────────────────────────
 // Owns: concepts, tags
