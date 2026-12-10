@@ -9,9 +9,7 @@ import { FeedItem } from '@/lib/models/FeedItem';
 import { assertCanEditLessons, lessonsForLinked } from '@/lib/lessonAccess';
 import { readBody, assertInput, invalidData } from '@/lib/limits';
 import { reopenForNewItem } from '@/lib/publishedCopy';
-
-const generateId = (prefix) =>
-  `${prefix}_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+import { generateId } from '@/lib/generateId';
 
 // ─── Collection ───────────────────────────────────────────────────────────────
 
