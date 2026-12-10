@@ -238,10 +238,16 @@ function HistoryEntry({ entry, isLast }) {
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export default function LessonHistoryDrawer({ lessonId, onClose }) {
+// onNameVersion(label) — saves now with that label (UI pass U1: the manual
+// Save button and the «وسم الإصدار» card are gone; naming a version lives
+// where versions are listed). Resolves when the save is done.
+export default function LessonHistoryDrawer({ lessonId, onClose, onNameVersion }) {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState(null);
+  const [reload,  setReload]  = useState(0);
+  const [label,   setLabel]   = useState('');
+  const [naming,  setNaming]  = useState(false);
 
   useEffect(() => {
     if (!lessonId) return;
@@ -254,7 +260,20 @@ export default function LessonHistoryDrawer({ lessonId, onClose }) {
       })
       .catch(() => setError('تعذّر تحميل السجل'))
       .finally(() => setLoading(false));
-  }, [lessonId]);
+  }, [lessonId, reload]);
+
+  const nameVersion = async (e) => {
+    e.preventDefault();
+    const text = label.trim();
+    if (!text || naming) return;
+    setNaming(true);
+    try {
+      await onNameVersion(text);
+      setLabel('');
+      setReload((n) => n + 1);
+    } catch { /* the header's save status shows why */ }
+    finally { setNaming(false); }
+  };
 
   const editCount    = history.filter((e) => e.action === 'edited').length;
   const approveCount = history.filter((e) => e.action === 'approved').length;
@@ -277,6 +296,22 @@ export default function LessonHistoryDrawer({ lessonId, onClose }) {
             </span>
           )}
         </div>
+
+        {onNameVersion && (
+          <form onSubmit={nameVersion} className="flex flex-col gap-1.5 px-4 py-3 border-b border-line shrink-0">
+            <label htmlFor="version-label" className="t-label text-fg">سمِّ هذه النسخة</label>
+            <div className="flex gap-2">
+              <input id="version-label" value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)}
+                placeholder="مثال: بعد ملاحظات المراجِع"
+                className="flex-1 min-w-0 h-9 px-3 rounded-control bg-sunken border border-line-strong t-ui text-fg placeholder:text-fg-subtle" />
+              <button type="submit" disabled={!label.trim() || naming}
+                className="shrink-0 h-9 px-3 rounded-control border border-line-strong t-label text-fg hover:bg-hover disabled:opacity-50">
+                {naming ? 'جارٍ الحفظ…' : 'احفظ بهذا الاسم'}
+              </button>
+            </div>
+            <span className="t-caption text-fg-subtle">يُحفظ الدرس الآن ويظهر الاسم في السجل أدناه.</span>
+          </form>
+        )}
 
         {/* Stats strip */}
         {!loading && history.length > 0 && (
