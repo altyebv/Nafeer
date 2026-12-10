@@ -11,7 +11,7 @@ import { Block }    from '@/lib/models/Block';
 import { Contributor } from '@/lib/models/Contributor';
 import { trackStat } from '@/lib/trackStat';
 import { ReviewError, validateReturnComments, noteState } from '@/lib/review';
-import { buildThread, reviewTally } from '@/lib/conversation';
+import { buildThread, reviewTally, wordsOf } from '@/lib/conversation';
 import { LessonHistory } from '@/lib/models/LessonHistory';
 import { getLessonWithContent } from '@/lib/api/lessons';
 import { REAL_PEOPLE } from '@/lib/SeedActor';
@@ -317,7 +317,11 @@ export async function getLessonForReview(contentId) {
   const lesson = await getLessonWithContent(contentId);
   if (!lesson) return null;
 
-  const [questions, feedItems, author, guide] = await Promise.all([
+  // What the author changed since the lesson was last returned (round 2), or
+  // since it was sent (a change during the review): the walk marks those
+  // screens (docs/review-conversation.md R4).
+  const since = lesson.reviewState?.returnedAt || lesson.reviewState?.submittedAt || null;
+  const [questions, feedItems, author, guide, history] = await Promise.all([
     // Practice questions and checkpoints together: the walk plays both
     // (docs/review-conversation.md R3), so they come whole.
     Question.find({ lessonContentId: contentId, status: { $ne: 'archived' } }).sort({ createdAt: 1 }).lean(),
@@ -327,7 +331,14 @@ export async function getLessonForReview(contentId) {
     // Used only when the lesson has no owner (assigned or claimed) to name.
     lesson.ownerId ? null : Contributor.findOne({ _id: { $in: [lesson.createdBy, lesson.updatedBy].filter(Boolean) }, ...REAL_PEOPLE }, 'name username').lean(),
     SubjectGuide.findOne({ subjectId: lesson.subjectId }, 'checklist').lean(),
+    since
+      ? LessonHistory.find({
+        lessonContentId: contentId, entityType: { $in: ['lesson', 'section', 'block'] },
+        action: { $in: ['created', 'edited', 'deleted'] }, timestamp: { $gt: since },
+      }).select('action entityType entityContentId entityLabel byName diff timestamp').sort({ timestamp: 1 }).limit(300).lean()
+      : [],
   ]);
+  const sectionOfBlock = new Map(lesson.sections.flatMap((s) => s.blocks.map((b) => [b.contentId, s.contentId])));
 
   const checkpoints = questions.filter((q) => q.isCheckpoint);
   const practice = questions.filter((q) => !q.isCheckpoint);
@@ -392,6 +403,17 @@ export async function getLessonForReview(contentId) {
     })),
     review,
     checklist: guide?.checklist || [],
+    // Oldest first: { entity, id, sectionId, action, at, by, label, words }.
+    // `servedAt` is the server's clock, which the walk compares edits with.
+    since,
+    servedAt: new Date(),
+    edits: history.map((h) => ({
+      entity: h.entityType, id: h.entityContentId, action: h.action, at: h.timestamp, by: h.byName || '',
+      label: h.entityLabel || '', words: wordsOf(h.diff),
+      sectionId: h.entityType === 'section' ? h.entityContentId
+        : h.entityType === 'block' ? (sectionOfBlock.get(h.entityContentId) || h.diff?.sectionContentId?.from || h.diff?.sectionContentId?.to || null)
+          : null,
+    })),
   };
 }
 
