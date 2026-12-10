@@ -149,6 +149,65 @@ for (const s of states) {
   console.log(`   ✓  ${s.l.contentId} — ${s.label}`);
 }
 
+// 4b. One lesson with real content, to walk in review (docs/review-conversation.md
+//     R3–R4): منى's lesson in review gets two sections, checkpoints, practice
+//     questions and feed cards. Replaced whole on every run; its history too.
+{
+  const { Section } = await import('@/lib/models/Section');
+  const { Block } = await import('@/lib/models/Block');
+  const { Question } = await import('@/lib/models/Question');
+  const { FeedItem } = await import('@/lib/models/FeedItem');
+  const { Concept } = await import('@/lib/models/Concept');
+  const { LessonHistory } = await import('@/lib/models/LessonHistory');
+  const L = lessons[0].contentId;
+  const subjectId = DEV_SUBJECT;
+  const unitContentId = lessons[0].unitContentId;
+  const old = await Section.find({ lessonContentId: L }).select('contentId').lean();
+  await Promise.all([
+    Block.deleteMany({ sectionContentId: { $in: old.map((x) => x.contentId) } }),
+    Section.deleteMany({ lessonContentId: L }),
+    Question.deleteMany({ lessonContentId: L }),
+    FeedItem.deleteMany({ lessonContentId: L }),
+    LessonHistory.deleteMany({ lessonContentId: L }),
+  ]);
+  const S1 = `${L}_S1`, S2 = `${L}_S2`;
+  const byAuthor = (list) => list.map((x) => ({ createdBy: id('dev_member'), ...x }));
+  await Section.insertMany(byAuthor([
+    { contentId: S1, subjectId, lessonContentId: L, title: 'ما مقياس الرسم؟', order: 0, kind: 'CONCEPT', learningType: 'UNDERSTANDING' },
+    { contentId: S2, subjectId, lessonContentId: L, title: 'حساب مسافة حقيقية', order: 1, kind: 'EXAMPLE', learningType: 'UNDERSTANDING' },
+  ]));
+  await Block.insertMany(byAuthor([
+    { contentId: `${S1}_B1`, subjectId, sectionContentId: S1, type: 'TEXT', order: 0,
+      content: 'مقياس الرسم هو النسبة بين المسافة على الخريطة والمسافة الحقيقية على الأرض.' },
+    { contentId: `${S1}_B2`, subjectId, sectionContentId: S1, type: 'TEXT', order: 1,
+      content: 'يُكتب بثلاث طرق: كسراً (١ : ١٠٠٠٠٠)، أو خطياً، أو كتابةً («كل سنتيمتر يساوي كيلومتراً»).' },
+    { contentId: `${S2}_B1`, subjectId, sectionContentId: S2, type: 'HEADING', order: 0, content: 'مثال', metadata: { level: 2 } },
+    { contentId: `${S2}_B2`, subjectId, sectionContentId: S2, type: 'TEXT', order: 1,
+      content: 'المسافة بين مدينتين على خريطة مقياسها ١ : ٥٠٠٠٠٠ هي ٤ سم، فالمسافة الحقيقية ٢٠ كم.' },
+  ]));
+  const q = (over) => ({ subjectId, lessonContentId: L, unitContentId, status: 'review', difficulty: 2, ...over });
+  await Question.insertMany(byAuthor([
+    q({ contentId: `${L}_CP1`, isCheckpoint: true, sectionContentId: S1, type: 'MCQ', textAr: 'أي مما يلي مقياس رسم كسري؟',
+      options: ['١ : ٥٠٠٠٠', 'كل سم = ١ كم', 'خط مقسّم'], correctAnswer: '١ : ٥٠٠٠٠', explanation: 'الكسري يُكتب نسبةً بين رقمين.' }),
+    q({ contentId: `${L}_CP2`, isCheckpoint: true, sectionContentId: S2, type: 'TRUE_FALSE', textAr: 'كلما كبر مقام المقياس زادت التفاصيل على الخريطة.',
+      correctAnswer: 'false', explanation: 'المقام الكبير مقياس صغير: مساحة أوسع وتفاصيل أقل.' }),
+    q({ contentId: `${L}_Q1`, type: 'MCQ', textAr: 'خريطة مقياسها ١ : ١٠٠٠٠٠، والمسافة عليها ٣ سم. كم المسافة الحقيقية؟',
+      options: ['٣ كم', '٣٠ كم', '٣٠٠ م'], correctAnswer: '٣ كم', explanation: '٣ × ١٠٠٠٠٠ سم = ٣٠٠٠٠٠ سم = ٣ كم.' }),
+    q({ contentId: `${L}_Q2`, type: 'SHORT_ANSWER', textAr: 'اذكر طريقتين لكتابة مقياس الرسم.',
+      correctAnswer: 'الكسري والخطي', acceptedAnswers: ['الخطي والكسري'] }),
+  ]));
+  await Concept.updateOne({ contentId: `${subjectId}_C_SCALE` },
+    { $set: { subjectId, type: 'DEFINITION', titleAr: 'مقياس الرسم', definition: 'النسبة بين المسافة على الخريطة والمسافة الحقيقية.', status: 'approved', createdBy: id('dev_member') } },
+    { upsert: true });
+  await FeedItem.insertMany(byAuthor([
+    { contentId: `${L}_F1`, subjectId, lessonContentId: L, unitContentId, conceptContentId: `${subjectId}_C_SCALE`, type: 'DEFINITION', status: 'review',
+      contentAr: 'مقياس الرسم: النسبة بين المسافة على الخريطة والمسافة الحقيقية على الأرض.' },
+    { contentId: `${L}_F2`, subjectId, lessonContentId: L, unitContentId, conceptContentId: `${subjectId}_C_SCALE`, type: 'FLASH_CARD', status: 'review',
+      contentAr: 'مقياس ١ : ٥٠٠٠٠ أكبر أم ١ : ٥٠٠٠٠٠؟', back: '١ : ٥٠٠٠٠ أكبر: مقامه أصغر وتفاصيله أكثر.' },
+  ]));
+  console.log(`   ✓  ${L} — درس كامل للمشي (قسمان، نقطتا تحقق، سؤالان، بطاقتان)`);
+}
+
 // 5. Applicants for the dev subject.
 const role = await ContributorRole.findOne({ category: 'learning', isActive: true }).lean();
 for (const a of DEV_APPLICANTS) {
