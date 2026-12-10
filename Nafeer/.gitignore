@@ -20,6 +20,8 @@ graphify-out/
 # Debug
 npm-debug.log*
 
+#local things 
+design-refs/
 # OS
 .DS_Store
 Thumbs.db
