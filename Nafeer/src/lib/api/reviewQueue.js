@@ -57,6 +57,32 @@ export async function getReviewQueue(subjectId = null) {
   };
 }
 
+// ─── getEscalated ─────────────────────────────────────────────────────────────
+// Returned lessons with a note the reviewer and the author could not agree on,
+// raised to the owner (docs/review-conversation.md R2). Only notes still open
+// in the current round count: one the owner settled leaves the list.
+export async function getEscalated(subjectId = null) {
+  await connectDB();
+  const filter = {
+    status: 'draft', 'reviewState.returned': true,
+    notes: { $elemMatch: { 'escalated.at': { $ne: null }, state: 'open' } },
+  };
+  if (subjectId) filter.subjectId = subjectId;
+  const docs = await Lesson.find(filter)
+    .select('contentId subjectId title notes reviewState createdBy ownerId')
+    .limit(50).lean();
+  return docs.flatMap((d) => {
+    const round = d.reviewState?.round || 0;
+    const raised = (d.notes || []).filter((n) => n.escalated?.at && noteState(n) === 'open' && (n.round ?? 0) === round);
+    if (!raised.length) return [];
+    const last = raised.reduce((a, b) => (new Date(b.escalated.at) > new Date(a.escalated.at) ? b : a));
+    return [{
+      contentId: d.contentId, subjectId: d.subjectId, label: d.title || '—',
+      count: raised.length, at: last.escalated.at, byName: last.escalated.byName || '',
+    }];
+  }).sort((a, b) => new Date(a.at) - new Date(b.at));
+}
+
 function mapItem(doc, type) {
   return {
     _id:       doc._id,
