@@ -3,9 +3,7 @@ import { persist } from 'zustand/middleware';
 import { persistConfig } from './persistConfig';
 import { BLOCK_TYPE_CONFIG } from '@/shared/constants';
 import { mergeLessonContent, applySaved, fromServerSection, fromServerBlock } from '@/lib/editorSync';
-
-const generateId = (prefix) =>
-  `${prefix}_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+import { generateId } from '@/lib/generateId';
 
 // ─── contentStore ─────────────────────────────────────────────────────────────
 // Owns: sections, blocks
