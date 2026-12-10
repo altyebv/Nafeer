@@ -9,10 +9,7 @@ import { Concept } from '@/lib/models/Concept';
 import { connectDB } from '@/lib/db'
 import { readBody, assertInput, invalidData } from '@/lib/limits';
 import { reopenForItem, reopenForNewItem } from '@/lib/publishedCopy';
-
-
-const generateId = (prefix) =>
-  `${prefix}_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+import { generateId } from '@/lib/generateId';
 
 // ─── Collection ───────────────────────────────────────────────────────────────
 
