@@ -42,13 +42,13 @@ export default function FillBlankWords({ textAr, answer, options, onChange, onIn
   return (
     <div className="space-y-3">
       {gaps !== 1 && (
-        <div className="flex items-center gap-2 rounded-lg bg-amber-900/20 px-3 py-2">
-          <p className="flex-1 t-caption leading-5 text-amber-500 font-arabic">
+        <div className="flex items-center gap-2 rounded-lg bg-warn-surface px-3 py-2">
+          <p className="flex-1 t-caption leading-5 text-warn font-arabic">
             {gaps === 0 ? 'الجملة بلا فراغ: اكتب ____ مكان الكلمة الناقصة.' : 'في الجملة أكثر من فراغ، والتطبيق يملأ الأول فقط.'}
           </p>
           {gaps === 0 && onInsertGap && (
             <button type="button" onClick={onInsertGap}
-              className="shrink-0 rounded-md border border-amber-800/60 px-2 py-1 t-caption text-amber-400 hover:bg-amber-900/30 font-arabic">
+              className="shrink-0 rounded-md border border-warn-border px-2 py-1 t-caption text-warn hover:bg-warn-surface font-arabic">
               أضف فراغاً في آخرها
             </button>
           )}
@@ -56,9 +56,9 @@ export default function FillBlankWords({ textAr, answer, options, onChange, onIn
       )}
 
       <div>
-        <p className="mb-1.5 text-xs text-emerald-400 font-arabic">الكلمة الصحيحة</p>
+        <p className="mb-1.5 text-xs text-success font-arabic">الكلمة الصحيحة</p>
         <input type="text" value={answer || ''} onChange={(e) => setAnswer(e.target.value)}
-          className={`${input} border-emerald-800`} placeholder="الكلمة التي تملأ الفراغ" />
+          className={`${input} border-success-border`} placeholder="الكلمة التي تملأ الفراغ" />
       </div>
 
       <div className="space-y-2">
@@ -68,7 +68,7 @@ export default function FillBlankWords({ textAr, answer, options, onChange, onIn
             <input type="text" value={w} onChange={(e) => setWrongAt(i, e.target.value)}
               className={input} placeholder="كلمة قريبة لكنها خاطئة" />
             <button type="button" onClick={() => removeWrong(i)} title="حذف الكلمة" aria-label="حذف الكلمة"
-              className="rounded-lg p-2 text-fg-subtle transition-colors hover:bg-red-900/20 hover:text-red-400">×</button>
+              className="rounded-lg p-2 text-fg-subtle transition-colors hover:bg-danger-surface hover:text-danger">×</button>
           </div>
         ))}
         {wrong.length < MAX_WRONG && (
@@ -85,7 +85,7 @@ export default function FillBlankWords({ textAr, answer, options, onChange, onIn
           <div className="flex flex-wrap gap-1.5">
             {bank.map((w) => (
               <span key={w} className={`rounded-md border px-2 py-1 text-xs font-arabic ${w === answer?.trim()
-                ? 'border-emerald-700 bg-emerald-900/20 text-emerald-300' : 'border-line-strong text-fg-muted'}`}>{w}</span>
+                ? 'border-success-border bg-success-surface text-success' : 'border-line-strong text-fg-muted'}`}>{w}</span>
             ))}
           </div>
         </div>
@@ -95,7 +95,7 @@ export default function FillBlankWords({ textAr, answer, options, onChange, onIn
         </p>
       )}
 
-      {noAnswer && <p className="t-caption text-amber-500 font-arabic">اكتب الكلمة الصحيحة، وإلا فلا كلمات يختار منها الطالب.</p>}
+      {noAnswer && <p className="t-caption text-warn font-arabic">اكتب الكلمة الصحيحة، وإلا فلا كلمات يختار منها الطالب.</p>}
     </div>
   );
 }
