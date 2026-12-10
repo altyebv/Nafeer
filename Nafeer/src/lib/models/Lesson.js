@@ -48,8 +48,14 @@ const LessonSchema = new mongoose.Schema(
         // 'comment'        — general note from any contributor
         // 'review_feedback'— written by admin when approving/rejecting
         // 'flag'           — marks something that needs attention
-        noteType:   { type: String, enum: ['comment', 'review_feedback', 'flag'], default: 'comment' },
-        resolved:   { type: Boolean, default: false },
+        // 'message'        — a word in the review conversation that is about
+        //                    no one place (docs/review-conversation.md)
+        noteType:   { type: String, enum: ['comment', 'review_feedback', 'flag', 'message'], default: 'comment' },
+        // open → fixed (by the author) or dropped (by the reviewer, review
+        // comments only). Who moved it last, and when (lib/review.js).
+        state:       { type: String, enum: ['open', 'fixed', 'dropped'], default: 'open' },
+        stateAt:     { type: Date, default: null },
+        stateByName: { type: String, default: '' },
         createdAt:  { type: Date, default: Date.now },
 
         // ── Review comments (lib/review.js) ──
@@ -63,8 +69,22 @@ const LessonSchema = new mongoose.Schema(
         },
         // The review round the comment belongs to; 0 for ordinary notes.
         round:          { type: Number, default: 0 },
-        resolvedAt:     { type: Date, default: null },
-        resolvedByName: { type: String, default: '' },
+        // The conversation under a review comment: the author answers instead
+        // of (or as well as) fixing, the reviewer answers back.
+        replies: [
+          {
+            authorId:   { type: mongoose.Schema.Types.ObjectId, ref: 'Contributor', default: null },
+            authorName: { type: String, default: '' },
+            authorRole: { type: String, enum: ['contributor', 'lead', 'admin'], default: 'contributor' },
+            text:       { type: String, required: true, trim: true },
+            at:         { type: Date, default: Date.now },
+          },
+        ],
+        // A disputed comment the reviewer handed to the platform owner.
+        escalated: {
+          at:     { type: Date, default: null },
+          byName: { type: String, default: '' },
+        },
       },
     ],
 
