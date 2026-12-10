@@ -1,0 +1,500 @@
+'use client';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowUpLeft, CheckCheck, CornerDownLeft, RotateCcw, Undo2, X } from 'lucide-react';
+import { Badge, Button, Card, ConfirmButton, EmptyState, Textarea, cx } from '@/components/ui';
+import { arCount, formatDate, formatRelative, formatNumber } from '@/lib/format';
+import { MAX_RETURN_COMMENTS, noteActionError } from '@/lib/review';
+import { LessonReader, reviewCall } from '@/components/review/LessonReview';
+
+// ─── Review as a conversation (docs/review-conversation.md R1) ───────────────
+// The list of conversations, sorted by whose turn it is, and one lesson's
+// thread: rounds, the reviewer's notes with the author's answers, what the
+// author changed, and a composer that holds the decision. The lesson itself
+// sits beside the thread; clicking a part of it anchors the next comment.
+//
+// Shared by the lead's inbox and the owner's dashboard; each passes its
+// `endpoints` (components/review/LessonReview.jsx). Nothing polls: «حدّث»
+// and every action reload what they changed.
+
+const TYPE = { lesson: 'درس', concept: 'مفهوم', feedItem: 'بطاقة', question: 'سؤال' };
+const GROUPS = [
+  { id: 'me',   label: 'دورك' },
+  { id: 'them', label: 'دورهم' },
+  { id: 'done', label: 'انتهت هذا الأسبوع' },
+];
+
+/** One line under a conversation's title: why it is where it is. */
+function whyLine(row) {
+  const ago = formatRelative(row.at);
+  switch (row.why) {
+    case 'review':
+      if (row.mine) return 'عملك · يراجعه غيرك';
+      return row.round > 1 ? `عاد إليك ${ago} · الجولة ${formatNumber(row.round)}` : `أُرسل ${ago}`;
+    case 'answered':
+      return `ردّ ${row.owner || 'صاحبه'} على ملاحظة · ${ago}`;
+    case 'returned':
+      return row.mine ? `درسك · أُعيد إليك ${ago}` : `عند ${row.owner || 'صاحبه'} · أُعيد ${ago}`;
+    case 'stale':
+      return `مسودة ساكنة · آخر تعديل ${ago}`;
+    case 'approved':
+      return `اعتُمد ${ago}`;
+    default:
+      return ago;
+  }
+}
+
+export function ConversationList({ rows, selected, onSelect, doneDays = 7 }) {
+  const groups = GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => r.turn === g.id) }));
+  return (
+    <nav aria-label="المحادثات" className="flex flex-col gap-4">
+      {groups.map((g) => (
+        <section key={g.id} aria-labelledby={`conv-${g.id}`} className="flex flex-col gap-1.5">
+          <h2 id={`conv-${g.id}`} className={cx('t-caption font-semibold px-1', g.id === 'me' ? 'text-fg-accent' : 'text-fg-subtle')}>
+            {g.label} · {formatNumber(g.rows.length)}
+          </h2>
+          {!g.rows.length && (
+            <p className="t-caption text-fg-subtle px-1">
+              {g.id === 'me' ? 'لا شيء ينتظرك الآن.' : g.id === 'them' ? 'لا شيء عند أصحابه.' : `لا اعتمادات في آخر ${formatNumber(doneDays)} أيام.`}
+            </p>
+          )}
+          {g.rows.map((r) => {
+            const on = r.contentId === selected;
+            return (
+              <button key={r.contentId} type="button" aria-pressed={on} onClick={() => onSelect(r.contentId)}
+                className={cx('flex flex-col gap-1 p-3 rounded-card border text-start transition-colors',
+                  on ? 'bg-selected border-line-accent' : 'bg-raised border-line hover:border-line-strong',
+                  g.id !== 'me' && !on && 'opacity-90')}>
+                <span className="flex items-start justify-between gap-2">
+                  <strong className="t-ui text-fg-strong min-w-0">{r.title}</strong>
+                  {r.type !== 'lesson' && <Badge size="sm">{TYPE[r.type]}</Badge>}
+                </span>
+                <span className="t-caption text-fg-subtle">
+                  {r.owner && r.why !== 'returned' && r.why !== 'answered' ? `${r.owner} · ` : ''}{whyLine(r)}
+                </span>
+                {r.tally?.total > 0 && (
+                  <span className="flex flex-wrap gap-1.5">
+                    {r.round > 1 && r.status === 'review' && <Badge size="sm" tone="warn">الجولة {formatNumber(r.round)}</Badge>}
+                    <Badge size="sm" tone={r.tally.open ? 'neutral' : 'success'}>
+                      حُسمت {formatNumber(r.tally.fixed + r.tally.dropped)} من {formatNumber(r.tally.total)}
+                    </Badge>
+                    {r.tally.escalated > 0 && <Badge size="sm" tone="info">عند المالك</Badge>}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </section>
+      ))}
+    </nav>
+  );
+}
+
+// ─── One conversation ─────────────────────────────────────────────────────────
+
+/**
+ * `row` is the conversation as the list has it: { contentId, type, title,
+ * owner, mine, status, why }. Lessons get the thread; concepts, cards and
+ * questions sent alone get a simple decision until R5 groups them.
+ */
+export function ReviewThread({ row, endpoints, onDone, onActivity }) {
+  if (row.type !== 'lesson') return <SingleItem row={row} endpoints={endpoints} onDone={onDone} />;
+  return <LessonThread key={row.contentId} row={row} endpoints={endpoints} onDone={onDone} onActivity={onActivity} />;
+}
+
+function LessonThread({ row, endpoints, onDone, onActivity }) {
+  const [thread, setThread] = useState(null);
+  const [lesson, setLesson] = useState(null);
+  const [error, setError] = useState(null);
+  const call = useCallback((url, options) => reviewCall(url, options, endpoints.loginHref), [endpoints]);
+
+  const load = useCallback(async () => {
+    try {
+      const [t, l] = await Promise.all([call(endpoints.thread(row.contentId)), call(endpoints.detail(row.contentId))]);
+      if (t) setThread(t.data);
+      if (l) setLesson(l.data);
+      setError(null);
+    } catch (e) { setError(e.message); }
+  }, [call, endpoints, row.contentId]);
+  useEffect(() => { load(); }, [load]);
+  // A note changed: the thread, and the list's turn with it.
+  const changed = useCallback(async () => { await load(); onActivity?.(); }, [load, onActivity]);
+
+  // The next comment's place, and comments not sent yet (a return sends them all).
+  const [anchor, setAnchor] = useState({ kind: 'lesson', id: null, label: 'الدرس كله' });
+  const [pending, setPending] = useState([]);
+
+  if (error && !thread) {
+    return <EmptyState title="تعذّر فتح المحادثة" description={error} action={<Button onClick={load}>أعد المحاولة</Button>} />;
+  }
+  if (!thread || !lesson) return <Card><p className="t-body text-fg-subtle">جارٍ تحميل المحادثة…</p></Card>;
+
+  const mine = !!thread.mine;
+  const deciding = thread.status === 'review' && !mine;
+  const countOn = (kind, id) => pending.filter((c) => c.anchor.kind === kind && (c.anchor.id ?? null) === (id ?? null)).length;
+
+  return (
+    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,400px)] items-start">
+      <section aria-label={`المحادثة: ${thread.title}`} className="flex flex-col gap-4 min-w-0">
+        <header className="flex items-start justify-between gap-3 flex-wrap">
+          <div className="flex flex-col gap-1">
+            <span className="t-caption text-fg-subtle">
+              {lesson.author?.name ? `مع ${lesson.author.name}` : 'بلا مؤلف معروف'}
+              {thread.round > 0 ? ` · الجولة ${formatNumber(thread.status === 'review' ? thread.round + 1 : thread.round)}` : ''}
+            </span>
+            <h2 className="t-h2 text-fg-strong">{thread.title}</h2>
+          </div>
+          <span className="flex items-center gap-2">
+            {mine && <Badge tone="neutral">درسك</Badge>}
+            <Button variant="ghost" size="sm" onClick={load}>حدّث</Button>
+          </span>
+        </header>
+
+        <ol className="flex flex-col gap-3" aria-label="ما جرى في المراجعة">
+          {thread.events.map((e, i) => (
+            <li key={`${e.kind}-${e.id || ''}-${i}`} className="flex flex-col">
+              <Event event={e} thread={thread} mine={mine} endpoints={endpoints} call={call} onChanged={changed} />
+            </li>
+          ))}
+          {!thread.events.length && <li className="t-caption text-fg-subtle">لا شيء بعد في هذه المحادثة.</li>}
+        </ol>
+
+        {deciding ? (
+          <Decision lesson={lesson} row={row} endpoints={endpoints} call={call}
+            anchor={anchor} setAnchor={setAnchor} pending={pending} setPending={setPending}
+            onDone={onDone} onStale={load} />
+        ) : (
+          <TurnNote thread={thread} row={row} mine={mine} author={lesson.author?.name} />
+        )}
+      </section>
+
+      <aside aria-label="الدرس" className="flex flex-col gap-3 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto xl:pe-1">
+        <h3 className="t-label text-fg-muted">الدرس كما هو الآن</h3>
+        <LessonReader lesson={lesson} anchor={anchor} countOn={countOn}
+          onPick={deciding ? setAnchor : null} />
+      </aside>
+    </div>
+  );
+}
+
+/** What the conversation is waiting on, where nothing can be decided. */
+function TurnNote({ thread, row, mine, author }) {
+  const who = author || row.owner || 'صاحبه';
+  let text;
+  if (thread.status === 'approved') text = 'اعتُمد الدرس. أي تعديل بعد النشر يفتح جولة جديدة هنا.';
+  else if (thread.status === 'review') text = 'درسك بانتظار مراجعة غيرك: القائد الآخر للمادة أو مالك المنصة.';
+  else if (thread.returned && mine) text = 'أُعيد إليك. تعالج الملاحظات وتردّ عليها من محرر الدرس.';
+  else if (thread.returned) {
+    const t = thread.tally;
+    text = t.open
+      ? `الدرس عند ${who}: ${formatNumber(t.open)} من ${formatNumber(t.total)} ملاحظة مفتوحة. ردّ على أي ملاحظة أعلاه، أو أسقطها إن اقتنعت.`
+      : `حسم ${who} كل الملاحظات. يعود الدرس إليك حين يعيد إرساله.`;
+  } else text = `مسودة عند ${who}، لم تُرسل للمراجعة بعد.`;
+  return <p role="status" className="t-label font-normal p-3 rounded-card bg-sunken border border-line text-fg-muted">{text}</p>;
+}
+
+// ─── Events ───────────────────────────────────────────────────────────────────
+
+function Event({ event: e, thread, mine, endpoints, call, onChanged }) {
+  switch (e.kind) {
+    case 'round':
+      return (
+        <div className="flex items-center gap-3 my-1" role="separator" aria-label={`الجولة ${e.round}`}>
+          <span className="flex-1 border-t border-line" />
+          <span className="t-caption text-fg-subtle">
+            الجولة {formatNumber(e.round)} · {e.by ? `أرسله ${e.by} · ` : ''}{formatDate(e.at, 'shortDateTime')}
+          </span>
+          <span className="flex-1 border-t border-line" />
+        </div>
+      );
+    case 'returned':
+      return (
+        <p className="self-center t-caption text-fg-subtle px-3 py-1 rounded-chip border border-line">
+          أعاده {e.by || 'المراجِع'} مع {notesWord(e.count)} · {formatRelative(e.at)}
+        </p>
+      );
+    case 'approved':
+      return (
+        <p className="self-center t-caption text-success px-3 py-1 rounded-chip border border-success-border bg-success-surface">
+          اعتمده {e.by || 'المراجِع'} · {formatRelative(e.at)}
+        </p>
+      );
+    case 'edit':
+      return <EditEvent e={e} />;
+    case 'note':
+      return <NoteEvent e={e} thread={thread} mine={mine} endpoints={endpoints} call={call} onChanged={onChanged} />;
+    default:
+      return null;
+  }
+}
+
+function EditEvent({ e }) {
+  const what = e.action === 'deleted' ? 'حذف' : e.action === 'created' ? 'أضاف' : 'عدّل';
+  return (
+    <div className="self-start max-w-[36rem] flex flex-col gap-1.5 p-3 rounded-card bg-raised border border-line">
+      <span className="t-caption text-fg-subtle">
+        {e.by || 'المؤلف'} {what} {e.entity === 'section' ? 'قسماً' : 'عنصراً'}{e.label ? ` · ${e.label}` : ''} · {formatRelative(e.at)}
+      </span>
+      {e.words && (
+        <>
+          {e.words.from && <p className="read t-label font-normal text-fg-subtle line-through" dir="auto">{clip(e.words.from)}</p>}
+          {e.words.to && <p className="read t-label font-normal text-success" dir="auto">{clip(e.words.to)}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+const notesWord = (n) => arCount(n, { one: 'ملاحظة واحدة', two: 'ملاحظتين', few: 'ملاحظات', many: 'ملاحظة' });
+
+const clip = (text, n = 280) => (text.length > n ? `${text.slice(0, n)}…` : text);
+
+const STATE = {
+  open:    { label: 'مفتوحة', tone: 'warn' },
+  fixed:   { label: 'عولجت',  tone: 'success' },
+  dropped: { label: 'أُسقطت', tone: 'neutral' },
+};
+
+function NoteEvent({ e, thread, mine, endpoints, call, onChanged }) {
+  const [replying, setReplying] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState(null);
+
+  const side = endpoints.side;
+  const note = { noteType: 'review_feedback', round: e.round, state: e.state, escalated: e.escalated };
+  const lessonRound = { reviewState: { round: thread.round } };
+  const can = (action) => !mine && !noteActionError(action, note, side, lessonRound);
+
+  const act = async (action, body = {}) => {
+    setBusy(action); setError(null);
+    try {
+      await call(endpoints.note(thread.contentId, e.id), { method: 'PATCH', body: { action, ...body } });
+      if (action === 'reply') { setText(''); setReplying(false); }
+      await onChanged();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(null); }
+  };
+
+  const st = STATE[e.state] || STATE.open;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="self-end w-full max-w-[36rem] flex flex-col gap-2 p-3 rounded-card bg-accent-wash border border-line-accent">
+        <span className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="t-caption text-fg-accent">{e.anchor?.label || 'الدرس كله'}</span>
+          <span className="flex items-center gap-1.5">
+            {e.escalated && <Badge size="sm" tone="info">عند المالك</Badge>}
+            <Badge size="sm" tone={st.tone}>{st.label}</Badge>
+          </span>
+        </span>
+        <p className="read t-body text-fg">{e.text}</p>
+        <span className="t-caption text-fg-subtle">
+          {e.by} · {formatRelative(e.at)}
+          {e.state !== 'open' && e.stateByName ? ` · ${e.state === 'fixed' ? 'عالجها' : 'أسقطها'} ${e.stateByName} ${formatRelative(e.stateAt)}` : ''}
+        </span>
+      </div>
+
+      {e.replies.map((r, i) => {
+        const fromAuthor = r.role === 'contributor';
+        return (
+          <div key={i} className={cx('w-full max-w-[32rem] flex flex-col gap-1 p-3 rounded-card border',
+            fromAuthor ? 'self-start bg-raised border-line' : 'self-end bg-accent-wash border-line-accent')}>
+            <p className="read t-label font-normal text-fg">{r.text}</p>
+            <span className="t-caption text-fg-subtle">{r.by} · {formatRelative(r.at)}</span>
+          </div>
+        );
+      })}
+
+      {!mine && (
+        <div className="self-end flex flex-wrap items-center gap-1.5">
+          {can('reply') && !replying && (
+            <Button size="sm" variant="ghost" icon={CornerDownLeft} onClick={() => setReplying(true)}>ردّ</Button>
+          )}
+          {can('drop') && (
+            <ConfirmButton size="sm" variant="ghost" tone="accent" icon={CheckCheck} title="إسقاط الملاحظة؟" align="end"
+              description="تُعدّ محسومة، فلا تمنع إعادة الإرسال. يراها صاحب الدرس مُسقطة باسمك."
+              confirmLabel="أسقطها" onConfirm={() => act('drop')} disabled={!!busy}>
+              اقتنعت، أسقطها
+            </ConfirmButton>
+          )}
+          {can('reopen') && (
+            <Button size="sm" variant="ghost" icon={RotateCcw} loading={busy === 'reopen'} onClick={() => act('reopen')}>
+              {e.state === 'fixed' ? 'لم تُعالج، أعد فتحها' : 'أعد فتحها'}
+            </Button>
+          )}
+          {can('escalate') && e.replies.some((r) => r.role === 'contributor') && (
+            <ConfirmButton size="sm" variant="ghost" tone="accent" icon={ArrowUpLeft} title="رفع الملاحظة لمالك المنصة؟" align="end"
+              description="حين لا تتفقان: يقرأ المالك الملاحظة والردود ويحسمها."
+              confirmLabel="ارفعها" onConfirm={() => act('escalate')} disabled={!!busy}>
+              اسأل المالك
+            </ConfirmButton>
+          )}
+        </div>
+      )}
+
+      {replying && (
+        <div className="self-end w-full max-w-[36rem] flex flex-col gap-2">
+          <Textarea aria-label="ردّك على الملاحظة" rows={2} value={text} maxLength={1000}
+            onChange={(ev) => setText(ev.target.value)} placeholder="اكتب ردّك…"
+            onKeyDown={(ev) => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && text.trim()) act('reply', { text }); }} />
+          <span className="flex gap-2 justify-end">
+            <Button size="sm" variant="ghost" onClick={() => { setReplying(false); setText(''); }}>إلغاء</Button>
+            <Button size="sm" loading={busy === 'reply'} disabled={!text.trim()} onClick={() => act('reply', { text })}>أرسل الرد</Button>
+          </span>
+        </div>
+      )}
+      {error && <p role="alert" className="self-end t-caption text-danger">{error}</p>}
+    </div>
+  );
+}
+
+// ─── The decision ─────────────────────────────────────────────────────────────
+
+function Decision({ lesson, row, endpoints, call, anchor, setAnchor, pending, setPending, onDone, onStale }) {
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState(null);
+  const [ticked, setTicked] = useState(() => new Set());
+  const checklist = lesson.checklist || [];
+  const checklistDone = ticked.size === checklist.length;
+
+  const add = () => {
+    const text = draft.trim();
+    if (!text || pending.length >= MAX_RETURN_COMMENTS) return;
+    setPending((list) => [...list, { key: Date.now(), text, anchor }]);
+    setDraft('');
+    setAnchor({ kind: 'lesson', id: null, label: 'الدرس كله' });
+  };
+  const toggle = (i) => setTicked((s) => {
+    const next = new Set(s);
+    if (next.has(i)) next.delete(i); else next.add(i);
+    return next;
+  });
+
+  const decide = async (status) => {
+    setBusy(status); setError(null);
+    try {
+      await call(endpoints.decide, {
+        method: 'PATCH',
+        body: {
+          contentId: row.contentId, type: 'lesson', status,
+          // Only what was read can be approved (lib/reviewStamp.js).
+          ...(status === 'approved' ? { seen: lesson.stamp } : {}),
+          ...(status === 'draft' ? { comments: pending.map(({ text, anchor: a }) => ({ text, anchor: { kind: a.kind, id: a.id, label: a.label } })) } : {}),
+        },
+      });
+      setPending([]);
+      onDone();
+    } catch (e) {
+      setError(e.message); setBusy(null);
+      // Changed while it was being read: show it as it is now, to be read again.
+      if (e.status === 409 && status === 'approved') { setTicked(new Set()); onStale(); }
+    }
+  };
+
+  const who = lesson.author?.name || row.owner || 'صاحبه';
+  return (
+    <Card tone="accent" title="قرارك">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <span className="t-label text-fg-muted">ملاحظة جديدة على: <strong className="text-fg-strong">{anchor.label}</strong></span>
+          <Textarea aria-label="نص الملاحظة" rows={2} value={draft} maxLength={1000}
+            onChange={(e) => setDraft(e.target.value)} placeholder="ما الذي يحتاج تغييراً، ولماذا؟ اختر جزءاً من الدرس لتعلّق عليه."
+            onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) add(); }} />
+          <Button size="sm" variant="secondary" onClick={add} className="self-start"
+            disabled={!draft.trim() || pending.length >= MAX_RETURN_COMMENTS}>+ أضف الملاحظة</Button>
+        </div>
+
+        {pending.length > 0 && (
+          <ul className="flex flex-col gap-2" aria-label="ملاحظات لم تُرسل">
+            {pending.map((c) => (
+              <li key={c.key} className="flex gap-2 p-2.5 rounded-control bg-sunken">
+                <span className="flex flex-col gap-0.5 flex-1 min-w-0">
+                  <span className="t-caption text-fg-accent">{c.anchor.label}</span>
+                  <span className="read t-label font-normal text-fg">{c.text}</span>
+                </span>
+                <button type="button" aria-label="احذف الملاحظة" onClick={() => setPending((l) => l.filter((x) => x.key !== c.key))}
+                  className="self-start p-1 rounded-control text-fg-subtle hover:text-danger">
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {checklist.length > 0 && (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="t-label text-fg-muted mb-1">قبل الاعتماد · {formatNumber(ticked.size)} من {formatNumber(checklist.length)}</legend>
+            {checklist.map((text, i) => (
+              <label key={i} className="flex items-start gap-2 t-label font-normal text-fg cursor-pointer">
+                <input type="checkbox" className="mt-1 accent-accent" checked={ticked.has(i)} onChange={() => toggle(i)} />
+                <span className="read">{text}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+
+        {lesson.draftConcepts?.length > 0 && (
+          <p role="note" className="t-label font-normal p-3 rounded-card bg-warn-surface border border-warn-border text-warn">
+            مفاهيم لم تُعتمد بعد: {lesson.draftConcepts.join('، ')}. إن اعتمدت الدرس الآن يصل التطبيق دون ربطه بها، ودون بطاقاتها.
+          </p>
+        )}
+        {error && <p role="alert" className="t-label text-danger">{error}</p>}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <ConfirmButton variant="primary" size="md" tone="accent" confirmLabel="اعتمده" align="start"
+            disabled={!!busy || !checklistDone} title="اعتماد الدرس؟" onConfirm={() => decide('approved')}
+            description={pending.length ? `لديك ${pending.length} ملاحظة لم تُرسل، والاعتماد يتجاهلها.` : 'يُعتمد معه ما فيه من أسئلة وبطاقات، ويصبح جاهزاً للنشر.'}>
+            {busy === 'approved' ? 'جارٍ…' : 'اعتمده'}
+          </ConfirmButton>
+          <ConfirmButton variant="secondary" size="md" tone="accent" confirmLabel="رجّعه" align="start"
+            disabled={!!busy || !pending.length} title={`إعادة الدرس إلى ${who}؟`} onConfirm={() => decide('draft')}
+            description="يعود مسودة، وتظهر كل ملاحظة في مكانها من محرره. يردّ عليها أو يعالجها، ولا يعيد الإرسال قبل أن تُحسم كلها."
+            icon={Undo2}>
+            {busy === 'draft' ? 'جارٍ…' : pending.length ? `رجّعه لـ${who} مع ${notesWord(pending.length)}` : 'رجّعه (أضف ملاحظة أولاً)'}
+          </ConfirmButton>
+          {!checklistDone && <span className="t-caption text-fg-subtle">أكمل قائمة المراجعة قبل الاعتماد.</span>}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// ─── Concepts, cards and questions sent alone (until R5) ──────────────────────
+
+function SingleItem({ row, endpoints, onDone }) {
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState(null);
+  const act = async (status) => {
+    setBusy(status); setError(null);
+    try {
+      await reviewCall(endpoints.decide, { method: 'PATCH', body: { contentId: row.contentId, type: row.type, status } }, endpoints.loginHref);
+      onDone();
+    } catch (e) { setError(e.message); setBusy(null); }
+  };
+  return (
+    <Card title={`${TYPE[row.type]} · ${row.title}`}>
+      <div className="flex flex-col gap-3">
+        <p className="t-label font-normal text-fg-muted">
+          {row.mine ? 'هذا من عملك، يراجعه غيرك.' : 'يُعتمد أو يعود مسودة لصاحبه. الملاحظات على العناصر المنفردة تأتي لاحقاً.'}
+        </p>
+        {error && <p role="alert" className="t-label text-danger">{error}</p>}
+        {!row.mine && (
+          <span className="flex gap-2">
+            <Button variant="primary" loading={busy === 'approved'} disabled={!!busy} onClick={() => act('approved')}>اعتمده</Button>
+            <Button variant="ghost" loading={busy === 'draft'} disabled={!!busy} onClick={() => act('draft')}>أعِده مسودة</Button>
+          </span>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+/** Pick the conversation to open: the one asked for, else the oldest waiting on the viewer. */
+export function useOpenConversation(rows) {
+  const [selected, setSelected] = useState(null);
+  const current = useMemo(
+    () => rows.find((r) => r.contentId === selected) || rows.find((r) => r.turn === 'me') || rows[0] || null,
+    [rows, selected],
+  );
+  return [current, setSelected];
+}
