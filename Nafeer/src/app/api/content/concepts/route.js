@@ -7,6 +7,8 @@ import {
 import { connectDB } from '@/lib/db';
 import { readBody, assertInput, invalidData } from '@/lib/limits';
 import { generateId } from '@/lib/generateId';
+import { Section } from '@/lib/models/Section';
+import { FeedItem } from '@/lib/models/FeedItem';
 
 // ─── Collection ───────────────────────────────────────────────────────────────
 
@@ -23,6 +25,26 @@ export async function GET(request) {
       status: params.get('status') || undefined,
       type:   params.get('type')   || undefined,
     });
+
+    // ?usage=1 (the editor's load): where each concept is used, so the
+    // concepts page can say «3 دروس · 2 بطاقة» without a request per concept.
+    // Two grouped reads on indexed fields, inside the request already made.
+    if (params.get('usage') === '1') {
+      const [inLessons, inFeed] = await Promise.all([
+        Section.aggregate([
+          { $match: { subjectId, 'conceptIds.0': { $exists: true } } },
+          { $unwind: '$conceptIds' },
+          { $group: { _id: '$conceptIds', lessons: { $addToSet: '$lessonContentId' } } },
+        ]),
+        FeedItem.aggregate([
+          { $match: { subjectId, conceptContentId: { $ne: null } } },
+          { $group: { _id: '$conceptContentId', n: { $sum: 1 } } },
+        ]),
+      ]);
+      const lessonsOf = Object.fromEntries(inLessons.map((r) => [r._id, r.lessons]));
+      const feedOf    = Object.fromEntries(inFeed.map((r) => [r._id, r.n]));
+      for (const c of concepts) c.usage = { lessonIds: lessonsOf[c.contentId] || [], feed: feedOf[c.contentId] || 0 };
+    }
 
     return ok(concepts, { total: concepts.length });
   } catch (e) {
