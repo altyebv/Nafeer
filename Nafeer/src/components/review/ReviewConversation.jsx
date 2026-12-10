@@ -6,7 +6,7 @@ import { arCount, formatDate, formatRelative, formatNumber } from '@/lib/format'
 import { MAX_RETURN_COMMENTS, noteActionError } from '@/lib/review';
 import { LessonReader, reviewCall } from '@/components/review/LessonReview';
 import ReviewWalk from '@/components/review/ReviewWalk';
-import { clearWalk, loadWalk, saveWalk, walkComplete, walkSteps } from '@/lib/walk';
+import { clearWalk, isRoundTwo, loadWalk, reconcileWalk, saveWalk, walkComplete, walkSteps } from '@/lib/walk';
 
 // ─── Review as a conversation (docs/review-conversation.md R1) ───────────────
 // The list of conversations, sorted by whose turn it is, and one lesson's
@@ -130,7 +130,9 @@ function LessonThread({ row, endpoints, onDone, onActivity }) {
   const stamp = lesson?.stamp;
   useEffect(() => {
     if (!stamp) return;
-    const saved = loadWalk(storage(), row.contentId, stamp);
+    // A walk of an earlier stamp comes back with what changed since marked (R4).
+    const loaded = loadWalk(storage(), row.contentId, stamp);
+    const saved = reconcileWalk(loaded, walkSteps(lesson, { changesOnly: isRoundTwo(lesson) && !loaded.full }), lesson.edits, lesson.servedAt);
     setWalk(saved);
     setTab((t) => t || (saved.skipped ? 'thread' : 'walk'));
   }, [row.contentId, stamp]);
@@ -139,7 +141,9 @@ function LessonThread({ row, endpoints, onDone, onActivity }) {
   useEffect(() => {
     if (walk && stamp && !decidedRef.current) saveWalk(storage(), row.contentId, stamp, walk);
   }, [walk, row.contentId, stamp]);
-  const steps = useMemo(() => (lesson ? walkSteps(lesson) : []), [lesson]);
+  // Round 2 walks what changed since the return, unless asked for all of it.
+  const full = !!walk?.full;
+  const steps = useMemo(() => (lesson ? walkSteps(lesson, { changesOnly: isRoundTwo(lesson) && !full }) : []), [lesson, full]);
 
   if (error && !thread) {
     return <EmptyState title="تعذّر فتح المحادثة" description={error} action={<Button onClick={load}>أعد المحاولة</Button>} />;
@@ -159,7 +163,10 @@ function LessonThread({ row, endpoints, onDone, onActivity }) {
   const decision = deciding && (
     <Decision lesson={lesson} row={row} endpoints={endpoints} call={call}
       anchor={anchor} setAnchor={setAnchor} pending={pending} setPending={setPending}
-      walked={walked} onWalk={() => {
+      walked={walked}
+      // A note of the last return still not fixed: the lesson goes back, not out.
+      hold={Object.values(walk.answers || {}).includes('no') ? 'ملاحظة من الجولة السابقة لم تُعالج: رجّعه بها بدل أن تعتمده.' : null}
+      onWalk={() => {
         // Back to the first screen not yet reacted to.
         setTab('walk');
         setWalk((w) => {
@@ -410,7 +417,7 @@ function NoteEvent({ e, thread, mine, endpoints, call, onChanged }) {
 
 // ─── The decision ─────────────────────────────────────────────────────────────
 
-function Decision({ lesson, row, endpoints, call, anchor, setAnchor, pending, setPending, walked = true, onWalk, onDone, onStale }) {
+function Decision({ lesson, row, endpoints, call, anchor, setAnchor, pending, setPending, walked = true, hold = null, onWalk, onDone, onStale }) {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
@@ -504,7 +511,7 @@ function Decision({ lesson, row, endpoints, call, anchor, setAnchor, pending, se
         <div className="flex flex-wrap items-center gap-2">
           {/* Only a lesson walked to the end — or whose walk was skipped on
               purpose — can be approved (docs/review-conversation.md R3). */}
-          {walked && (
+          {walked && !hold && (
             <ConfirmButton variant="primary" size="md" tone="accent" confirmLabel="اعتمده" align="start"
               disabled={!!busy || !checklistDone} title="اعتماد الدرس؟" onConfirm={() => decide('approved')}
               description={pending.length ? `لديك ${notesWord(pending.length)} لم تُرسل، والاعتماد يتجاهلها.` : 'يُعتمد معه ما فيه من أسئلة وبطاقات، ويصبح جاهزاً للنشر.'}>
@@ -522,7 +529,8 @@ function Decision({ lesson, row, endpoints, call, anchor, setAnchor, pending, se
               لم تكمل المشي بعد، فلا اعتماد الآن.{onWalk && <> <button type="button" className="text-fg-accent hover:underline" onClick={onWalk}>أكمل المشي</button></>}
             </span>
           )}
-          {walked && !checklistDone && <span className="t-caption text-fg-subtle">أكمل قائمة المراجعة قبل الاعتماد.</span>}
+          {hold && <span className="t-caption text-warn">{hold}</span>}
+          {walked && !hold && !checklistDone && <span className="t-caption text-fg-subtle">أكمل قائمة المراجعة قبل الاعتماد.</span>}
         </div>
       </div>
     </Card>
