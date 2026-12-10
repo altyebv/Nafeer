@@ -9,7 +9,10 @@ for (const [path, name] of [
   vi.doMock(path, async () => ({ [name]: (await import('./helpers/fakeModel.js')).fakeModel() }));
 }
 
-const { validateReturnComments, openReviewComments, assertCanSubmit, ReviewError } = await import('@/lib/review');
+const {
+  validateReturnComments, openReviewComments, assertCanSubmit, ReviewError,
+  noteState, validateReply, noteActionError, noteActionChanges, MAX_REPLIES,
+} = await import('@/lib/review');
 const { returnLesson } = await import('@/lib/api/reviewQueue');
 const { Lesson }   = await import('@/lib/models/Lesson');
 const { Section }  = await import('@/lib/models/Section');
@@ -53,17 +56,18 @@ describe('resubmitting', () => {
   const lesson = (notes, round = 1) => ({ reviewState: { round, returned: true }, notes });
 
   it('blocks while a comment of the current round is open', () => {
-    const l = lesson([{ noteType: 'review_feedback', resolved: false, round: 1 }]);
+    const l = lesson([{ noteType: 'review_feedback', state: 'open', round: 1 }]);
     expect(openReviewComments(l)).toHaveLength(1);
     try { assertCanSubmit(l); throw new Error('should have thrown'); }
     catch (e) { expect(e.code).toBe('OPEN_COMMENTS'); expect(e.open).toBe(1); }
   });
 
-  it('ignores resolved comments, older rounds and ordinary notes', () => {
+  it('ignores fixed and dropped comments, older rounds and ordinary notes', () => {
     const l = lesson([
-      { noteType: 'review_feedback', resolved: true, round: 2 },
-      { noteType: 'review_feedback', resolved: false, round: 1 },
-      { noteType: 'comment', resolved: false, round: 0 },
+      { noteType: 'review_feedback', state: 'fixed', round: 2 },
+      { noteType: 'review_feedback', state: 'dropped', round: 2 },
+      { noteType: 'review_feedback', state: 'open', round: 1 },
+      { noteType: 'comment', state: 'open', round: 0 },
     ], 2);
     expect(() => assertCanSubmit(l)).not.toThrow();
   });
@@ -97,7 +101,7 @@ describe('returnLesson', () => {
     expect(update.$set).toMatchObject({ status: 'draft', version: 5, reviewState: { returned: true, round: 2, returnedByName: 'أحمد' } });
     expect(update.$push.notes.$each).toHaveLength(2);
     expect(update.$push.notes.$each[1]).toMatchObject({
-      noteType: 'review_feedback', round: 2, resolved: false, authorRole: 'admin',
+      noteType: 'review_feedback', round: 2, state: 'open', authorRole: 'admin',
       anchor: { kind: 'question', id: 'q_1', label: 'س 3' },
     });
     expect(update.$inc).toEqual({ notesCount: 2 });
@@ -113,5 +117,82 @@ describe('returnLesson', () => {
     Lesson.findOneAndUpdate.mockReturnValue(query(null));
     await expect(returnLesson('GEO_L3', { comments: [{ text: 'x' }] }, { id: 'a' }))
       .rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+});
+
+describe('note states (docs/review-conversation.md R0)', () => {
+  const lesson = { reviewState: { round: 2 } };
+  const note = (over = {}) => ({ noteType: 'review_feedback', round: 2, state: 'open', ...over });
+
+  it('reads a note saved without a state as open', () => {
+    expect(noteState({})).toBe('open');
+    expect(noteState({ state: 'nonsense' })).toBe('open');
+    expect(noteState({ state: 'dropped' })).toBe('dropped');
+  });
+
+  it('a comment the author replied to stays open and still blocks resending', () => {
+    const l = { reviewState: { round: 2, returned: true }, notes: [note({ replies: [{ text: 'المعلومة صحيحة' }] })] };
+    expect(() => assertCanSubmit(l)).toThrow(ReviewError);
+  });
+
+  it('lets the author fix, unfix and reply, and nothing else', () => {
+    expect(noteActionError('fix', note(), 'author', lesson)).toBeNull();
+    expect(noteActionError('unfix', note({ state: 'fixed' }), 'author', lesson)).toBeNull();
+    expect(noteActionError('reply', note(), 'author', lesson)).toBeNull();
+    for (const a of ['drop', 'reopen', 'escalate']) expect(noteActionError(a, note(), 'author', lesson)).toBeTruthy();
+  });
+
+  it('lets the reviewer reply, drop, reopen and escalate', () => {
+    expect(noteActionError('reply', note(), 'reviewer', lesson)).toBeNull();
+    expect(noteActionError('drop', note(), 'reviewer', lesson)).toBeNull();
+    expect(noteActionError('reopen', note({ state: 'fixed' }), 'reviewer', lesson)).toBeNull();
+    expect(noteActionError('reopen', note({ state: 'dropped' }), 'reviewer', lesson)).toBeNull();
+    expect(noteActionError('escalate', note(), 'reviewer', lesson)).toBeNull();
+    expect(noteActionError('fix', note(), 'reviewer', lesson)).toBeTruthy();
+  });
+
+  it('keeps escalating to the lead: the owner settles, never escalates', () => {
+    expect(noteActionError('escalate', note(), 'owner', lesson)).toBeTruthy();
+    expect(noteActionError('drop', note(), 'owner', lesson)).toBeNull();
+  });
+
+  it('refuses actions that make no sense for the note', () => {
+    expect(noteActionError('fix', note({ state: 'fixed' }), 'author', lesson)).toBeTruthy();
+    expect(noteActionError('unfix', note(), 'author', lesson)).toBeTruthy();
+    expect(noteActionError('drop', note({ state: 'fixed' }), 'reviewer', lesson)).toBeTruthy();
+    expect(noteActionError('reopen', note(), 'reviewer', lesson)).toBeTruthy();
+    expect(noteActionError('reply', note({ state: 'dropped' }), 'author', lesson)).toBeTruthy();
+    expect(noteActionError('escalate', note({ escalated: { at: new Date() } }), 'reviewer', lesson)).toBeTruthy();
+    expect(noteActionError('fix', { noteType: 'message' }, 'author', lesson)).toBeTruthy();
+    expect(noteActionError('reply', { noteType: 'comment' }, 'author', lesson)).toBeTruthy();
+    expect(noteActionError('vanish', note(), 'reviewer', lesson)).toBeTruthy();
+  });
+
+  it('drops, reopens and escalates only comments of the current round', () => {
+    const old = note({ round: 1 });
+    expect(noteActionError('drop', old, 'reviewer', lesson)).toBeTruthy();
+    expect(noteActionError('escalate', old, 'reviewer', lesson)).toBeTruthy();
+    expect(noteActionError('reopen', { ...old, state: 'fixed' }, 'reviewer', lesson)).toBeTruthy();
+    expect(noteActionError('reply', old, 'reviewer', lesson)).toBeNull();
+  });
+
+  it('lets ordinary notes be fixed and unfixed by the author', () => {
+    expect(noteActionError('fix', { noteType: 'comment', state: 'open' }, 'author', lesson)).toBeNull();
+    expect(noteActionError('unfix', { noteType: 'flag', state: 'fixed' }, 'author', lesson)).toBeNull();
+  });
+
+  it('records who moved the note and when', () => {
+    const now = new Date('2026-12-10T10:00:00Z');
+    expect(noteActionChanges('fix', { name: 'منى' }, now)).toEqual({ state: 'fixed', stateAt: now, stateByName: 'منى' });
+    expect(noteActionChanges('drop', { name: 'سارة' }, now)).toEqual({ state: 'dropped', stateAt: now, stateByName: 'سارة' });
+    expect(noteActionChanges('reopen', { name: 'سارة' }, now).state).toBe('open');
+    expect(noteActionChanges('escalate', { name: 'سارة' }, now)).toEqual({ escalated: { at: now, byName: 'سارة' } });
+  });
+
+  it('checks a reply', () => {
+    expect(validateReply('  الرقم من الكتاب  ')).toBe('الرقم من الكتاب');
+    expect(() => validateReply('   ')).toThrow(ReviewError);
+    expect(() => validateReply('ب'.repeat(1001))).toThrow(ReviewError);
+    expect(() => validateReply('رد', Array(MAX_REPLIES).fill({}))).toThrow(ReviewError);
   });
 });
