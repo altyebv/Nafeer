@@ -50,7 +50,10 @@ function ModelAnswer({ question, children }) {
   );
 }
 
-export default function QuestionTryout({ question }) {
+// `onVerdict(right)` hears the first answer where the app marks it (MCQ, true
+// or false, the word bank, a typed answer) — the review walk turns a wrong one
+// into a note (docs/review-conversation.md R3).
+export default function QuestionTryout({ question, onVerdict }) {
   const [picked, setPicked] = useState(null);
   const [typed, setTyped] = useState('');
   const [checked, setChecked] = useState(false);
@@ -77,7 +80,7 @@ export default function QuestionTryout({ question }) {
               const isRight = c.value === q.correctAnswer;
               return (
                 <button key={c.value} type="button" role="radio" aria-checked={isPicked} disabled={picked !== null}
-                  onClick={() => setPicked(c.value)}
+                  onClick={() => { setPicked(c.value); onVerdict?.(c.value === q.correctAnswer); }}
                   className={cx('flex items-center gap-3 min-h-11 px-3 py-2 rounded-control border text-start t-ui transition-colors disabled:cursor-default',
                     picked === null ? 'border-line-strong bg-page text-fg hover:border-line-accent'
                       : isRight ? 'border-success-border bg-success-surface text-success'
@@ -100,7 +103,7 @@ export default function QuestionTryout({ question }) {
           <span className="t-caption text-fg-subtle">بنك الكلمات</span>
           <div className="flex flex-wrap gap-1.5">
             {words.map((w) => (
-              <button key={w} type="button" disabled={picked !== null} onClick={() => setPicked(w)}
+              <button key={w} type="button" disabled={picked !== null} onClick={() => { setPicked(w); onVerdict?.(w === q.correctAnswer); }}
                 className={cx('h-9 px-3 rounded-chip border t-label transition-colors disabled:cursor-default',
                   picked === null ? 'border-line-strong bg-page text-fg hover:border-line-accent'
                     : w === q.correctAnswer ? 'border-success-border bg-success-surface text-success'
@@ -117,7 +120,7 @@ export default function QuestionTryout({ question }) {
     if (q.type === 'FILL_BLANK' || q.type === 'SHORT_ANSWER') {
       const right = [q.correctAnswer, ...(q.acceptedAnswers || [])].filter(Boolean).some((a) => norm(a) === norm(typed));
       return (
-        <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (typed.trim()) setChecked(true); }}>
+        <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (typed.trim()) { setChecked(true); onVerdict?.(right); } }}>
           <div className="flex gap-2">
             <Input aria-label="إجابتك" value={typed} disabled={checked} onChange={(e) => setTyped(e.target.value)} placeholder="اكتب إجابتك…" />
             <Button type="submit" variant="secondary" disabled={checked || !typed.trim()}>تحقّق</Button>
