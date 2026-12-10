@@ -1,4 +1,4 @@
-import { BookMarked, BookOpen, CircleHelp, ClipboardCheck, Image, LayoutDashboard, Rocket, Sparkles, Smartphone, UserPlus, UserRound, Users } from 'lucide-react';
+import { BookMarked, BookOpen, CircleHelp, ClipboardCheck, Image, ImagePlus, LayoutDashboard, Rocket, Sparkles, Smartphone, UserPlus, UserRound, Users } from 'lucide-react';
 
 /**
  * EDITOR NAVIGATION
@@ -28,6 +28,7 @@ export const NAV = [
  */
 export const LEAD_NAV = [
   { id: 'lead',       href: '/editor/lead',            icon: ClipboardCheck, label: 'المراجعة',  sub: 'Lead inbox', group: 'الإشراف', perms: ['canReview'] },
+  { id: 'mediareq',   href: '/editor/lead/media',      icon: ImagePlus,      label: 'طلبات الصور', sub: 'Image requests', group: 'الإشراف', perms: ['canReview'] },
   { id: 'team',       href: '/editor/lead/team',       icon: Users,          label: 'الفريق',    sub: 'Team',       group: 'الإشراف', perms: ['canManageTeam'] },
   { id: 'recruiting', href: '/editor/lead/recruiting', icon: UserPlus,       label: 'المتقدمون', sub: 'Applicants', group: 'الإشراف', perms: ['canDecideApplicants', 'canEditInterview'] },
   { id: 'release',    href: '/editor/lead/release',    icon: Rocket,         label: 'النشر',     sub: 'Release',    group: 'الإشراف', perms: ['canPublish'] },
@@ -54,6 +55,7 @@ export function activeNavId(pathname) {
   const [, , section, sub] = pathname.split('/');
   // The lead's pages live under /editor/lead; each sub-page is its own item.
   if (section === 'lead' && ['team', 'recruiting', 'release'].includes(sub)) return sub;
+  if (section === 'lead' && sub === 'media') return 'mediareq';
   return NAV_BY_ID[section] ? section : 'dashboard';
 }
 
