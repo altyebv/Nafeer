@@ -3,65 +3,29 @@ import { useState } from 'react';
 import { useDataStore } from '@/store/dataStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useAtlasSync } from '@/hooks/useAtlasSync';
-import {
-  QUESTION_TYPES, QUESTION_TYPE_CONFIG,
-  COGNITIVE_LEVEL_CONFIG,
-} from '@/shared/constants';
-import { Check, ChevronLeft, CircleDot, ExternalLink, ListChecks, MessageCircle, PencilLine, Target, TextCursorInput, ToggleRight, X } from 'lucide-react';
+import { QUESTION_TYPE_CONFIG } from '@/shared/constants';
+import { Button, ConfirmButton, Field, Textarea, cx } from '@/components/ui';
+import { AnswerEditor } from '@/components/editor/quizbank/QuestionForm';
+import { levelWord } from '@/components/editor/quizbank/QuestionsTab';
+import { draftForType, emptyQuestion, hasAnswer, normaliseQuestion } from '@/lib/questionDraft';
+import { NOUNS, arCount } from '@/lib/arCount';
+import { ExternalLink, Plus, X } from 'lucide-react';
 
-// Quick-add supports the 5 most common question types.
-// Full editing for all 11 types lives in the global QuizBankPage.
-// NOTE: checkpoint questions (isCheckpoint=true) are NOT created here —
-// they belong in the section body as QUESTION blocks.
-const QUICK_TYPES = ['MCQ', 'TRUE_FALSE', 'SHORT_ANSWER', 'FILL_BLANK', 'EXPLAIN'];
+// ─── LessonQuestionsPanel (UI pass, canvas «Lesson · questions») ─────────────
+// «أسئلة التدريب — بنك الدرس»: the lesson's practice questions, with a quick
+// add in the five types written most beside a lesson. It uses the quiz bank's
+// own answer editors and clean-up (lib/questionDraft.js), so a question added
+// here is the same as one added in the bank; every other type and every
+// detail is in the bank. Checkpoints are not made here: they live on their
+// blocks in the content.
 
-const QUESTION_ICONS = {
-  MCQ: ListChecks,
-  TRUE_FALSE: ToggleRight,
-  SHORT_ANSWER: PencilLine,
-  FILL_BLANK: TextCursorInput,
-  EXPLAIN: MessageCircle,
-};
+const QUICK_TYPES = ['TRUE_FALSE', 'MCQ', 'FILL_BLANK', 'COMPARE', 'TABLE'];
+const SHORT = { TRUE_FALSE: 'صح / خطأ', MCQ: 'اختيار', FILL_BLANK: 'ملء فراغ', COMPARE: 'مقارنة', TABLE: 'جدول', SHORT_ANSWER: 'قصيرة', EXPLAIN: 'اشرح', MATCH: 'وصّل', ORDER: 'ترتيب', LIST: 'اذكر', FIGURE: 'من الشكل', IMAGE_MARKER: 'علامات' };
+const shortType = (t) => SHORT[t] || QUESTION_TYPE_CONFIG[t]?.label || t;
 
-const inputClass =
-  'w-full px-3 py-2 bg-ink-950 border border-ink-700 rounded-lg text-sand-200 text-sm ' +
-  'focus:ring-1 focus:ring-sand-500 focus:border-sand-500 focus:outline-none font-arabic placeholder-ink-600';
+const freshDraft = (type, lessonId, unitId) =>
+  draftForType({ ...emptyQuestion(), lessonId, unitId, isCheckpoint: false }, type, QUESTION_TYPE_CONFIG[type]);
 
-// ─── Compact MCQ builder ─────────────────────────────────────────────────────
-function MCQQuickForm({ options, correctIndex, onOptionsChange, onCorrectChange }) {
-  const opts = options.length ? options : ['', '', '', ''];
-
-  const update = (i, val) => {
-    const next = [...opts]; next[i] = val; onOptionsChange(next);
-  };
-
-  return (
-    <div className="space-y-1.5">
-      {opts.map((opt, i) => (
-        <div key={i} className="flex items-center gap-2">
-          <button
-            onClick={() => onCorrectChange(i)}
-            className={`w-5 h-5 rounded-full border-2 shrink-0 transition-colors
-              ${correctIndex === i
-                ? 'border-emerald-500 bg-emerald-500/20'
-                : 'border-ink-600 hover:border-ink-400'
-              }`}
-            title="تحديد كإجابة صحيحة"
-          />
-          <input
-            type="text"
-            value={opt}
-            onChange={(e) => update(i, e.target.value)}
-            className="flex-1 px-2.5 py-1.5 bg-ink-950 border border-ink-700 rounded-lg text-sand-200 text-sm focus:ring-1 focus:ring-sand-500 focus:outline-none font-arabic placeholder-ink-600"
-            placeholder={`الخيار ${i + 1}`}
-          />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// ─── Main component ───────────────────────────────────────────────────────────
 export default function LessonQuestionsPanel({ lessonId, unitId, onOpenGlobal, subjectId }) {
   const { questions, addQuestion, deleteQuestion } = useDataStore(
     useShallow((s) => ({ questions: s.questions, addQuestion: s.addQuestion, deleteQuestion: s.deleteQuestion })),
@@ -69,270 +33,111 @@ export default function LessonQuestionsPanel({ lessonId, unitId, onOpenGlobal, s
   const { deleteQuestion: atlasDeleteQuestion, syncQuestion } = useAtlasSync();
 
   // Practice questions only: the lesson's checkpoints are listed above this
-  // panel (StepQuestions) and written on their blocks in the content.
-  const practiceQuestions = questions.filter((q) => q.lessonId === lessonId && !q.isCheckpoint);
+  // panel and written on their blocks in the content.
+  const practice = questions.filter((q) => q.lessonId === lessonId && !q.isCheckpoint);
 
-  const [isOpen,        setIsOpen]        = useState(false);
-  const [showForm,      setShowForm]      = useState(false);
-  const [type,          setType]          = useState('MCQ');
-  const [textAr,        setTextAr]        = useState('');
-  const [correctAnswer, setCorrectAnswer] = useState('');
-  const [mcqOptions,    setMcqOptions]    = useState(['', '', '', '']);
-  const [correctIndex,  setCorrectIndex]  = useState(-1);
-  const [explanation,   setExplanation]   = useState('');
+  const [draft, setDraft] = useState(null);   // null: the quick add is closed
+  const [added, setAdded] = useState(null);
 
-  const resetForm = () => {
-    setTextAr(''); setCorrectAnswer('');
-    setMcqOptions(['', '', '', '']); setCorrectIndex(-1);
-    setExplanation('');
+  const open = (type = 'MCQ') => { setAdded(null); setDraft(freshDraft(type, lessonId, unitId)); };
+  const switchType = (type) => setDraft((d) => draftForType(d, type, QUESTION_TYPE_CONFIG[type]));
+
+  const canAdd = !!draft && draft.textAr.trim().length > 0 && hasAnswer(draft);
+  const missing = !draft ? null : !draft.textAr.trim() ? 'اكتب نص السؤال' : !hasAnswer(draft) ? 'حدّد الإجابة' : null;
+
+  const add = () => {
+    if (!canAdd) return;
+    const clean = normaliseQuestion(draft);
+    const id = `q_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    addQuestion({ ...clean, id, subjectId: subjectId || undefined });
+    if (subjectId) syncQuestion(id, subjectId).catch(() => {});
+    setAdded(clean.textAr);
+    setDraft(freshDraft(draft.type, lessonId, unitId));   // ready for the next one, same type
   };
 
-  const handleTypeChange = (t) => {
-    setType(t); resetForm();
+  const remove = (id) => {
+    deleteQuestion(id);
+    if (subjectId) atlasDeleteQuestion(id);
   };
-
-  const handleAdd = () => {
-    if (!textAr.trim()) return;
-
-    let finalAnswer  = correctAnswer;
-    let finalOptions = null;
-
-    if (type === 'MCQ') {
-      const filtered = mcqOptions.filter((o) => o.trim());
-      finalOptions   = JSON.stringify(filtered);
-      finalAnswer    = correctIndex >= 0 ? mcqOptions[correctIndex] : '';
-    }
-
-    // Generate a stable id upfront so we can reference it for the Atlas sync below
-    const newId = `q_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
-
-    addQuestion({
-      id:   newId,
-      type,
-      textAr,
-      correctAnswer: finalAnswer,
-      options:       finalOptions,
-      explanation:   explanation.trim() || null,
-      lessonId,
-      unitId,
-      isCheckpoint:     false,   // ← always false here; checkpoints live in section blocks
-      difficulty:       1,
-      points:           1,
-      estimatedSeconds: 60,
-      cognitiveLevel:   'RECALL',
-      source:           'ORIGINAL',
-      feedEligible:     type === 'MCQ' || type === 'TRUE_FALSE',
-      conceptIds:       [],
-    });
-
-    // Push to Atlas immediately (same pattern as QuizBankPage)
-    if (subjectId) syncQuestion(newId, subjectId).catch(() => {});
-
-    resetForm();
-    setShowForm(false);
-  };
-
-  const handleDelete = (questionId) => {
-    deleteQuestion(questionId);
-    if (subjectId) atlasDeleteQuestion(questionId);
-  };
-
-  const canSubmit = textAr.trim().length > 0 &&
-    (type !== 'MCQ' || correctIndex >= 0);
 
   return (
-    <div className="bg-ink-900 rounded-xl border border-ink-800 overflow-hidden">
-
-      {/* ── Panel header ──────────────────────────────────────────── */}
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center gap-3 px-4 py-3 bg-ink-800/40 hover:bg-ink-800/70 transition-colors text-right"
-      >
-        <Target size={17} strokeWidth={1.9} className="text-sand-500" />
-        <span className="flex-1 text-sm font-semibold text-ink-200 font-arabic">أسئلة التدريب</span>
-        {practiceQuestions.length > 0 && (
-          <span className="text-xs font-mono px-2 py-0.5 rounded border bg-sand-900/40 text-sand-400 border-sand-700/40">
-            {practiceQuestions.length}
-          </span>
+    <section aria-labelledby="lesson-practice-title" className="rounded-card border border-line bg-raised overflow-hidden">
+      <div className="flex flex-wrap items-start gap-3 px-4 py-3.5">
+        <div className="flex flex-col gap-0.5 flex-1 min-w-56">
+          <h3 id="lesson-practice-title" className="t-title text-fg-strong">
+            أسئلة التدريب — بنك الدرس
+            {practice.length > 0 && <span className="t-label text-fg-muted ms-2">{arCount(practice.length, NOUNS.question)}</span>}
+          </h3>
+          <span className="t-caption text-fg-subtle">تظهر في جلسات التدريب والامتحانات، لا داخل الدرس.</span>
+        </div>
+        {onOpenGlobal && (
+          <button type="button" onClick={() => onOpenGlobal('quizbank')}
+            className="inline-flex items-center gap-1 t-label text-fg-muted hover:text-fg-accent">
+            فتح بنك الأسئلة <ExternalLink size={13} aria-hidden="true" />
+          </button>
         )}
-        <ChevronLeft size={14} strokeWidth={2} className={`text-ink-600 transition-transform duration-200 ${isOpen ? '-rotate-90' : ''}`} />
-      </button>
+      </div>
 
-      {isOpen && (
-        <div className="p-4 space-y-4">
-
-          {/* ── Practice / quizbank questions ─────────────────────── */}
-          {practiceQuestions.length > 0 && (
-            <div className="space-y-1">
-              {practiceQuestions.map((q) => {
-                const cfg    = QUESTION_TYPE_CONFIG[q.type];
-                const Icon   = QUESTION_ICONS[q.type] || CircleDot;
-                const cogCfg = COGNITIVE_LEVEL_CONFIG[q.cognitiveLevel];
+      {draft ? (
+        <div className="mx-4 mb-4 flex flex-col gap-3 p-3.5 rounded-control border border-line-accent bg-accent-wash">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="t-caption text-fg-subtle me-1.5">سؤال جديد</span>
+            <div role="radiogroup" aria-label="نوع السؤال" className="contents">
+              {QUICK_TYPES.map((t) => {
+                const on = draft.type === t;
                 return (
-                  <div
-                    key={q.id}
-                    className="flex items-center gap-3 px-3 py-2 bg-ink-800/60 rounded-lg group border border-transparent hover:border-ink-700 transition-colors"
-                  >
-                    <span className="text-xs font-mono text-ink-500 w-5 text-center shrink-0">
-                      <Icon size={13} strokeWidth={1.9} />
-                    </span>
-                    <span className="flex-1 text-sm text-ink-300 line-clamp-1 font-arabic">
-                      {q.textAr}
-                    </span>
-                    {cogCfg && (
-                      <span className={`text-[10px] font-arabic shrink-0 ${cogCfg.color}`}>
-                        {cogCfg.label}
-                      </span>
-                    )}
-                    <button
-                      onClick={() => handleDelete(q.id)}
-                      className="hover-reveal text-ink-600 hover:text-red-500 transition-all p-0.5 shrink-0"
-                    >
-                      <X size={13} strokeWidth={1.9} />
-                    </button>
-                  </div>
+                  <button key={t} type="button" role="radio" aria-checked={on} onClick={() => { if (!on) switchType(t); }}
+                    className={cx('h-8 px-3 rounded-chip border t-caption transition-colors',
+                      on ? 'border-line-accent bg-accent-wash text-fg-accent font-semibold' : 'border-line-strong bg-page text-fg-muted hover:text-fg')}>
+                    {shortType(t)}
+                  </button>
                 );
               })}
             </div>
-          )}
+          </div>
 
-          {/* Empty state */}
-          {practiceQuestions.length === 0 && (
-            <div className="py-6 text-center border border-dashed border-ink-800/50 rounded-xl">
-              <Target size={30} strokeWidth={1.6} className="mx-auto mb-2 text-ink-600" />
-              <p className="text-sm text-ink-500 font-arabic">لا توجد أسئلة تدريب لهذا الدرس</p>
-              <p className="text-xs text-ink-600 font-arabic mt-1">
-                نقاط التحقق تُضاف من داخل أقسام المحتوى
-              </p>
-            </div>
-          )}
+          <Textarea aria-label="نص السؤال" value={draft.textAr} rows={2} autoFocus
+            onChange={(e) => setDraft({ ...draft, textAr: e.target.value })}
+            placeholder={draft.type === 'FILL_BLANK' ? 'تُقاس المسافة الحقيقية بضرب المسافة على الصورة في ____ .' : 'نص السؤال كما يقرؤه الطالب…'} />
 
-          {/* ── Quick-add form ────────────────────────────────────── */}
-          {showForm ? (
-            <div className="bg-ink-950 border border-ink-800 rounded-xl p-4 space-y-3">
+          <AnswerEditor form={draft} setForm={setDraft} subjectId={subjectId} />
 
-              {/* Type selector */}
-              <div className="flex gap-1.5 flex-wrap">
-                {QUICK_TYPES.map((t) => {
-                  const cfg = QUESTION_TYPE_CONFIG[t];
-                  const Icon = QUESTION_ICONS[t] || CircleDot;
-                  return (
-                    <button
-                      key={t}
-                      onClick={() => handleTypeChange(t)}
-                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border font-arabic transition-colors
-                        ${type === t
-                          ? 'bg-sand-900/50 text-sand-300 border-sand-700'
-                          : 'bg-ink-800 text-ink-500 border-ink-700 hover:border-ink-600'
-                        }`}
-                    >
-                      <Icon size={13} strokeWidth={1.9} />
-                      <span>{cfg.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+          <Field label="الشرح بعد الإجابة" hint="اختياري: يراه الطالب بعد أن يجيب.">
+            <Textarea value={draft.explanation || ''} rows={2} placeholder="لأن …"
+              onChange={(e) => setDraft({ ...draft, explanation: e.target.value || null })} />
+          </Field>
 
-              {/* Question text */}
-              <textarea
-                value={textAr}
-                onChange={(e) => setTextAr(e.target.value)}
-                className={`${inputClass} resize-none min-h-[72px]`}
-                placeholder="نص السؤال..."
-                autoFocus
-              />
-
-              {/* Answer input — varies by type */}
-              {type === 'TRUE_FALSE' && (
-                <div className="flex gap-2">
-                  {[['true', 'صح'], ['false', 'خطأ']].map(([val, lbl]) => (
-                    <button
-                      key={val}
-                      onClick={() => setCorrectAnswer(val)}
-                      className={`flex-1 py-2 rounded-lg text-sm border font-arabic transition-colors
-                        ${correctAnswer === val
-                          ? (val === 'true'
-                              ? 'bg-emerald-900/40 text-emerald-400 border-emerald-700'
-                              : 'bg-red-900/40 text-red-400 border-red-700')
-                          : 'bg-ink-800 text-ink-500 border-ink-700 hover:border-ink-600'
-                        }`}
-                    >
-                      <span className="inline-flex items-center justify-center ml-1">
-                        {val === 'true' ? <Check size={14} strokeWidth={2} /> : <X size={14} strokeWidth={2} />}
-                      </span>
-                      {lbl}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {type === 'MCQ' && (
-                <MCQQuickForm
-                  options={mcqOptions}
-                  correctIndex={correctIndex}
-                  onOptionsChange={setMcqOptions}
-                  onCorrectChange={setCorrectIndex}
-                />
-              )}
-
-              {['SHORT_ANSWER', 'FILL_BLANK', 'EXPLAIN'].includes(type) && (
-                <input
-                  type="text"
-                  value={correctAnswer}
-                  onChange={(e) => setCorrectAnswer(e.target.value)}
-                  className={inputClass}
-                  placeholder={type === 'FILL_BLANK' ? 'الكلمة الصحيحة...' : 'الإجابة النموذجية...'}
-                />
-              )}
-
-              {/* Shown to the student after answering, in practice and in the feed. */}
-              <textarea
-                value={explanation}
-                onChange={(e) => setExplanation(e.target.value)}
-                className={`${inputClass} resize-y min-h-[56px]`}
-                placeholder="الشرح بعد الإجابة: لماذا هذه هي الإجابة؟ (اختياري)"
-                aria-label="الشرح بعد الإجابة"
-              />
-
-              {/* Actions */}
-              <div className="flex gap-2 pt-1">
-                <button
-                  onClick={handleAdd}
-                  disabled={!canSubmit}
-                  className="flex-1 py-2 bg-sand-600 text-ink-950 rounded-lg hover:bg-sand-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors font-semibold text-sm font-arabic"
-                >
-                  إضافة
-                </button>
-                <button
-                  onClick={() => { setShowForm(false); resetForm(); }}
-                  className="px-3 py-2 text-ink-500 hover:bg-ink-800 rounded-lg transition-colors text-sm font-arabic"
-                >
-                  إلغاء
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setShowForm(true)}
-                className="flex-1 py-2.5 border border-dashed border-ink-700 rounded-lg text-ink-500 hover:border-sand-700 hover:text-sand-400 hover:bg-sand-900/10 transition-colors text-sm font-arabic"
-              >
-                + إضافة سؤال تدريب
-              </button>
-              {onOpenGlobal && (
-                <button
-                  onClick={() => onOpenGlobal('quizbank')}
-                  className="px-3 py-2.5 text-xs text-ink-600 hover:text-sand-400 border border-ink-800 hover:border-ink-700 rounded-lg transition-colors font-arabic"
-                  title="فتح بنك الأسئلة"
-                >
-                  <span className="inline-flex items-center gap-1">عرض الكل <ExternalLink size={12} strokeWidth={1.9} /></span>
-                </button>
-              )}
-            </div>
-          )}
-
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {missing && <span className="t-caption text-fg-subtle me-auto">{missing} ليُضاف.</span>}
+            <Button variant="ghost" onClick={() => { setDraft(null); setAdded(null); }}>إلغاء</Button>
+            <Button variant="primary" onClick={add} disabled={!canAdd}>أضف السؤال</Button>
+          </div>
+          {added && <p role="status" className="t-caption text-success">أُضيف «{added.length > 60 ? `${added.slice(0, 60)}…` : added}». اكتب التالي، أو ألغِ.</p>}
+        </div>
+      ) : (
+        <div className="mx-4 mb-4">
+          <Button variant="secondary" icon={Plus} onClick={() => open()}>سؤال تدريب</Button>
+          {added && <span role="status" className="t-caption text-success ms-3">أُضيف «{added.slice(0, 40)}»</span>}
         </div>
       )}
-    </div>
+
+      {practice.length === 0 ? (
+        <p className="px-4 py-4 border-t border-line t-label text-fg-subtle">
+          لا أسئلة تدريب لهذا الدرس بعد. نقاط التحقق تُضاف من داخل أقسام المحتوى.
+        </p>
+      ) : (
+        <ul>
+          {practice.map((q) => (
+            <li key={q.id} className="group flex items-center gap-3 px-4 py-2.5 border-t border-line">
+              <span className="shrink-0 h-6 px-2 inline-flex items-center rounded-chip border border-line-strong t-caption text-fg-muted">{shortType(q.type)}</span>
+              <span className="flex-1 min-w-0 t-ui text-fg truncate">{q.textAr || 'بلا نص'}</span>
+              <span className="shrink-0 t-caption text-fg-subtle">{levelWord(q.difficulty)}</span>
+              <ConfirmButton variant="ghost" size="sm" title="حذف هذا السؤال؟" description="يُحذف من بنك الأسئلة ومن كل امتحان يضمّه."
+                onConfirm={() => remove(q.id)} align="end" icon={X} label="حذف السؤال" />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
