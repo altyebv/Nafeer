@@ -1,0 +1,5 @@
+.app/
+.app.tar
+results/
+# Lists open bugs; the repo is public. Commit once they are fixed.
+FINDINGS.md
