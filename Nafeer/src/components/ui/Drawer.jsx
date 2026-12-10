@@ -20,7 +20,9 @@ import { useOverlay } from './useOverlay';
  * Moved here from components/editor/shared in DS1 and rebuilt on the role
  * tokens; the old path re-exports it.
  */
-export default function Drawer({ onClose, labelledBy, children }) {
+// size: 'md' (default, 24rem) or 'lg' (36rem) for drawers holding a form with
+// side-by-side fields, like the lesson settings (UI pass U1).
+export default function Drawer({ onClose, labelledBy, size = 'md', children }) {
   const panelRef = useRef(null);
   useOverlay({ onClose, panelRef });
 
@@ -40,7 +42,8 @@ export default function Drawer({ onClose, labelledBy, children }) {
           'inset-x-0 bottom-0 max-h-[85dvh] rounded-t-panel border-t border-line-strong',
           // sm+: side sheet
           'sm:inset-x-auto sm:top-0 sm:left-0 sm:bottom-auto sm:h-full sm:max-h-none',
-          'sm:w-full sm:max-w-sm sm:rounded-none sm:border-t-0 sm:border-r',
+          size === 'lg' ? 'sm:w-full sm:max-w-xl' : 'sm:w-full sm:max-w-sm',
+          'sm:rounded-none sm:border-t-0 sm:border-r',
           'pb-[env(safe-area-inset-bottom,0px)]',
         ].join(' ')}
       >
