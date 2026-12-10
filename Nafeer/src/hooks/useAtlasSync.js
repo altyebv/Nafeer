@@ -153,7 +153,7 @@ export function useAtlasSync() {
 
       // ── Load concepts for this subject ────────────────────────────────────
       try {
-        const rawConcepts = await apiFetch(`/api/content/concepts?subjectId=${subjectId}`);
+        const rawConcepts = await apiFetch(`/api/content/concepts?subjectId=${subjectId}&usage=1`);
         if (Array.isArray(rawConcepts)) {
           useConceptStore.getState().loadConcepts(
             rawConcepts.map((c) => ({
@@ -170,6 +170,7 @@ export function useAtlasSync() {
               tagIds:          c.tagIds          || [],
               extraData:       c.extraData       || null,
               atlasStatus:     c.status          || 'draft',
+              usage:           c.usage           || null,
             }))
           );
         }
@@ -508,6 +509,8 @@ const syncLesson = useCallback(async (lessonId, subjectId) => {
         interactionType: item.interactionType || null, correctAnswer: item.correctAnswer || null,
         options: item.options || null, explanation: item.explanation || null,
         questionContentId: item.questionId || null, priority: item.priority || 1, order: item.order || 0,
+        // Moving a card to another lesson or concept has to reach the server too.
+        conceptContentId: item.conceptId || null, lessonContentId: item.lessonId || null, unitContentId: item.unitId || null,
       };
       const res = await fetch(`/api/content/feed-items/${feedItemId}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
