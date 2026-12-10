@@ -1,10 +1,12 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpLeft, CheckCheck, CornerDownLeft, RotateCcw, Undo2, X } from 'lucide-react';
 import { Badge, Button, Card, ConfirmButton, EmptyState, Textarea, cx } from '@/components/ui';
 import { arCount, formatDate, formatRelative, formatNumber } from '@/lib/format';
 import { MAX_RETURN_COMMENTS, noteActionError } from '@/lib/review';
 import { LessonReader, reviewCall } from '@/components/review/LessonReview';
+import ReviewWalk from '@/components/review/ReviewWalk';
+import { clearWalk, loadWalk, saveWalk, walkComplete, walkSteps } from '@/lib/walk';
 
 // ─── Review as a conversation (docs/review-conversation.md R1) ───────────────
 // The list of conversations, sorted by whose turn it is, and one lesson's
@@ -119,35 +121,94 @@ function LessonThread({ row, endpoints, onDone, onActivity }) {
   // A note changed: the thread, and the list's turn with it.
   const changed = useCallback(async () => { await load(); onActivity?.(); }, [load, onActivity]);
 
-  // The next comment's place, and comments not sent yet (a return sends them all).
+  // The next comment's place (the reader), and the walk: its screen, the
+  // reactions and the notes not sent yet — one draft per lesson and stamp in
+  // this browser (lib/walk.js). A return sends the notes; nothing else writes.
   const [anchor, setAnchor] = useState({ kind: 'lesson', id: null, label: 'الدرس كله' });
-  const [pending, setPending] = useState([]);
+  const [walk, setWalk] = useState(null);
+  const [tab, setTab] = useState(null);
+  const stamp = lesson?.stamp;
+  useEffect(() => {
+    if (!stamp) return;
+    const saved = loadWalk(storage(), row.contentId, stamp);
+    setWalk(saved);
+    setTab((t) => t || (saved.skipped ? 'thread' : 'walk'));
+  }, [row.contentId, stamp]);
+  // Once decided, the draft is gone for good: nothing may write it back.
+  const decidedRef = useRef(false);
+  useEffect(() => {
+    if (walk && stamp && !decidedRef.current) saveWalk(storage(), row.contentId, stamp, walk);
+  }, [walk, row.contentId, stamp]);
+  const steps = useMemo(() => (lesson ? walkSteps(lesson) : []), [lesson]);
 
   if (error && !thread) {
     return <EmptyState title="تعذّر فتح المحادثة" description={error} action={<Button onClick={load}>أعد المحاولة</Button>} />;
   }
-  if (!thread || !lesson) return <Card><p className="t-body text-fg-subtle">جارٍ تحميل المحادثة…</p></Card>;
+  if (!thread || !lesson || !walk) return <Card><p className="t-body text-fg-subtle">جارٍ تحميل المحادثة…</p></Card>;
 
   const mine = !!thread.mine;
   const deciding = thread.status === 'review' && !mine;
+  const pending = walk.notes;
+  const setPending = (fn) => setWalk((w) => ({ ...w, notes: typeof fn === 'function' ? fn(w.notes) : fn }));
   const countOn = (kind, id) => pending.filter((c) => c.anchor.kind === kind && (c.anchor.id ?? null) === (id ?? null)).length;
+  const walked = walkComplete(steps, walk.reactions, walk.skipped);
+  const decided = () => { decidedRef.current = true; clearWalk(storage(), row.contentId); onDone(); };
+  const skip = () => { setWalk((w) => ({ ...w, skipped: true })); setTab('thread'); };
+  const showWalk = deciding && tab === 'walk';
+
+  const decision = deciding && (
+    <Decision lesson={lesson} row={row} endpoints={endpoints} call={call}
+      anchor={anchor} setAnchor={setAnchor} pending={pending} setPending={setPending}
+      walked={walked} onWalk={() => {
+        // Back to the first screen not yet reacted to.
+        setTab('walk');
+        setWalk((w) => {
+          const open = steps.findIndex((st) => st.kind !== 'checklist' && !w.reactions[st.id]);
+          return { ...w, skipped: false, step: open < 0 ? w.step : open };
+        });
+      }}
+      onDone={decided} onStale={load} />
+  );
+
+  const header = (
+    <header className="flex items-start justify-between gap-3 flex-wrap">
+      <div className="flex flex-col gap-1">
+        <span className="t-caption text-fg-subtle">
+          {lesson.author?.name ? `مع ${lesson.author.name}` : 'بلا مؤلف معروف'}
+          {thread.round > 0 ? ` · الجولة ${formatNumber(thread.status === 'review' ? thread.round + 1 : thread.round)}` : ''}
+        </span>
+        <h2 className="t-h2 text-fg-strong">{thread.title}</h2>
+      </div>
+      <span className="flex items-center gap-2">
+        {deciding && (
+          <span role="tablist" aria-label="طريقة المراجعة" className="inline-flex p-0.5 rounded-control bg-sunken border border-line">
+            {[['walk', 'امشِ في الدرس'], ['thread', `المحادثة${thread.events.some((e) => e.kind === 'note') ? ` · ${formatNumber(thread.tally.total)}` : ''}`]].map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+                className={cx('px-3 h-8 rounded-control t-label transition-colors', tab === id ? 'bg-selected text-fg-strong' : 'text-fg-muted hover:text-fg')}>
+                {label}
+              </button>
+            ))}
+          </span>
+        )}
+        {mine && <Badge tone="neutral">درسك</Badge>}
+        <Button variant="ghost" size="sm" onClick={load}>حدّث</Button>
+      </span>
+    </header>
+  );
+
+  if (showWalk) {
+    return (
+      <div className="flex flex-col gap-4 min-w-0">
+        {header}
+        <ReviewWalk lesson={lesson} steps={steps} walk={walk} setWalk={setWalk} decision={decision} onSkip={skip} />
+      </div>
+    );
+  }
 
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,400px)] items-start">
       <section aria-label={`المحادثة: ${thread.title}`} className="flex flex-col gap-4 min-w-0">
-        <header className="flex items-start justify-between gap-3 flex-wrap">
-          <div className="flex flex-col gap-1">
-            <span className="t-caption text-fg-subtle">
-              {lesson.author?.name ? `مع ${lesson.author.name}` : 'بلا مؤلف معروف'}
-              {thread.round > 0 ? ` · الجولة ${formatNumber(thread.status === 'review' ? thread.round + 1 : thread.round)}` : ''}
-            </span>
-            <h2 className="t-h2 text-fg-strong">{thread.title}</h2>
-          </div>
-          <span className="flex items-center gap-2">
-            {mine && <Badge tone="neutral">درسك</Badge>}
-            <Button variant="ghost" size="sm" onClick={load}>حدّث</Button>
-          </span>
-        </header>
+        {header}
 
         <ol className="flex flex-col gap-3" aria-label="ما جرى في المراجعة">
           {thread.events.map((e, i) => (
@@ -158,13 +219,7 @@ function LessonThread({ row, endpoints, onDone, onActivity }) {
           {!thread.events.length && <li className="t-caption text-fg-subtle">لا شيء بعد في هذه المحادثة.</li>}
         </ol>
 
-        {deciding ? (
-          <Decision lesson={lesson} row={row} endpoints={endpoints} call={call}
-            anchor={anchor} setAnchor={setAnchor} pending={pending} setPending={setPending}
-            onDone={onDone} onStale={load} />
-        ) : (
-          <TurnNote thread={thread} row={row} mine={mine} author={lesson.author?.name} />
-        )}
+        {decision || <TurnNote thread={thread} row={row} mine={mine} author={lesson.author?.name} />}
       </section>
 
       <aside aria-label="الدرس" className="flex flex-col gap-3 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto xl:pe-1">
@@ -175,6 +230,9 @@ function LessonThread({ row, endpoints, onDone, onActivity }) {
     </div>
   );
 }
+
+// localStorage, where the browser allows it.
+const storage = () => { try { return window.localStorage; } catch { return null; } };
 
 /** What the conversation is waiting on, where nothing can be decided. */
 function TurnNote({ thread, row, mine, author }) {
@@ -352,7 +410,7 @@ function NoteEvent({ e, thread, mine, endpoints, call, onChanged }) {
 
 // ─── The decision ─────────────────────────────────────────────────────────────
 
-function Decision({ lesson, row, endpoints, call, anchor, setAnchor, pending, setPending, onDone, onStale }) {
+function Decision({ lesson, row, endpoints, call, anchor, setAnchor, pending, setPending, walked = true, onWalk, onDone, onStale }) {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
@@ -444,18 +502,27 @@ function Decision({ lesson, row, endpoints, call, anchor, setAnchor, pending, se
         {error && <p role="alert" className="t-label text-danger">{error}</p>}
 
         <div className="flex flex-wrap items-center gap-2">
-          <ConfirmButton variant="primary" size="md" tone="accent" confirmLabel="اعتمده" align="start"
-            disabled={!!busy || !checklistDone} title="اعتماد الدرس؟" onConfirm={() => decide('approved')}
-            description={pending.length ? `لديك ${pending.length} ملاحظة لم تُرسل، والاعتماد يتجاهلها.` : 'يُعتمد معه ما فيه من أسئلة وبطاقات، ويصبح جاهزاً للنشر.'}>
-            {busy === 'approved' ? 'جارٍ…' : 'اعتمده'}
-          </ConfirmButton>
+          {/* Only a lesson walked to the end — or whose walk was skipped on
+              purpose — can be approved (docs/review-conversation.md R3). */}
+          {walked && (
+            <ConfirmButton variant="primary" size="md" tone="accent" confirmLabel="اعتمده" align="start"
+              disabled={!!busy || !checklistDone} title="اعتماد الدرس؟" onConfirm={() => decide('approved')}
+              description={pending.length ? `لديك ${notesWord(pending.length)} لم تُرسل، والاعتماد يتجاهلها.` : 'يُعتمد معه ما فيه من أسئلة وبطاقات، ويصبح جاهزاً للنشر.'}>
+              {busy === 'approved' ? 'جارٍ…' : 'اعتمده'}
+            </ConfirmButton>
+          )}
           <ConfirmButton variant="secondary" size="md" tone="accent" confirmLabel="رجّعه" align="start"
             disabled={!!busy || !pending.length} title={`إعادة الدرس إلى ${who}؟`} onConfirm={() => decide('draft')}
             description="يعود مسودة، وتظهر كل ملاحظة في مكانها من محرره. يردّ عليها أو يعالجها، ولا يعيد الإرسال قبل أن تُحسم كلها."
             icon={Undo2}>
             {busy === 'draft' ? 'جارٍ…' : pending.length ? `رجّعه لـ${who} مع ${notesWord(pending.length)}` : 'رجّعه (أضف ملاحظة أولاً)'}
           </ConfirmButton>
-          {!checklistDone && <span className="t-caption text-fg-subtle">أكمل قائمة المراجعة قبل الاعتماد.</span>}
+          {!walked && (
+            <span className="t-caption text-fg-subtle">
+              لم تكمل المشي بعد، فلا اعتماد الآن.{onWalk && <> <button type="button" className="text-fg-accent hover:underline" onClick={onWalk}>أكمل المشي</button></>}
+            </span>
+          )}
+          {walked && !checklistDone && <span className="t-caption text-fg-subtle">أكمل قائمة المراجعة قبل الاعتماد.</span>}
         </div>
       </div>
     </Card>
