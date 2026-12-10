@@ -45,7 +45,7 @@ export default function CompareAnswer({ question, onChange }) {
               className={input} placeholder={model.item2Label || 'الثاني'} aria-label={`إجابة الثاني في الوجه ${i + 1}`} />
             <button type="button" onClick={() => change({ ...model, rows: model.rows.filter((_, j) => j !== i) })}
               disabled={model.rows.length === 1} title="حذف الوجه" aria-label="حذف الوجه"
-              className="rounded-lg p-2 text-fg-subtle transition-colors hover:bg-red-900/20 hover:text-red-400 disabled:opacity-30">×</button>
+              className="rounded-lg p-2 text-fg-subtle transition-colors hover:bg-danger-surface hover:text-danger disabled:opacity-30">×</button>
           </div>
         ))}
       </div>
@@ -56,7 +56,7 @@ export default function CompareAnswer({ question, onChange }) {
       </button>
 
       <p className="t-caption text-fg-subtle font-arabic">يخلط التطبيق الإجابات، ويضع الطالب كل واحدة تحت صاحبها.</p>
-      {issues.map((m) => <p key={m} className="t-caption text-amber-500 font-arabic">{m}</p>)}
+      {issues.map((m) => <p key={m} className="t-caption text-warn font-arabic">{m}</p>)}
     </div>
   );
 }
