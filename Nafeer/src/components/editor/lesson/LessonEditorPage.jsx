@@ -7,7 +7,7 @@ import { useAtlasSync }    from '@/hooks/useAtlasSync';
 import { useSubjectFeedItems } from '@/hooks/useSubjectFeedItems';
 import { getLessonStatus, STATUS_CONFIG } from '@/lib/LessonStatus';
 import SectionEditor        from '@/components/editor/lesson/SectionEditor';
-import LessonQuestionsPanel from '@/components/editor/lesson/LessonQuestionsPanel';
+import LessonQuestionsPanel, { shortType } from '@/components/editor/lesson/LessonQuestionsPanel';
 import LessonFeedPanel      from '@/components/editor/lesson/LessonFeedPanel';
 import LessonHeader         from '@/components/editor/lesson/LessonHeader';
 import LessonPreviewModal, { LessonPhone } from '@/components/editor/lesson/LessonPreviewModal';
@@ -18,13 +18,11 @@ import LessonNotesDrawer    from '@/components/editor/lesson/LessonNotesDrawer';
 import LessonHistoryDrawer  from '@/components/editor/lesson/LessonHistoryDrawer';
 import LinkVariationModal, { VARIATION_CONFIG } from '@/components/editor/lesson/LinkVariationModal';
 import {
-  CircleDot,
   Clock3,
   FileText,
   Link2,
   NotebookPen,
   Smartphone,
-  Target,
   TriangleAlert,
   CloudOff,
   Settings2,
@@ -45,7 +43,8 @@ import { useOnline } from '@/hooks/useOnline';
 import UndoToast from '@/components/editor/shared/UndoToast';
 import EditorPage from '@/components/editor/layout/EditorPage';
 import { NAV_BY_ID, lessonHref } from '@/components/editor/layout/nav';
-import { Badge, Button, Card as UiCard, Drawer, EmptyState, Field as UiField, IconButton, Input, Segmented, TabPanel, Textarea } from '@/components/ui';
+import { Badge, Button, Card as UiCard, Drawer, EmptyState, Field as UiField, IconButton, Input, Segmented, TabPanel, Textarea, cx } from '@/components/ui';
+import { NOUNS } from '@/lib/arCount';
 import { arCount, changesLabel as changesLabelShort, formatNumber } from '@/lib/format';
 import { SECTION_KIND_CONFIG } from '@/shared/constants';
 import { rememberLessonOpened } from '@/lib/lessonReadiness';
@@ -1003,55 +1002,61 @@ function StepQuestions({ lessonId, unitId, subjectId, lessonSections, lessonBloc
     sectionWithRecall(lessonBlocks.filter((b) => b.sectionId === s.id), lessonQuestions, s.id)
       .filter((step) => step.kind === 'recall')
       .map((step) => ({ question: step.question, section: s, anchor: step.placed ? step.block.id : step.question.id, placed: step.placed })));
-  const checkpoints = lessonQuestions.filter(q =>  q.isCheckpoint);
-  const standalone  = lessonQuestions.filter(q => !q.isCheckpoint);
-  const sectionsWithCheckpoint = new Set(placedCheckpoints.map((c) => c.section.id)).size;
+  const isMultiPart = new Set(sectionsInOrder.map((s) => s.partIndex ?? 0)).size > 1;
+  const sectionLabel = (s) => (isMultiPart ? `الجزء ${PART_NAMES_AR[s.partIndex ?? 0] || ((s.partIndex ?? 0) + 1)} · ${s.title || 'بلا عنوان'}` : (s.title || 'بلا عنوان'));
+  const standalone = lessonQuestions.filter((q) => !q.isCheckpoint);
+  // A checkpoint needs attention when the app cannot ask it as it is, when no
+  // block places it, or when it has no explanation for the student.
+  const stateOf = ({ question: q, placed }) => {
+    const issues = checkpointIssues(q);
+    if (issues.length) return { note: issues[0], all: issues, action: 'أكملها', warn: true };
+    if (!placed) return { note: 'لم تُوضع — تظهر آخر القسم', action: 'ضعها', warn: true };
+    if (!String(q.explanation ?? '').trim()) return { note: 'ينقصها الشرح', action: 'أكملها', warn: true };
+    return { note: null, action: 'في المحتوى', warn: false };
+  };
+  const attention = placedCheckpoints.filter((c) => stateOf(c).warn).length;
+
   return (
-    <div className="space-y-4 max-w-2xl">
-      <div className="pb-1">
-        <h2 className="text-base font-semibold text-sand-200 font-arabic">الأسئلة</h2>
-        <p className="text-sm text-ink-400 font-arabic mt-0.5">
-          نقاط التحقق تُضاف من داخل أقسام المحتوى · أسئلة التدريب تُضاف هنا
-        </p>
-      </div>
-      <Card>
-        <CardHeader icon={<CircleDot size={13} strokeWidth={1.9} />} title="نظرة عامة" />
-        <div className="p-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <StatCard
-              label="نقاط تحقق"
-              sublabel="مدمجة في الأقسام"
-              value={checkpoints.length}
-              note={lessonSections.length > 0 ? `في ${sectionsWithCheckpoint} من ${lessonSections.length} ${lessonSections.length === 1 ? 'قسم' : 'أقسام'}` : null}
-            />
-            <StatCard label="أسئلة تدريب" sublabel="بنك أسئلة الدرس" value={standalone.length} />
-          </div>
-          {placedCheckpoints.length > 0 && (
-            <div className="mt-4 space-y-1.5">
-              {placedCheckpoints.map(({ question: q, section, anchor, placed }) => {
-                const issues = checkpointIssues(q);
+    <div className="flex flex-col gap-5 max-w-3xl">
+      <section aria-labelledby="lesson-checkpoints-title" className="rounded-card border border-line bg-raised overflow-hidden">
+        <div className="flex flex-col gap-0.5 px-4 py-3.5">
+          <h3 id="lesson-checkpoints-title" className="t-title text-fg-strong">
+            نقاط التحقق — داخل الدرس
+            {placedCheckpoints.length > 0 && <span className="t-label text-fg-muted ms-2">{arCount(placedCheckpoints.length, NOUNS.question)}</span>}
+            {attention > 0 && <span className="t-label text-warn ms-2">· {attention} تحتاج انتباهاً</span>}
+          </h3>
+          <span className="t-caption text-fg-subtle">يجيب عنها الطالب أثناء القراءة، في مكانها من القسم. تُضاف وتُعدَّل من المحتوى.</span>
+        </div>
+        {sectionsInOrder.length === 0 ? (
+          <p className="px-4 py-4 border-t border-line t-label text-fg-subtle">لا أقسام في الدرس بعد. اكتب المحتوى أولاً، ثم أضف نقاط التحقق في أماكنها.</p>
+        ) : sectionsInOrder.map((s) => {
+          const here = placedCheckpoints.filter((c) => c.section.id === s.id);
+          return (
+            <div key={s.id}>
+              <div className="px-4 py-1.5 bg-sunken border-t border-line t-caption text-fg-subtle truncate">{sectionLabel(s)}</div>
+              {here.length === 0 ? (
+                <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 border-t border-line">
+                  <span className="flex-1 t-label text-fg-subtle">لا نقطة تحقق في هذا القسم</span>
+                  <button type="button" onClick={() => onJump?.(s.id)} className="t-label text-fg-accent hover:underline">+ أضف من المحتوى</button>
+                </div>
+              ) : here.map((c) => {
+                const st = stateOf(c);
                 return (
-                  <button key={q.id} type="button" onClick={() => onJump?.(anchor)}
-                    title={issues.length ? issues.join(' · ') : 'افتح مكانها في المحتوى'}
-                    className={`w-full text-start flex items-center gap-2 text-xs font-arabic px-3 py-1.5 rounded-lg border transition-colors hover:bg-hover touch-target ${issues.length ? 'border-warn-border bg-warn-surface text-warn' : 'bg-amber-950/15 border-amber-900/25 text-ink-400'}`}>
-                    <CircleDot size={12} strokeWidth={1.9} className="shrink-0 text-amber-600/70" />
-                    <span className="flex-1 truncate">{q.textAr || 'بلا نص'}</span>
-                    {!placed && <span className="shrink-0 text-ink-600">نهاية القسم</span>}
-                    <span className="text-ink-600 truncate max-w-[120px]">{section.title}</span>
-                  </button>
+                  <div key={c.question.id} className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 border-t border-line', st.warn && 'bg-warn-surface')}>
+                    <span className={cx('shrink-0 h-6 px-2 inline-flex items-center rounded-chip border t-caption',
+                      st.warn ? 'border-warn-border text-warn' : 'border-line-strong text-fg-muted')}>{shortType(c.question.type)}</span>
+                    <span className="flex-[1_1_16rem] min-w-0 t-ui text-fg truncate">{c.question.textAr || 'بلا نص'}</span>
+                    {st.note && <span className="t-caption text-warn" title={st.all?.join(' · ')}>{st.note}</span>}
+                    <button type="button" onClick={() => onJump?.(c.anchor)} className="t-label text-fg-accent hover:underline whitespace-nowrap">
+                      {st.action} ←
+                    </button>
+                  </div>
                 );
               })}
             </div>
-          )}
-          {lessonQuestions.length === 0 && (
-            <div className="mt-4 py-6 text-center border border-dashed border-ink-800/50 rounded-xl">
-              <Target size={30} strokeWidth={1.6} className="mx-auto mb-2 text-ink-500" />
-              <p className="text-sm text-ink-400 font-arabic">لا توجد أسئلة مرتبطة بهذا الدرس</p>
-              <p className="text-xs text-ink-600 font-arabic mt-1">أضف نقاط تحقق من تبويب المحتوى</p>
-            </div>
-          )}
-        </div>
-      </Card>
+          );
+        })}
+      </section>
       <LessonQuestionsPanel lessonId={lessonId} unitId={unitId} subjectId={subjectId} onOpenGlobal={onOpenGlobal} />
       <StepFooter onPrev={onPrev} onNext={onNext} prevLabel="→ المحتوى" nextLabel="التغذية ←" />
     </div>
@@ -1258,16 +1263,6 @@ function CardHeader({ icon, title, hint }) {
       <span className="text-sand-700 text-xs">{icon}</span>
       <h3 className="text-sm font-semibold text-sand-300 font-arabic">{title}</h3>
       {hint && <span className="text-sm text-ink-500 font-arabic mr-auto">{hint}</span>}
-    </div>
-  );
-}
-
-function StatCard({ label, sublabel, value, note }) {
-  return (
-    <div className="bg-ink-800/30 rounded-xl border border-ink-800/70 p-4 text-center">
-      <p className="text-2xl font-mono text-sand-400 leading-none">{value}</p>
-      <p className="text-sm text-ink-400 font-arabic mt-1.5">{label}</p>
-      <p className="text-sm text-ink-500 font-arabic mt-0.5">{note || sublabel}</p>
     </div>
   );
 }
