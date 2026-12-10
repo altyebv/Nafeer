@@ -330,7 +330,7 @@ The logic lives in [`deltaEngine.js`](Nafeer/src/lib/deltaEngine.js), [`publishS
 <br/>
 
 - **Publish, don't serve.** The app never reads the editing database. It costs an explicit publish step and buys an app that works whatever state the CMS is in.
-- **One catalogue, permanent IDs.** [`curriculum.js`](Nafeer/src/shared/curriculum.js) defines every subject, unit and lesson slot. IDs like `GEOGRAPHY_U1_L1` never change, so retitling a lesson cannot break a student's progress.
+- **The book is the source, IDs are permanent.** [`curriculum.js`](Nafeer/src/shared/curriculum.js) lists the subjects; each subject's units and lessons come from its textbook's table of contents ([`scripts/toc`](Nafeer/scripts/toc)). IDs like `GEOGRAPHY_U1_L1` never change and a number is never reused, so retitling or deleting a lesson cannot move a student's progress onto another one.
 - **Content types are a contract.** [`constants.js`](Nafeer/src/shared/constants.js) mirrors the app's own type definitions and the editor's menus are generated from it.
 - **One versioning rule for everything.** A single function bumps versions for every content type. It is also where "editing approved content returns it to draft" is enforced, so a new feature cannot forget it.
 - **Credit never slows down writing.** Contribution counters update in the background and are allowed to fail quietly.
@@ -429,6 +429,8 @@ The site runs at `http://localhost:3000`. Open `http://localhost:3000/dev/login`
 
 For a production database, `npm run seed` creates only the default roles and the first admin.
 
+To lay out a subject from its textbook, write its table of contents to `Nafeer/scripts/toc/<SUBJECT_ID>.txt` (see any file there) and run `npm run toc:import -- <SUBJECT_ID>` (`toc:import:prod` for the live database). It prints the plan and changes nothing until `--apply`. Lessons arrive as drafts, existing placeholders are renamed in place, and nothing with content is deleted.
+
 Run the tests (Vitest; no database needed):
 
 ```bash
@@ -454,7 +456,7 @@ In production, set `CRON_SECRET` in Vercel. Vercel sends it with each scheduled 
 | [`Nafeer/src/shared`](Nafeer/src/shared) | The curriculum catalogue and content types shared with the app |
 | [`Nafeer/src/components`](Nafeer/src/components) | The interface: `ui/` is the design system, `editor/` the editor |
 | [`Nafeer/tests`](Nafeer/tests) | The test suite |
-| [`Nafeer/scripts`](Nafeer/scripts) | Seeding and one-off maintenance |
+| [`Nafeer/scripts`](Nafeer/scripts) | Seeding, one-off maintenance, and the textbook contents each subject is laid out from (`toc/`) |
 | [`docs/team-leads.md`](docs/team-leads.md) | Roles, permissions and safeguards: the full design, with what was built in each phase |
 | [`docs/dev-database.md`](docs/dev-database.md) | The development database and test accounts |
 | [`docs/design-system.md`](docs/design-system.md) | The visual design system |
