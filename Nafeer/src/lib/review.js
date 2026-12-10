@@ -9,8 +9,12 @@
 //                       + one review comment per point, each anchored to where
 //                         it applies (the lesson, its details, a section, a
 //                         block, a question or a feed card)
-//   contributor fixes   resolves each comment (a note's `resolved` flag)
-//   contributor resends allowed only once every comment of the round is resolved
+//   contributor fixes   marks each comment fixed, or replies to it
+//   reviewer answers    replies, drops a comment, reopens one, or hands a
+//                       disputed one to the platform owner
+//   contributor resends allowed only once no comment of the round is open
+//
+// A note's `state` is open, fixed or dropped (docs/review-conversation.md R0).
 //
 // `status` itself keeps its four values, so nothing downstream — the Android
 // export, the review queue, the version history — has to learn a new one.
@@ -20,6 +24,10 @@ export const ANCHOR_KINDS = ['lesson', 'meta', 'section', 'block', 'question', '
 
 export const MAX_RETURN_COMMENTS = 20;
 export const MAX_COMMENT_LENGTH  = 1000;
+export const MAX_REPLIES        = 20;
+export const MAX_REPLY_LENGTH   = 1000;
+
+export const NOTE_STATES = ['open', 'fixed', 'dropped'];
 
 export class ReviewError extends Error {
   constructor(message, code = 'INVALID') {
@@ -69,7 +77,7 @@ export function validateReturnComments(comments, owned) {
 export function openReviewComments(lesson) {
   const round = lesson?.reviewState?.round || 0;
   return (lesson?.notes || []).filter(
-    (n) => n.noteType === 'review_feedback' && !n.resolved && (n.round ?? 0) === round && round > 0,
+    (n) => n.noteType === 'review_feedback' && noteState(n) === 'open' && (n.round ?? 0) === round && round > 0,
   );
 }
 
@@ -86,5 +94,83 @@ export function assertCanSubmit(lesson) {
     );
     err.open = open.length;
     throw err;
+  }
+}
+
+// ─── The conversation on a note (docs/review-conversation.md R0) ─────────────
+
+/** A note's state; a note saved without one is open. */
+export const noteState = (note) => (NOTE_STATES.includes(note?.state) ? note.state : 'open');
+
+/** A reply's text, trimmed and checked. Throws ReviewError. */
+export function validateReply(text, replies = []) {
+  const clean = typeof text === 'string' ? text.trim() : '';
+  if (!clean) throw new ReviewError('الرد فارغ');
+  if (clean.length > MAX_REPLY_LENGTH) throw new ReviewError(`الرد طويل جداً (الحد ${MAX_REPLY_LENGTH} حرف)`);
+  if ((replies?.length || 0) >= MAX_REPLIES) throw new ReviewError(`بلغت هذه الملاحظة حد الردود (${MAX_REPLIES})`);
+  return clean;
+}
+
+/**
+ * Who may do what to a note. `side` is the one acting:
+ *   'author'   — someone who may edit the lesson (requireContentAccess)
+ *   'reviewer' — a lead of the subject reviewing it (never their own work)
+ *   'owner'    — the platform owner, who settles what a lead escalates
+ *
+ *   author:          fix, unfix (any note but a message); reply (review comments)
+ *   reviewer, owner: reply; drop and reopen (review comments of the current
+ *                    round); the reviewer alone escalates an open comment
+ *
+ * Returns the action's error message, or null when it is allowed.
+ */
+export const NOTE_ACTIONS = {
+  author:   ['fix', 'unfix', 'reply'],
+  reviewer: ['reply', 'drop', 'reopen', 'escalate'],
+  owner:    ['reply', 'drop', 'reopen'],
+};
+
+export function noteActionError(action, note, side, lesson) {
+  if (!NOTE_ACTIONS[side]?.includes(action)) return 'لا يمكنك هذا الإجراء على الملاحظة';
+  const state = noteState(note);
+  const review = note?.noteType === 'review_feedback';
+  const current = review && (note.round ?? 0) === (lesson?.reviewState?.round || 0);
+
+  switch (action) {
+    case 'fix':
+      if (note?.noteType === 'message') return 'الرسالة لا تُعالج';
+      return state === 'open' ? null : 'الملاحظة ليست مفتوحة';
+    case 'unfix':
+      return state === 'fixed' ? null : 'الملاحظة لم تُعالج بعد';
+    case 'reply':
+      if (!review) return 'الرد على ملاحظات المراجعة فقط';
+      return state === 'dropped' ? 'أُسقطت هذه الملاحظة' : null;
+    case 'drop':
+      if (!current) return 'تُسقط ملاحظات الجولة الحالية فقط';
+      return state === 'open' ? null : 'الملاحظة ليست مفتوحة';
+    case 'reopen':
+      if (!current) return 'يُعاد فتح ملاحظات الجولة الحالية فقط';
+      return state === 'open' ? 'الملاحظة مفتوحة أصلاً' : null;
+    case 'escalate':
+      if (!current) return 'تُرفع ملاحظات الجولة الحالية فقط';
+      if (state !== 'open') return 'الملاحظة ليست مفتوحة';
+      return note?.escalated?.at ? 'رُفعت للمالك من قبل' : null;
+    default:
+      return 'إجراء غير معروف';
+  }
+}
+
+/**
+ * The fields an allowed action sets on a note. `actor` is { name }.
+ * A reply is returned separately, to be pushed.
+ */
+export function noteActionChanges(action, actor, now = new Date()) {
+  const by = actor?.name || '';
+  switch (action) {
+    case 'fix':      return { state: 'fixed',   stateAt: now, stateByName: by };
+    case 'drop':     return { state: 'dropped', stateAt: now, stateByName: by };
+    case 'unfix':
+    case 'reopen':   return { state: 'open',    stateAt: now, stateByName: by };
+    case 'escalate': return { escalated: { at: now, byName: by } };
+    default:         return {};
   }
 }
