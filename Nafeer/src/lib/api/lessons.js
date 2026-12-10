@@ -9,7 +9,7 @@ import { applyVersionBump, initialChangelog } from '@/lib/models/versioning';
 import { VersionConflict, updateAtVersion, hasBaseVersion } from '@/lib/api/versionCheck';
 import { savePublishedCopy, dropPublishedCopy } from '@/lib/publishedCopy';
 import { trackStat } from '@/lib/trackStat';
-import { assertCanSubmit, ReviewError } from '@/lib/review';
+import { assertCanSubmit, ReviewError, noteActionError, noteActionChanges, validateReply } from '@/lib/review';
 import { hasMissingImage, MISSING_IMAGE } from '@/lib/imageRequests';
 import { approveLessonItems } from '@/lib/lessonItems';
 
@@ -256,7 +256,7 @@ export async function addLessonNote(contentId, { text, authorId, authorName, aut
     authorName: authorName || '',
     authorRole: authorRole || 'contributor',
     noteType:   noteType || 'comment',
-    resolved:   false,
+    state:      'open',
     createdAt:  new Date(),
   };
 
@@ -273,7 +273,8 @@ export async function addLessonNote(contentId, { text, authorId, authorName, aut
   return lesson.notes[lesson.notes.length - 1];
 }
 
-export async function updateLessonNote(contentId, noteId, updates, requesterId, requesterName = '') {
+// Only the note's author edits its text.
+export async function updateLessonNote(contentId, noteId, updates, requesterId) {
   await connectDB();
 
   const lesson = await Lesson.findOne({ contentId });
@@ -284,14 +285,45 @@ export async function updateLessonNote(contentId, noteId, updates, requesterId, 
 
   const isOwn = note.authorId && note.authorId.toString() === requesterId;
   if ('text' in updates && !isOwn) throw new Error('FORBIDDEN');
+  if ('text' in updates) note.text = updates.text.trim();
 
-  if ('resolved' in updates) {
-    note.resolved = updates.resolved;
-    // Who handled a review comment, and when — the reviewer sees it next round.
-    note.resolvedAt     = updates.resolved ? new Date() : null;
-    note.resolvedByName = updates.resolved ? requesterName : '';
+  await lesson.save();
+  return note.toObject();
+}
+
+/**
+ * Act on a note: fix, unfix, reply, drop, reopen or escalate
+ * (docs/review-conversation.md R0). Whether the action is allowed for `side`
+ * is decided by lib/review.js; the caller has already checked who `actor` is.
+ *
+ * @param side  'author' | 'reviewer' | 'owner'
+ * @param actor { id, name, role: 'contributor'|'lead'|'admin' }
+ * Returns the note, or null when the lesson or note does not exist.
+ * Throws ReviewError ('NOT_ALLOWED' or 'INVALID').
+ */
+export async function actOnLessonNote(contentId, noteId, action, { side, actor, text }) {
+  await connectDB();
+
+  const lesson = await Lesson.findOne({ contentId });
+  if (!lesson) return null;
+
+  const note = lesson.notes.id(noteId);
+  if (!note) return null;
+
+  const refusal = noteActionError(action, note, side, lesson);
+  if (refusal) throw new ReviewError(refusal, 'NOT_ALLOWED');
+
+  if (action === 'reply') {
+    note.replies.push({
+      authorId:   actor?.role === 'admin' ? null : actor?.id || null,
+      authorName: actor?.name || '',
+      authorRole: actor?.role || 'contributor',
+      text:       validateReply(text, note.replies),
+      at:         new Date(),
+    });
+  } else {
+    note.set(noteActionChanges(action, actor));
   }
-  if ('text' in updates)     note.text     = updates.text.trim();
 
   await lesson.save();
   return note.toObject();
