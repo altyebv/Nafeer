@@ -115,7 +115,7 @@ const states = [
       'reviewState.returnedByName': 'سارة القائدة',
       notes: [{
         text: 'المثال عن الهضاب يحتاج خريطة، والملخص أطول من اللازم.', authorId: id('dev_lead'),
-        authorName: 'سارة القائدة', authorRole: 'lead', noteType: 'review_feedback', resolved: false,
+        authorName: 'سارة القائدة', authorRole: 'lead', noteType: 'review_feedback', state: 'open',
         anchor: { kind: 'lesson', id: null, label: 'الدرس كله' }, round: 1, createdAt: new Date(now - DAY),
       }],
       notesCount: 1,
