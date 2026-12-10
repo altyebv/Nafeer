@@ -11,6 +11,8 @@ const actions = (n) => arCount(n, { one: 'إجراء واحد', two: 'إجراء
 const LABEL = {
   'lesson.approve':    'اعتمد',
   'lesson.return':     'أعاد مع ملاحظات',
+  'note.drop':         'أسقط ملاحظة',
+  'note.escalate':     'رفع ملاحظة للمالك',
   'lesson.assign':     'أسند درساً',
   'lesson.intervene':  'تدخّل في درس',
   'lesson.takeover':   'تولّى درساً',
