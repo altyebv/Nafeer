@@ -7,7 +7,11 @@ resend blocker that names who is waited on, escalated lessons in the owner's
 queue (`getEscalated`). R3: the walk (`components/review/ReviewWalk.jsx`,
 `lib/walk.js`): findings first, one screen per section with checkpoints
 played, questions, cards, then the decision; drafts per lesson and stamp in
-`localStorage`; no «اعتمده» until walked or skipped. Next: R4, changes.
+`localStorage`; no «اعتمده» until walked or skipped. R4: the review detail
+carries the edits since the last send or return (`edits`, `servedAt`); a walk
+of an earlier stamp is reconciled (`reconcileWalk`): changed screens lose
+their reaction and are marked «تغيّر»; round 2 walks the changed sections
+with «ما تغيّر هنا» قبل/بعد and asks «عولجت؟» per earlier note. Next: R5.
 Boards: the canvas «Nafeer UI pass», Lead page — «Reinvented A», «Reinvented B»
 and «B with A · hard cases».
 
@@ -178,6 +182,12 @@ dispute and one drop.
 - **Round 2 walks only what changed** since `reviewState.returnedAt`, with a
   قبل / بعد toggle from the history diffs, and asks «عولجت؟» for each earlier
   note (yes → fixed confirmed, no → reopen). «امشِ الدرس كاملاً» stays.
+- *As built:* «لا» does not reopen the old note — reopened, it would sit in a
+  round the resend gate no longer checks. It becomes a draft note of the new
+  round («لم تُعالج بعد: …») and holds the approval until the lesson goes
+  back. Question and card edits are not in `LessonHistory`, so a
+  changes-only walk leaves them to «امشِ الدرس كاملاً»; a change the history
+  cannot place (a checkpoint) marks every section.
 
 **Review gate:** edit a lesson in a second browser while walking it; a full
 round 2.
