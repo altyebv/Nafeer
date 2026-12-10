@@ -8,7 +8,7 @@ const NOW = new Date('2026-11-27T12:00:00Z');
 const daysAgo = (n) => new Date(NOW.getTime() - n * 86_400_000);
 
 const rows = (list) => {
-  const q = { select: () => q, sort: () => q, lean: async () => list };
+  const q = { select: () => q, sort: () => q, limit: () => q, lean: async () => list };
   return q;
 };
 
