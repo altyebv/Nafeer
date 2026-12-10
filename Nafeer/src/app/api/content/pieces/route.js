@@ -4,11 +4,10 @@ import { connectDB } from '@/lib/db';
 import { Piece } from '@/lib/models/Piece';
 import { initialChangelog } from '@/lib/models/versioning';
 import { normalizePiece, pieceToClient as toClient } from '@/lib/verse';
+import { generateId } from '@/lib/generateId';
 
 // ─── Memorization pieces of a subject ─────────────────────────────────────────
 // docs/contract.md §3. A piece is shown by VERSE blocks that name it.
-
-const generateId = () => `pc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
 // GET /api/content/pieces?subjectId=ARABIC
 export async function GET(request) {
@@ -41,7 +40,7 @@ export async function POST(request) {
     const piece = await Piece.create({
       ...value,
       order,
-      contentId: generateId(),
+      contentId: generateId('pc'),
       subjectId: body.subjectId,
       createdBy: actorId,
       changelog: initialChangelog(actorId),
