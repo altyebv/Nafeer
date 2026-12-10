@@ -21,7 +21,7 @@ import { ExternalLink, Plus, X } from 'lucide-react';
 
 const QUICK_TYPES = ['TRUE_FALSE', 'MCQ', 'FILL_BLANK', 'COMPARE', 'TABLE'];
 const SHORT = { TRUE_FALSE: 'صح / خطأ', MCQ: 'اختيار', FILL_BLANK: 'ملء فراغ', COMPARE: 'مقارنة', TABLE: 'جدول', SHORT_ANSWER: 'قصيرة', EXPLAIN: 'اشرح', MATCH: 'وصّل', ORDER: 'ترتيب', LIST: 'اذكر', FIGURE: 'من الشكل', IMAGE_MARKER: 'علامات' };
-const shortType = (t) => SHORT[t] || QUESTION_TYPE_CONFIG[t]?.label || t;
+export const shortType = (t) => SHORT[t] || QUESTION_TYPE_CONFIG[t]?.label || t;
 
 const freshDraft = (type, lessonId, unitId) =>
   draftForType({ ...emptyQuestion(), lessonId, unitId, isCheckpoint: false }, type, QUESTION_TYPE_CONFIG[type]);
