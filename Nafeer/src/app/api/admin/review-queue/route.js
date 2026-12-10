@@ -1,5 +1,5 @@
 import { verifyAdminToken } from '@/lib/adminAuth';
-import { getReviewQueue, approveOrReject, returnLesson } from '@/lib/api/reviewQueue';
+import { getReviewQueue, getEscalated, approveOrReject, returnLesson } from '@/lib/api/reviewQueue';
 import { ReviewError } from '@/lib/review';
 import { STALE_APPROVAL } from '@/lib/reviewStamp';
 import { after } from 'next/server';
@@ -35,16 +35,18 @@ const ok  = (data, extra = {}) => Response.json({ ok: true,  ...extra, data });
 const err = (msg, status = 400) => Response.json({ ok: false, error: msg }, { status });
 
 // GET /api/admin/review-queue?subjectId=PHYSICS
-// Returns all content items with status='review'. Admin only.
+// Returns all content items with status='review', and the returned lessons
+// with a note raised to the owner (`escalated`). Admin only.
 export async function GET(request) {
   try {
     const admin = await verifyAdminToken();
     if (!admin) return err('غير مصرح', 401);
 
     const subjectId = new URL(request.url).searchParams.get('subjectId') || null;
-    const queue = await getReviewQueue(subjectId);
+    const [queue, escalated] = await Promise.all([getReviewQueue(subjectId), getEscalated(subjectId)]);
+    const total = queue.total + escalated.length;
 
-    return ok({ ...queue, leadCover: await leadCoverFor(queue) }, { total: queue.total });
+    return ok({ ...queue, escalated, total, leadCover: await leadCoverFor(queue) }, { total });
   } catch (e) {
     console.error('[GET /api/admin/review-queue]', e);
     return err('خطأ في الخادم', 500);
