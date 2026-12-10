@@ -8,9 +8,9 @@ import { SUBJECTS_BY_ID, TRACK_CONFIG } from '@/shared/curriculum';
 import { lessonReadiness, isAutoTitle, recentLessons } from '@/lib/lessonReadiness';
 import { formatRelative } from '@/lib/format';
 import { lessonHref } from '@/components/editor/layout/nav';
-import { EmptyState, Input, Segmented, cx } from '@/components/ui';
+import { EmptyState, Input, cx } from '@/components/ui';
 import UnitCard from '@/components/editor/units/UnitCard';
-import LessonItem, { ViewerContext } from '@/components/editor/lesson/LessonItem';
+import { ViewerContext } from '@/components/editor/lesson/LessonItem';
 import { BOARD_STATES, lessonState } from '@/lib/board';
 import { waitingOwner } from './DashboardWaiting';
 import EditorPage from '@/components/editor/layout/EditorPage';
@@ -22,10 +22,10 @@ import EditorPage from '@/components/editor/layout/EditorPage';
 // Everything is computed from the stores the editor already loaded; the old
 // per-page coverage request is gone.
 
-// The board's states (lib/board.js), with «دروسي» for a member.
+// The board's states (lib/board.js), with «دروسي» first for a member (UI pass U2).
 const FILTERS = [
-  { id: 'all', label: 'الكل' },
   { id: 'mine', label: 'دروسي' },
+  { id: 'all', label: 'الكل' },
   ...BOARD_STATES,
   { id: 'untitled', label: 'عنوان تلقائي' },
 ];
@@ -62,7 +62,9 @@ export default function LessonsPage({ contributor = null }) {
   };
   const q = query.trim();
   const unitTitle = (l) => sortedUnits.find((u) => u.id === l.unitId)?.title || '';
-  const results = ordered.filter((l) => is(filter, l) && (!q || l.title?.includes(q) || unitTitle(l).includes(q)));
+  const shows = (l) => is(filter, l) && (!q || l.title?.includes(q) || unitTitle(l).includes(q));
+  const results = ordered.filter(shows);
+  const filtering = filter !== 'all' || !!q;
   const counts = Object.fromEntries(filters.map((f) => [f.id, ordered.filter((l) => is(f.id, l)).length]));
 
   if (!subject) {
@@ -144,14 +146,20 @@ export default function LessonsPage({ contributor = null }) {
             <Search size={15} className="absolute top-1/2 -translate-y-1/2 start-3 text-fg-subtle" aria-hidden="true" />
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث بعنوان الدرس أو الوحدة…" className="ps-9" />
           </label>
-          <Segmented label="تصفية حسب الحالة" size="sm" value={filter} onChange={setFilter}
-            className="overflow-x-auto" items={filters.map((f) => ({ ...f, label: `${f.label} · ${counts[f.id]}` }))} />
         </div>
+        {/* Chips that wrap (UI pass U2) — the segmented strip scrolled sideways
+            and hid half of its eight states. */}
+        <FilterChips items={filters} counts={counts} value={filter} onChange={setFilter} />
       </header>
 
       <ViewerContext.Provider value={{ me, name: contributor?.name || '' }}>
-      {filter === 'all' && !q ? (
-        <div className="space-y-6">
+      {/* A filter hides rows; the units stay, each saying how many it hid —
+          it used to swap to a flat list without units. */}
+      {filtering && !results.length ? (
+        <EmptyState title="لا دروس هنا" description={q ? `لا شيء يطابق «${q}» في هذا التصنيف.` : 'لا درس في هذه الحالة الآن.'} />
+      ) : (
+        <div className="space-y-4">
+          {filtering && <span className="t-caption text-fg-subtle">{results.length} درساً يطابق</span>}
           {(() => {
             let lastBookId = '__none__';
             return sortedUnits.map((unit, index) => {
@@ -160,24 +168,34 @@ export default function LessonsPage({ contributor = null }) {
               return (
                 <div key={unit.id}>
                   {showBook && <BookDivider title={unit.bookTitle || unit.bookId} />}
-                  <UnitCard unit={unit} index={index} />
+                  <UnitCard unit={unit} index={index} info={info} shows={filtering ? shows : null} />
                 </div>
               );
             });
           })()}
         </div>
-      ) : results.length ? (
-        <div className="flex flex-col gap-1 rounded-card border border-line bg-raised p-2">
-          <span className="px-3 py-1 t-caption text-fg-subtle">{results.length} درساً</span>
-          {results.map((l) => (
-            <LessonItem key={l.id} lesson={l} index={ordered.indexOf(l)} unitLabel={`الوحدة ${unitPos[l.unitId]}`} />
-          ))}
-        </div>
-      ) : (
-        <EmptyState title="لا دروس هنا" description={q ? `لا شيء يطابق «${q}» في هذا التصنيف.` : 'لا درس في هذه الحالة الآن.'} />
       )}
       </ViewerContext.Provider>
     </EditorPage>
+  );
+}
+
+// Single-choice chips that wrap onto a second line instead of scrolling.
+function FilterChips({ items, counts, value, onChange }) {
+  return (
+    <div role="radiogroup" aria-label="تصفية حسب الحالة" className="flex flex-wrap gap-2">
+      {items.map((f) => {
+        const on = f.id === value;
+        return (
+          <button key={f.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(f.id)}
+            className={cx('inline-flex items-center gap-1.5 h-8 px-3 rounded-chip border t-caption transition-colors touch-target',
+              on ? 'bg-accent-wash border-line-accent text-fg-accent' : 'border-line-strong text-fg hover:bg-hover',
+              !on && !counts[f.id] && 'text-fg-subtle')}>
+            {f.label}<span className="tabular-nums opacity-80">{counts[f.id]}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
