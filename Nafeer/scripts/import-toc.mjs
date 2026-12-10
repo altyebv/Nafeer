@@ -69,7 +69,9 @@ for (const [i, raw] of readFileSync(`scripts/toc/${subjectId}.txt`, 'utf8').spli
   else if (line.startsWith('### ')) { if (!unit) throw new Error(`line ${i + 1}: a chapter before any unit`); unit.groups.push(group = norm(line.slice(4))); }
   else if (line.startsWith('- ')) {
     if (!unit) throw new Error(`line ${i + 1}: a lesson before any unit`);
-    unit.lessons.push({ title: norm(line.slice(2)), groupTitle: group, groupNo: group ? unit.groups.length : null });
+    // `- Title [SUBJECT_U1_L4]` ties the lesson to an existing one and renames it.
+    const m = withId(line.slice(2));
+    unit.lessons.push({ title: norm(m[1]), bindTo: m[2] || null, groupTitle: group, groupNo: group ? unit.groups.length : null });
   } else throw new Error(`line ${i + 1}: not a unit, chapter or lesson: ${line}`);
 }
 
@@ -148,6 +150,17 @@ for (const u of toc) {
     if (l.groupTitle !== lastGroup) { if (l.groupTitle) console.log(`    · ${l.groupTitle}`); lastGroup = l.groupTitle; }
     // Same title in this unit first (books repeat «تمهيد»), then anywhere; each once.
     const free = (x) => !seenLessons.has(x.contentId) && key(x.title) === key(l.title);
+    if (l.bindTo) {
+      const tied = lessons.find((x) => x.contentId === l.bindTo);
+      if (!tied) throw new Error(`[${l.bindTo}] is not a lesson of ${subjectId}`);
+      seenLessons.add(tied.contentId);
+      if (norm(tied.title) === l.title) console.log(`    = ${tied.contentId}  ${l.title}  (already there)`);
+      else {
+        renames.push({ contentId: tied.contentId, from: tied.title, title: l.title, groupId: l.groupNo ? `G${l.groupNo}` : null, groupTitle: l.groupTitle });
+        console.log(`    ~ ${tied.contentId}  ${tied.title} → ${l.title}  (${tied.status})`);
+      }
+      continue;
+    }
     const found = lessons.find((x) => x.unitContentId === unitId && free(x)) || lessons.find(free);
     if (found) {
       seenLessons.add(found.contentId);
