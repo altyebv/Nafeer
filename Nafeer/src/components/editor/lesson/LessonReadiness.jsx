@@ -2,6 +2,7 @@
 import { Check, Circle, CircleCheck, Clock3, MessageSquareWarning, ArrowLeft } from 'lucide-react';
 import { Button, cx } from '@/components/ui';
 import { formatNumber, formatRelative } from '@/lib/format';
+import { noteState } from '@/lib/review';
 
 // ─── LessonReadiness ──────────────────────────────────────────────────────────
 // The lesson editor's readiness and review panel (DS2 step 2; canvas board
@@ -54,7 +55,7 @@ function ReviewBlock({ lesson, reviewState, comments, onJump, onResolve, resolvi
 
   if (!reviewState?.returned) return null;
 
-  const open = comments.filter((c) => !c.resolved).length;
+  const open = comments.filter((c) => noteState(c) === 'open').length;
   return (
     <section aria-labelledby="review-returned" className="flex flex-col gap-3 p-4 rounded-card bg-warn-surface border border-warn-border">
       <div className="flex items-start gap-2.5 text-warn">
@@ -77,8 +78,10 @@ function ReviewBlock({ lesson, reviewState, comments, onJump, onResolve, resolvi
         <ul className="flex flex-col gap-2">
           {comments.map((c) => {
             const where = c.anchor?.label || ANCHOR_FALLBACK[c.anchor?.kind || 'lesson'];
+            const state = noteState(c);
+            const done = state !== 'open';
             return (
-              <li key={c._id} className={cx('flex flex-col gap-2 p-3 rounded-control bg-sunken border border-line', c.resolved && 'opacity-70')}>
+              <li key={c._id} className={cx('flex flex-col gap-2 p-3 rounded-control bg-sunken border border-line', done && 'opacity-70')}>
                 <button
                   type="button"
                   onClick={() => onJump(ANCHOR_TAB[c.anchor?.kind || 'lesson'], c.anchor?.id)}
@@ -86,21 +89,23 @@ function ReviewBlock({ lesson, reviewState, comments, onJump, onResolve, resolvi
                 >
                   {where} <ArrowLeft size={12} strokeWidth={2} aria-hidden="true" />
                 </button>
-                <p className={cx('t-body text-fg leading-relaxed', c.resolved && 'line-through decoration-fg-subtle')}>{c.text}</p>
+                <p className={cx('t-body text-fg leading-relaxed', done && 'line-through decoration-fg-subtle')}>{c.text}</p>
                 <div className="flex items-center justify-between gap-2">
                   <span className="t-caption text-fg-subtle">
-                    {c.resolved ? `عالجها ${c.resolvedByName || ''} ${formatRelative(c.resolvedAt)}`.replace(/\s+/g, ' ') : ''}
+                    {done ? `${state === 'dropped' ? 'أسقطها' : 'عالجها'} ${c.stateByName || ''} ${formatRelative(c.stateAt)}`.replace(/\s+/g, ' ') : ''}
                   </span>
-                  <Button
-                    size="sm"
-                    variant={c.resolved ? 'ghost' : 'secondary'}
-                    icon={c.resolved ? undefined : Check}
-                    loading={resolvingId === c._id}
-                    aria-pressed={!!c.resolved}
-                    onClick={() => onResolve(c._id, !c.resolved)}
-                  >
-                    {c.resolved ? 'تراجع' : 'عولجت'}
-                  </Button>
+                  {state !== 'dropped' && (
+                    <Button
+                      size="sm"
+                      variant={done ? 'ghost' : 'secondary'}
+                      icon={done ? undefined : Check}
+                      loading={resolvingId === c._id}
+                      aria-pressed={done}
+                      onClick={() => onResolve(c._id, !done)}
+                    >
+                      {done ? 'تراجع' : 'عولجت'}
+                    </Button>
+                  )}
                 </div>
               </li>
             );
