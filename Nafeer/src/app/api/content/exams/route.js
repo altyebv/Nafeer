@@ -2,9 +2,7 @@ import { requireSubjectAccess, ok, err } from '@/lib/api/guard';
 import { ensureSystemSeedContributor } from '@/lib/SeedActor';
 import { getExamsForSubject, createExam } from '@/lib/api/questions';
 import { trackStat } from '@/lib/trackStat';
-
-const generateId = (prefix) =>
-  `${prefix}_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+import { generateId } from '@/lib/generateId';
 
 // GET /api/content/exams?subjectId=PHYSICS
 export async function GET(request) {
