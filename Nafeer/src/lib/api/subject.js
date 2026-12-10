@@ -8,6 +8,7 @@ import { lessonOwnerId } from '@/lib/credits';
 import { ownerDirectory } from '@/lib/lessonAccess';
 import { Section } from '@/lib/models/Section';
 import { ensureSystemSeedContributor } from '@/lib/SeedActor';
+import { nextUnitNumber, publishedIds } from '@/lib/curriculumIds';
 
 // ─── getSubject ───────────────────────────────────────────────────────────────
 export async function getSubject(subjectId) {
@@ -104,15 +105,16 @@ export async function openSubject(subjectId) {
 
 // ─── createUnit ───────────────────────────────────────────────────────────────
 // Adds a unit at the end of an opened subject, owned by system_seed. Its id is
-// `${subjectId}_U${order}`, and an order is never reused: after a delete the
-// next free number is taken. Throws a Mongo 11000 error on a race.
+// `${subjectId}_U${order}`, and an order is never reused, even after a delete
+// or once published (lib/curriculumIds.js). Throws a Mongo 11000 error on a race.
 export async function createUnit(subjectId, { title, targetLessons = null, description = null, bookId = null, bookTitle = null }) {
   await connectDB();
 
-  const existing = await Unit.find({ subjectId }).select('order contentId').lean();
-  const taken = new Set(existing.map((u) => u.contentId));
-  let order = existing.length + 1;
-  while (taken.has(`${subjectId}_U${order}`)) order += 1;
+  const [existing, published] = await Promise.all([
+    Unit.find({ subjectId }).select('contentId').lean(),
+    publishedIds(subjectId, 'UNIT'),
+  ]);
+  const order = nextUnitNumber(subjectId, existing.map((u) => u.contentId), published);
 
   const actorId = await ensureSystemSeedContributor();
   return Unit.create({
