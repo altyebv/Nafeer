@@ -68,7 +68,7 @@ export function lastEvent({ notes = [], reviewState = {}, status, reviewedAt = n
 const ENTITY = { section: 'قسماً', block: 'عنصراً', lesson: 'تفاصيل الدرس' };
 
 /** A text change worth showing before/after: the block's or section's words. */
-function wordsOf(diff) {
+export function wordsOf(diff) {
   for (const field of ['content', 'title', 'caption', 'summary']) {
     const d = diff?.[field];
     if (d && (typeof d.from === 'string' || typeof d.to === 'string')) {
