@@ -4,9 +4,7 @@ import {
   getTagsForSubject, createTag,
 } from '@/lib/api/concepts';
 import { connectDB } from '@/lib/db';
-
-const generateId = (prefix) =>
-  `${prefix}_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+import { generateId } from '@/lib/generateId';
 
 // ─── Collection ───────────────────────────────────────────────────────────────
 
