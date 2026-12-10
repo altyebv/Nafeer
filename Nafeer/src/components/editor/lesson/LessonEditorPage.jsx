@@ -11,6 +11,7 @@ import LessonQuestionsPanel, { shortType } from '@/components/editor/lesson/Less
 import LessonFeedPanel      from '@/components/editor/lesson/LessonFeedPanel';
 import LessonHeader         from '@/components/editor/lesson/LessonHeader';
 import LessonPreviewModal, { LessonPhone } from '@/components/editor/lesson/LessonPreviewModal';
+import QuestionPhone from '@/components/editor/lesson/QuestionPhone';
 import { MathNotationContext } from '@/components/editor/shared/MathNotationContext';
 import { getMathNotation }  from '@/shared/curriculum';
 import LessonReadiness, { SIXTHS } from '@/components/editor/lesson/LessonReadiness';
@@ -143,7 +144,9 @@ export default function LessonEditorPage({
       return !on;
     });
   };
-  const showPhone = livePreview && activeTab === 'body';
+  // The phone follows the content tab's outline, or the question picked on the questions tab.
+  const showPhone = livePreview && (activeTab === 'body' || activeTab === 'questions');
+  const [pickedQuestionId, setPickedQuestionId] = useState(null);
 
   const lesson         = lessons.find((l) => l.id === lessonId);
   // unitId used to arrive as a prop alongside lessonId; with a single-segment
@@ -456,7 +459,7 @@ export default function LessonEditorPage({
       {/* Content column + readiness panel. The panel sits beside the steps at
           xl and up, where there is room; below that a one-line bar opens it as
           a drawer (DS2 step 2, canvas board «الجاهزية والإرسال»). */}
-      <div className={`flex-1 w-full ${activeTab === 'body' ? (showPhone ? 'max-w-[90rem]' : 'max-w-[84rem]') : 'max-w-[68rem]'} mx-auto flex gap-8 px-4 sm:px-6`}>
+      <div className={`flex-1 w-full ${activeTab === 'body' || activeTab === 'questions' ? (showPhone ? 'max-w-[90rem]' : 'max-w-[84rem]') : 'max-w-[68rem]'} mx-auto flex gap-8 px-4 sm:px-6`}>
       <div className="flex-1 min-w-0 max-w-4xl mx-auto xl:mx-0 xl:max-w-none flex flex-col">
 
       {/* Notices sit in the content column, above the step — not in the sticky
@@ -557,6 +560,7 @@ export default function LessonEditorPage({
             lessonId={lessonId} unitId={unitId} subjectId={subjectId} lessonSections={lessonSections}
             lessonBlocks={lessonBlocks} lessonQuestions={lessonQuestions} onOpenGlobal={openGlobal}
             onJump={(id) => jumpTo('body', id)}
+            pickedId={pickedQuestionId} onPick={setPickedQuestionId}
             onPrev={() => setActiveTab('body')} onNext={() => setActiveTab('feed')}
           />
         </TabPanel>
@@ -576,12 +580,19 @@ export default function LessonEditorPage({
       <aside aria-label={showPhone ? 'معاينة حية' : 'جاهزية الدرس والمراجعة'}
         className={`hidden xl:block ${showPhone ? 'w-[22rem]' : 'w-80'} shrink-0 py-8`}>
         <div className="sticky top-32 flex flex-col gap-3">
-          {activeTab === 'body' && (
+          {(activeTab === 'body' || activeTab === 'questions') && (
             <Segmented size="sm" label="العمود الجانبي" value={showPhone ? 'phone' : 'readiness'}
               onChange={(v) => { if ((v === 'phone') !== showPhone) toggleLivePreview(); }}
               items={[{ id: 'readiness', label: 'الجاهزية' }, { id: 'phone', label: 'الهاتف' }]} />
           )}
-          {showPhone ? (
+          {showPhone && activeTab === 'questions' ? (
+            <>
+              <span className="t-caption text-fg-subtle">كما يراه الطالب في بشير · يتبع السؤال الذي تختاره</span>
+              <QuestionPhone lesson={lesson} height="calc(100dvh - 13rem)"
+                question={lessonQuestions.find((q) => q.id === pickedQuestionId)
+                  || lessonQuestions.find((q) => q.isCheckpoint) || lessonQuestions[0] || null} />
+            </>
+          ) : showPhone ? (
             <>
               <span className="t-caption text-fg-subtle">كما يراه الطالب في بشير · يتبع ما تختاره في المخطط</span>
               <LessonPhone lesson={lesson} sections={lessonSections} blocks={lessonBlocks} questions={lessonQuestions}
@@ -994,7 +1005,8 @@ function StepBody({ lesson, lessonSections, lessonBlocks, subjectId, lessonId, u
 }
 
 // ─── Step 3: Questions ────────────────────────────────────────────────────────
-function StepQuestions({ lessonId, unitId, subjectId, lessonSections, lessonBlocks = [], lessonQuestions, onOpenGlobal, onJump, onPrev, onNext }) {
+function StepQuestions({ lessonId, unitId, subjectId, lessonSections, lessonBlocks = [], lessonQuestions, onOpenGlobal, onJump, pickedId = null, onPick, onPrev, onNext }) {
+  const [filter, setFilter] = useState('all');
   // Checkpoints in the order the student meets them, each with where it is asked
   // (lib/checkpoints.js): its block, or the end of its section when no block places it.
   const sectionsInOrder = [...lessonSections].sort((a, b) => (a.partIndex ?? 0) - (b.partIndex ?? 0) || a.order - b.order);
@@ -1002,9 +1014,14 @@ function StepQuestions({ lessonId, unitId, subjectId, lessonSections, lessonBloc
     sectionWithRecall(lessonBlocks.filter((b) => b.sectionId === s.id), lessonQuestions, s.id)
       .filter((step) => step.kind === 'recall')
       .map((step) => ({ question: step.question, section: s, anchor: step.placed ? step.block.id : step.question.id, placed: step.placed })));
+  // A checkpoint tied to no section of this lesson is never asked: it gets its own group.
+  const loose = lessonQuestions
+    .filter((q) => q.isCheckpoint && !placedCheckpoints.some((c) => c.question.id === q.id))
+    .map((q) => ({ question: q, section: null, anchor: q.id, placed: false }));
+  const allCheckpoints = [...placedCheckpoints, ...loose];
   const isMultiPart = new Set(sectionsInOrder.map((s) => s.partIndex ?? 0)).size > 1;
   const sectionLabel = (s) => (isMultiPart ? `الجزء ${PART_NAMES_AR[s.partIndex ?? 0] || ((s.partIndex ?? 0) + 1)} · ${s.title || 'بلا عنوان'}` : (s.title || 'بلا عنوان'));
-  const standalone = lessonQuestions.filter((q) => !q.isCheckpoint);
+  const practice = lessonQuestions.filter((q) => !q.isCheckpoint);
   // A checkpoint needs attention when the app cannot ask it as it is, when no
   // block places it, or when it has no explanation for the student.
   const stateOf = ({ question: q, placed }) => {
@@ -1014,51 +1031,98 @@ function StepQuestions({ lessonId, unitId, subjectId, lessonSections, lessonBloc
     if (!String(q.explanation ?? '').trim()) return { note: 'ينقصها الشرح', action: 'أكملها', warn: true };
     return { note: null, action: 'في المحتوى', warn: false };
   };
-  const attention = placedCheckpoints.filter((c) => stateOf(c).warn).length;
+  const attention = allCheckpoints.filter((c) => stateOf(c).warn).length;
+
+  const FILTERS = [
+    { id: 'all',         label: 'الكل',           n: allCheckpoints.length + practice.length },
+    { id: 'checkpoints', label: 'نقاط التحقق',    n: allCheckpoints.length },
+    { id: 'practice',    label: 'أسئلة التدريب',  n: practice.length },
+    { id: 'attention',   label: 'تحتاج انتباهاً', n: attention, warn: true },
+  ];
+  const showCheckpoints = filter !== 'practice';
+  const onlyWarn = filter === 'attention';
+
+  const row = (c) => {
+    const st = stateOf(c);
+    const picked = pickedId === c.question.id;
+    return (
+      <div key={c.question.id} className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 border-t border-line',
+        picked ? 'bg-accent-wash' : st.warn && 'bg-warn-surface')}>
+        <span className={cx('shrink-0 h-6 px-2 inline-flex items-center rounded-chip border t-caption',
+          st.warn ? 'border-warn-border text-warn' : 'border-line-strong text-fg-muted')}>{shortType(c.question.type)}</span>
+        <button type="button" aria-pressed={picked} onClick={() => onPick?.(c.question.id)} title="اعرضه في الهاتف"
+          className="flex-[1_1_16rem] min-w-0 t-ui text-fg truncate text-start hover:text-fg-strong">
+          {c.question.textAr || 'بلا نص'}
+        </button>
+        {st.note && <span className="t-caption text-warn" title={st.all?.join(' · ')}>{st.note}</span>}
+        <button type="button" onClick={() => onJump?.(c.anchor)} className="t-label text-fg-accent hover:underline whitespace-nowrap">
+          {st.action} ←
+        </button>
+      </div>
+    );
+  };
+
+  const groups = [
+    ...sectionsInOrder.map((s) => ({ key: s.id, label: sectionLabel(s), section: s, items: placedCheckpoints.filter((c) => c.section.id === s.id) })),
+    ...(loose.length ? [{ key: 'loose', label: 'بلا قسم — لن تظهر في الدرس', section: null, items: loose }] : []),
+  ].map((g) => ({ ...g, items: onlyWarn ? g.items.filter((c) => stateOf(c).warn) : g.items }))
+    .filter((g) => !onlyWarn || g.items.length);
 
   return (
-    <div className="flex flex-col gap-5 max-w-3xl">
-      <section aria-labelledby="lesson-checkpoints-title" className="rounded-card border border-line bg-raised overflow-hidden">
-        <div className="flex flex-col gap-0.5 px-4 py-3.5">
-          <h3 id="lesson-checkpoints-title" className="t-title text-fg-strong">
-            نقاط التحقق — داخل الدرس
-            {placedCheckpoints.length > 0 && <span className="t-label text-fg-muted ms-2">{arCount(placedCheckpoints.length, NOUNS.question)}</span>}
-            {attention > 0 && <span className="t-label text-warn ms-2">· {attention} تحتاج انتباهاً</span>}
-          </h3>
-          <span className="t-caption text-fg-subtle">يجيب عنها الطالب أثناء القراءة، في مكانها من القسم. تُضاف وتُعدَّل من المحتوى.</span>
+    <div className="flex flex-col lg:flex-row lg:items-start gap-5 lg:gap-7">
+      <nav aria-label="تصفية أسئلة الدرس" className="lg:w-48 shrink-0 lg:sticky lg:top-32 flex flex-col gap-1.5">
+        <span className="hidden lg:block t-caption text-fg-subtle px-2.5 pb-1">أسئلة هذا الدرس</span>
+        <div role="radiogroup" aria-label="أسئلة هذا الدرس" className="flex flex-wrap lg:flex-col gap-1">
+          {FILTERS.map((f) => {
+            const on = filter === f.id;
+            if (f.id === 'attention' && !f.n && !on) return null;
+            return (
+              <button key={f.id} type="button" role="radio" aria-checked={on} onClick={() => setFilter(f.id)}
+                className={cx('flex items-center justify-between gap-3 h-9 px-2.5 rounded-control t-label transition-colors',
+                  'border lg:border-0',
+                  on ? 'bg-accent-wash text-fg-accent border-line-accent' : cx('border-line-strong hover:bg-hover', f.warn ? 'text-warn' : 'text-fg'))}>
+                <span>{f.label}</span>
+                <span className={cx('t-caption tabular-nums', on ? '' : f.warn ? 'text-warn' : 'text-fg-subtle')}>{f.n}</span>
+              </button>
+            );
+          })}
         </div>
-        {sectionsInOrder.length === 0 ? (
-          <p className="px-4 py-4 border-t border-line t-label text-fg-subtle">لا أقسام في الدرس بعد. اكتب المحتوى أولاً، ثم أضف نقاط التحقق في أماكنها.</p>
-        ) : sectionsInOrder.map((s) => {
-          const here = placedCheckpoints.filter((c) => c.section.id === s.id);
-          return (
-            <div key={s.id}>
-              <div className="px-4 py-1.5 bg-sunken border-t border-line t-caption text-fg-subtle truncate">{sectionLabel(s)}</div>
-              {here.length === 0 ? (
-                <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 border-t border-line">
-                  <span className="flex-1 t-label text-fg-subtle">لا نقطة تحقق في هذا القسم</span>
-                  <button type="button" onClick={() => onJump?.(s.id)} className="t-label text-fg-accent hover:underline">+ أضف من المحتوى</button>
-                </div>
-              ) : here.map((c) => {
-                const st = stateOf(c);
-                return (
-                  <div key={c.question.id} className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 border-t border-line', st.warn && 'bg-warn-surface')}>
-                    <span className={cx('shrink-0 h-6 px-2 inline-flex items-center rounded-chip border t-caption',
-                      st.warn ? 'border-warn-border text-warn' : 'border-line-strong text-fg-muted')}>{shortType(c.question.type)}</span>
-                    <span className="flex-[1_1_16rem] min-w-0 t-ui text-fg truncate">{c.question.textAr || 'بلا نص'}</span>
-                    {st.note && <span className="t-caption text-warn" title={st.all?.join(' · ')}>{st.note}</span>}
-                    <button type="button" onClick={() => onJump?.(c.anchor)} className="t-label text-fg-accent hover:underline whitespace-nowrap">
-                      {st.action} ←
-                    </button>
-                  </div>
-                );
-              })}
+      </nav>
+
+      <div className="flex-1 min-w-0 flex flex-col gap-5 max-w-3xl">
+        {showCheckpoints && (
+          <section aria-labelledby="lesson-checkpoints-title" className="rounded-card border border-line bg-raised overflow-hidden">
+            <div className="flex flex-col gap-0.5 px-4 py-3.5">
+              <h3 id="lesson-checkpoints-title" className="t-title text-fg-strong">
+                نقاط التحقق — داخل الدرس
+                {allCheckpoints.length > 0 && <span className="t-label text-fg-muted ms-2">{arCount(allCheckpoints.length, NOUNS.question)}</span>}
+                {attention > 0 && !onlyWarn && <span className="t-label text-warn ms-2">· {attention} تحتاج انتباهاً</span>}
+              </h3>
+              <span className="t-caption text-fg-subtle">يجيب عنها الطالب أثناء القراءة، في مكانها من القسم. تُضاف وتُعدَّل من المحتوى.</span>
             </div>
-          );
-        })}
-      </section>
-      <LessonQuestionsPanel lessonId={lessonId} unitId={unitId} subjectId={subjectId} onOpenGlobal={onOpenGlobal} />
-      <StepFooter onPrev={onPrev} onNext={onNext} prevLabel="→ المحتوى" nextLabel="التغذية ←" />
+            {sectionsInOrder.length === 0 && !loose.length ? (
+              <p className="px-4 py-4 border-t border-line t-label text-fg-subtle">لا أقسام في الدرس بعد. اكتب المحتوى أولاً، ثم أضف نقاط التحقق في أماكنها.</p>
+            ) : onlyWarn && !groups.length ? (
+              <p className="px-4 py-4 border-t border-line t-label text-success">كل نقاط التحقق جاهزة.</p>
+            ) : groups.map((g) => (
+              <div key={g.key}>
+                <div className={cx('px-4 py-1.5 bg-sunken border-t border-line t-caption truncate', g.section ? 'text-fg-subtle' : 'text-warn')}>{g.label}</div>
+                {g.items.length === 0 ? (
+                  <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 border-t border-line">
+                    <span className="flex-1 t-label text-fg-subtle">لا نقطة تحقق في هذا القسم</span>
+                    <button type="button" onClick={() => onJump?.(g.section.id)} className="t-label text-fg-accent hover:underline">+ أضف من المحتوى</button>
+                  </div>
+                ) : g.items.map(row)}
+              </div>
+            ))}
+          </section>
+        )}
+        {(filter === 'all' || filter === 'practice') && (
+          <LessonQuestionsPanel lessonId={lessonId} unitId={unitId} subjectId={subjectId} onOpenGlobal={onOpenGlobal}
+            selectedId={pickedId} onSelect={onPick} />
+        )}
+        <StepFooter onPrev={onPrev} onNext={onNext} prevLabel="→ المحتوى" nextLabel="التغذية ←" />
+      </div>
     </div>
   );
 }
