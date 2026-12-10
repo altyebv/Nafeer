@@ -311,7 +311,24 @@ export default function LessonEditorPage({
       setResolvingId(null);
     }
   };
-  const openComments = lesson?.reviewState?.returned ? reviewComments.filter((c) => noteState(c) === 'open').length : 0;
+  // Answer a reviewer's comment without fixing it (docs/review-conversation.md
+  // R2): the note stays open, and the reviewer sees the answer in the thread.
+  const replyComment = async (noteId, text) => {
+    const res = await fetch(`/api/content/lessons/${lessonId}/notes/${noteId}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reply', text }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.ok) throw new Error(json.error || 'تعذّر إرسال الرد');
+    setReviewComments((list) => list.map((c) => (c._id === noteId ? { ...c, replies: json.data.replies } : c)));
+  };
+  const returned = !!lesson?.reviewState?.returned;
+  const openList = returned ? reviewComments.filter((c) => noteState(c) === 'open') : [];
+  const openComments = openList.length;
+  // Open notes the author answered last: waiting on the reviewer, not on them.
+  // An escalated one waits on the owner, whoever answered last.
+  const raisedToOwner = openList.filter((c) => c.escalated?.at).length;
+  const awaitingReviewer = openList.filter((c) => !c.escalated?.at && c.replies?.at(-1)?.authorRole === 'contributor').length + raisedToOwner;
+  const reviewerName = raisedToOwner && raisedToOwner === awaitingReviewer ? 'مالك المنصة' : lesson?.reviewState?.returnedByName;
 
   const handleSubmitForReview = async () => {
     if (!subjectId) return;
@@ -424,7 +441,7 @@ export default function LessonEditorPage({
   const readinessPanel = (
     <LessonReadiness
       lesson={lesson} reviewState={lesson.reviewState} comments={reviewComments}
-      onResolve={resolveComment} resolvingId={resolvingId}
+      onResolve={resolveComment} resolvingId={resolvingId} onReply={replyComment}
       checks={checklist} onJump={jumpTo}
       attribution={attribution} lessonIndex={lessonIndex} unitLessonCount={unitLessons.length}
       prevLesson={prevLesson} nextLesson={nextLesson} onNavigateLesson={goToLesson}
@@ -451,6 +468,7 @@ export default function LessonEditorPage({
         onVariations={() => setShowVariations(true)} variationsCount={variations.length}
         onSubmitForReview={handleSubmitForReview} onApprove={handleApprove}
         missing={checklist.filter((c) => !c.done)} openComments={openComments}
+        awaitingReviewer={awaitingReviewer} reviewerName={reviewerName}
         onJump={jumpTo} onShowComments={() => setShowReadiness(true)}
       />
 
