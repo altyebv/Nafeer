@@ -2,9 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { persistConfig } from './persistConfig';
 import { LESSON_FIELDS, mergeLesson, fromServerLesson } from '@/lib/editorSync';
-
-const generateId = (prefix) =>
-  `${prefix}_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+import { generateId } from '@/lib/generateId';
 
 // ─── subjectStore ─────────────────────────────────────────────────────────────
 // Owns: subject, units, lessons
