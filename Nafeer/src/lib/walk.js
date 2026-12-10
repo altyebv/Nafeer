@@ -1,0 +1,150 @@
+// ─── The review walk (docs/review-conversation.md R3) ─────────────────────────
+// The reviewer goes through a lesson as a student would, one screen at a time,
+// and reacts to each: تمام, عندي ملاحظة, or خطأ في المعلومة. Before the first
+// screen come the findings the phone hides; after the last, the checklist and
+// the decision. Notes taken on the way are drafts until the decision sends
+// them, kept in this browser only (one key per lesson and stamp), so a reload
+// loses nothing and costs no writes.
+//
+// Pure functions over the review detail (getLessonForReview); the screens are
+// components/review/ReviewWalk.jsx.
+
+import { INLINE_TYPES } from '@/lib/checkpoints';
+// As lib/imageRequests.js IMAGE_BLOCKS, which imports the models (server only).
+const IMAGE_BLOCKS = ['IMAGE', 'GIF', 'INTERACTIVE_IMAGE'];
+
+export const REACTIONS = {
+  ok:    'تمام',
+  note:  'عندي ملاحظة',
+  wrong: 'خطأ في المعلومة',
+};
+
+/** What a «خطأ في المعلومة» note starts with, so the author sees which kind it is. */
+export const WRONG_PREFIX = 'خطأ في المعلومة: ';
+
+// Anchors as the lesson reader labels them (components/review/LessonReview.jsx).
+export const anchors = {
+  lesson:   () => ({ kind: 'lesson', id: null, label: 'الدرس كله' }),
+  meta:     () => ({ kind: 'meta', id: null, label: 'التفاصيل' }),
+  section:  (s, si) => ({ kind: 'section', id: s.id, label: `القسم ${si + 1}: ${s.title}` }),
+  block:    (b, si, bi) => ({ kind: 'block', id: b.id, label: `القسم ${si + 1} · العنصر ${bi + 1}` }),
+  question: (q, i) => ({ kind: 'question', id: q.id, label: `السؤال ${i + 1}` }),
+  feed:     (f, i) => ({ kind: 'feed', id: f.id, label: `البطاقة ${i + 1}` }),
+};
+
+/**
+ * The screens, in order:
+ *   before      findings the phone hides
+ *   section     one per section, as the phone shows it, checkpoints played
+ *   questions   the practice questions, played
+ *   feed        the feed cards
+ *   checklist   the subject's checklist, then the decision
+ */
+export function walkSteps(lesson) {
+  const steps = [{ id: 'before', kind: 'before', title: 'قبل أن تبدأ', anchor: anchors.meta() }];
+  (lesson.sections || []).forEach((s, si) => {
+    steps.push({ id: `section:${s.id}`, kind: 'section', title: s.title || `القسم ${si + 1}`, section: s, index: si, anchor: anchors.section(s, si) });
+  });
+  if (lesson.questions?.length) steps.push({ id: 'questions', kind: 'questions', title: 'الأسئلة', anchor: anchors.lesson() });
+  if (lesson.feed?.length) steps.push({ id: 'feed', kind: 'feed', title: 'بطاقات التغذية', anchor: anchors.lesson() });
+  steps.push({ id: 'checklist', kind: 'checklist', title: 'القرار', anchor: anchors.lesson() });
+  return steps;
+}
+
+const blank = (v) => !String(v ?? '').trim();
+
+/**
+ * What the phone does not show, or what will not ship if the lesson is
+ * approved now. Each: { id, text, anchor, blocks } — `blocks` when an
+ * approval is refused until it is fixed (an image not uploaded).
+ */
+export function walkFindings(lesson) {
+  const out = [];
+  const add = (id, text, anchor, blocks = false) => out.push({ id, text, anchor, blocks });
+
+  if (blank(lesson.summary)) add('summary', 'الملخص فارغ', anchors.meta());
+  if (blank(lesson.hook)) add('hook', 'لا سؤال تحفيزياً في بداية الدرس', anchors.meta());
+  if (!lesson.sections?.length) add('no-sections', 'لا أقسام في الدرس', anchors.lesson());
+
+  (lesson.sections || []).forEach((s, si) => {
+    if (!s.blocks?.length) { add(`empty:${s.id}`, `قسم فارغ: ${s.title}`, anchors.section(s, si)); return; }
+    s.blocks.forEach((b, bi) => {
+      if (IMAGE_BLOCKS.includes(b.type) && blank(b.content)) {
+        add(`image:${b.id}`, `صورة لم تُرفع بعد في «${s.title}» — لا يُعتمد الدرس قبلها`, anchors.block(b, si, bi), true);
+      } else if (['TEXT', 'HEADING'].includes(b.type) && blank(b.content)) {
+        add(`blank:${b.id}`, `عنصر نصي فارغ في «${s.title}»`, anchors.block(b, si, bi));
+      }
+    });
+  });
+
+  // Checkpoints the app cannot ask inside a lesson: the phone leaves them out.
+  const sectionIndex = new Map((lesson.sections || []).map((s, si) => [s.id, si]));
+  (lesson.checkpoints || []).forEach((q) => {
+    if (INLINE_TYPES.includes(q.type)) return;
+    const si = sectionIndex.get(q.sectionId);
+    const anchor = si == null ? anchors.lesson() : anchors.section(lesson.sections[si], si);
+    add(`inline:${q.id}`, `نقطة تحقق من نوع لا يُسأل داخل الدرس، فلن يراها الطالب: «${String(q.textAr || '').slice(0, 60)}»`, anchor);
+  });
+
+  if (lesson.draftConcepts?.length) {
+    add('concepts', `مفاهيم لم تُعتمد بعد: ${lesson.draftConcepts.join('، ')} — يصل الدرس دون ربطه بها`, anchors.lesson());
+  }
+  (lesson.feed || []).forEach((f, i) => {
+    if (f.held) add(`held:${f.id}`, `البطاقة ${i + 1} لن تُعتمد مع الدرس: ${f.held}`, anchors.feed(f, i));
+  });
+  return out;
+}
+
+/** Every screen before the decision has a reaction (or the walk was skipped). */
+export function walkComplete(steps, reactions = {}, skipped = false) {
+  if (skipped) return true;
+  return steps.filter((s) => s.kind !== 'checklist').every((s) => !!reactions[s.id]);
+}
+
+// ─── Drafts in this browser ───────────────────────────────────────────────────
+
+const PREFIX = 'nafeer:walk:';
+export const walkKey = (contentId, stamp) => `${PREFIX}${contentId}:${stamp}`;
+
+/** The saved walk for this lesson as read now, or a fresh one. */
+export function loadWalk(storage, contentId, stamp) {
+  const fresh = { step: 0, reactions: {}, notes: [], skipped: false };
+  if (!storage) return fresh;
+  try {
+    const raw = storage.getItem(walkKey(contentId, stamp));
+    if (!raw) return fresh;
+    const saved = JSON.parse(raw);
+    return {
+      step: Number.isInteger(saved.step) ? saved.step : 0,
+      reactions: saved.reactions && typeof saved.reactions === 'object' ? saved.reactions : {},
+      notes: Array.isArray(saved.notes) ? saved.notes.filter((n) => n && typeof n.text === 'string' && n.anchor) : [],
+      skipped: !!saved.skipped,
+    };
+  } catch {
+    return fresh;
+  }
+}
+
+/** Save the walk; drop this lesson's walks of other stamps (they were of another text). */
+export function saveWalk(storage, contentId, stamp, walk) {
+  if (!storage) return;
+  try {
+    const key = walkKey(contentId, stamp);
+    for (let i = storage.length - 1; i >= 0; i -= 1) {
+      const k = storage.key(i);
+      if (k && k !== key && k.startsWith(`${PREFIX}${contentId}:`)) storage.removeItem(k);
+    }
+    storage.setItem(key, JSON.stringify({ ...walk, at: Date.now() }));
+  } catch { /* storage full or blocked: the walk still works, unsaved */ }
+}
+
+/** Forget the walk once its notes are sent or the lesson is approved. */
+export function clearWalk(storage, contentId) {
+  if (!storage) return;
+  try {
+    for (let i = storage.length - 1; i >= 0; i -= 1) {
+      const k = storage.key(i);
+      if (k?.startsWith(`${PREFIX}${contentId}:`)) storage.removeItem(k);
+    }
+  } catch { /* blocked */ }
+}
