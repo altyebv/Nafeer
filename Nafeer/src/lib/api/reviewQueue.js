@@ -57,6 +57,12 @@ export async function getReviewQueue(subjectId = null) {
   };
 }
 
+// A question as QuestionTryout and LessonPhone take it: the editor's shape.
+function playable(q) {
+  const { _id, __v, createdBy, updatedBy, reviewedBy, history, contentId, sectionContentId, ...rest } = q;
+  return { ...rest, id: contentId, sectionId: sectionContentId || null };
+}
+
 // ─── getEscalated ─────────────────────────────────────────────────────────────
 // Returned lessons with a note the reviewer and the author could not agree on,
 // raised to the owner (docs/review-conversation.md R2). Only notes still open
@@ -312,7 +318,9 @@ export async function getLessonForReview(contentId) {
   if (!lesson) return null;
 
   const [questions, feedItems, author, guide] = await Promise.all([
-    Question.find({ lessonContentId: contentId, isCheckpoint: { $ne: true }, status: { $ne: 'archived' } }, 'contentId textAr type difficulty correctAnswer options explanation conceptIds sourceDetails').sort({ createdAt: 1 }).lean(),
+    // Practice questions and checkpoints together: the walk plays both
+    // (docs/review-conversation.md R3), so they come whole.
+    Question.find({ lessonContentId: contentId, status: { $ne: 'archived' } }).sort({ createdAt: 1 }).lean(),
     FeedItem.find({ lessonContentId: contentId, status: { $ne: 'archived' } }, 'contentId type contentAr back correctAnswer options explanation conceptContentId status').sort({ order: 1 }).lean(),
     // Seeded lessons are created by the seed actor; the author is whoever
     // wrote in it, so take the first real person of creator and last editor.
@@ -321,10 +329,12 @@ export async function getLessonForReview(contentId) {
     SubjectGuide.findOne({ subjectId: lesson.subjectId }, 'checklist').lean(),
   ]);
 
+  const checkpoints = questions.filter((q) => q.isCheckpoint);
+  const practice = questions.filter((q) => !q.isCheckpoint);
   const held = await heldCards(feedItems.filter((f) => f.status !== 'approved'));
   const draftConcepts = await unapprovedConcepts([
     ...lesson.sections.flatMap((s) => [...(s.conceptIds || []), ...s.blocks.map((b) => b.conceptRef)]),
-    ...questions.flatMap((q) => q.conceptIds || []),
+    ...practice.flatMap((q) => q.conceptIds || []),
     ...feedItems.map((f) => f.conceptContentId),
   ]);
 
@@ -359,15 +369,23 @@ export async function getLessonForReview(contentId) {
     author: lesson.ownerId && lesson.attribution?.owner
       ? { name: lesson.attribution.owner.name, username: null }
       : author ? { name: author.name, username: author.username } : null,
+    // As the phone draws them (LessonPhone): parts, order, block metadata.
     sections: lesson.sections.map((s) => ({
       id: s.contentId, title: s.title, kind: s.kind || 'GENERAL',
-      blocks: s.blocks.map((b) => ({ id: b.contentId, type: b.type, content: b.content, caption: b.caption })),
+      order: s.order ?? 0, partIndex: s.partIndex ?? 0, learningType: s.learningType || null,
+      blocks: s.blocks.map((b) => ({
+        id: b.contentId, sectionId: s.contentId, type: b.type, content: b.content, caption: b.caption,
+        order: b.order ?? 0, metadata: b.metadata || {},
+      })),
     })),
-    questions: questions.map((q) => ({
+    questions: practice.map((q) => ({
       id: q.contentId, text: q.textAr, type: q.type, difficulty: q.difficulty, answer: q.correctAnswer,
       choices: choicesOf(q.options), explanation: q.explanation || null,
-      sourceDetails: q.sourceDetails || null,
+      sourceDetails: q.sourceDetails || null, play: playable(q),
     })),
+    // Recall questions asked inside sections (lib/checkpoints.js), in the
+    // editor's shape so the phone places them as the app does.
+    checkpoints: checkpoints.map(playable),
     feed: feedItems.map((f) => ({
       id: f.contentId, type: f.type, text: f.contentAr, back: f.back, answer: f.correctAnswer || null,
       choices: choicesOf(f.options), explanation: f.explanation || null, held: held.get(f.contentId) || null,
