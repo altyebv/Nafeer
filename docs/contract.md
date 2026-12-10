@@ -73,13 +73,14 @@ below still hold, because a skipped block is a hole in the lesson:
 - Nafeer must never export a type Basheer does not have. Nafeer's `QUESTION`
   block is exported as `CHECKPOINT` (§2a), and only once it names its question.
 - A subject that contains `VERSE`, `WIDGET` or `CHECKPOINT` blocks only imports on Basheer
-  builds that know those types, and Basheer does not check the manifest's
-  `minAppVersion`. Nothing has been published yet, so both are always exported
-  (decided 2026-11-27). Once builds are in students' hands, a block type added
-  later needs a gate before it is published: `blockGoesToApp` in
-  `src/lib/appExport.js` is the one place every export path asks, and a
-  manifest feature flag is the pattern. The same holds for question types:
-  `questionGoesToApp` decides which questions go (G7).
+  builds that know those types; older builds skip the block, or (before
+  2026-12-08) fail the subject. Nothing has been published yet, so both are
+  always exported (decided 2026-11-27). Once builds are in students' hands, a
+  block type added later is held back in `blockGoesToApp`
+  (`src/lib/appExport.js`, the one place every export path asks) until the
+  builds in use know it, or `minVersionCode` is raised in the same publish
+  (§6). The same holds for question types: `questionGoesToApp` decides which
+  questions go (G7, G8).
 
 The export envelope's `version` is `"1.0"`, matching
 `ContentSeeder.SUPPORTED_EXPORT_VERSION`. Any other value is refused.
