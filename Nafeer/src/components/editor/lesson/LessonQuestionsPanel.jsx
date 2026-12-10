@@ -26,7 +26,7 @@ export const shortType = (t) => SHORT[t] || QUESTION_TYPE_CONFIG[t]?.label || t;
 const freshDraft = (type, lessonId, unitId) =>
   draftForType({ ...emptyQuestion(), lessonId, unitId, isCheckpoint: false }, type, QUESTION_TYPE_CONFIG[type]);
 
-export default function LessonQuestionsPanel({ lessonId, unitId, onOpenGlobal, subjectId }) {
+export default function LessonQuestionsPanel({ lessonId, unitId, onOpenGlobal, subjectId, selectedId = null, onSelect }) {
   const { questions, addQuestion, deleteQuestion } = useDataStore(
     useShallow((s) => ({ questions: s.questions, addQuestion: s.addQuestion, deleteQuestion: s.deleteQuestion })),
   );
@@ -128,9 +128,10 @@ export default function LessonQuestionsPanel({ lessonId, unitId, onOpenGlobal, s
       ) : (
         <ul>
           {practice.map((q) => (
-            <li key={q.id} className="group flex items-center gap-3 px-4 py-2.5 border-t border-line">
+            <li key={q.id} className={cx('group flex items-center gap-3 px-4 py-2.5 border-t border-line', selectedId === q.id && 'bg-accent-wash')}>
               <span className="shrink-0 h-6 px-2 inline-flex items-center rounded-chip border border-line-strong t-caption text-fg-muted">{shortType(q.type)}</span>
-              <span className="flex-1 min-w-0 t-ui text-fg truncate">{q.textAr || 'بلا نص'}</span>
+              <button type="button" aria-pressed={selectedId === q.id} onClick={() => onSelect?.(q.id)} title="اعرضه في الهاتف"
+                className="flex-1 min-w-0 t-ui text-fg truncate text-start hover:text-fg-strong">{q.textAr || 'بلا نص'}</button>
               <span className="shrink-0 t-caption text-fg-subtle">{levelWord(q.difficulty)}</span>
               <ConfirmButton variant="ghost" size="sm" title="حذف هذا السؤال؟" description="يُحذف من بنك الأسئلة ومن كل امتحان يضمّه."
                 onConfirm={() => remove(q.id)} align="end" icon={X} label="حذف السؤال" />
