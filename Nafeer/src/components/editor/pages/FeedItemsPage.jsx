@@ -1,848 +1,519 @@
 'use client';
 import EditorPage from '@/components/editor/layout/EditorPage';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useDataStore } from '@/store/dataStore';
 import { useShallow } from 'zustand/react/shallow';
-import { clickableProps } from '@/components/editor/shared/clickable';
 import { useAtlasSync } from '@/hooks/useAtlasSync';
+import { useLayout } from '@/hooks/useBreakpoint';
+import { useSubjectFeedItems } from '@/hooks/useSubjectFeedItems';
 import {
   FEED_ITEM_TYPES, FEED_ITEM_TYPE_CONFIG,
   INTERACTION_TYPES, INTERACTION_TYPE_CONFIG,
 } from '@/shared/constants';
-import Modal from '@/components/editor/shared/Modal';
-import DeleteButton from '@/components/editor/shared/DeleteButton';
+import { SUBJECTS_BY_ID, TRACK_CONFIG } from '@/shared/curriculum';
+import { Button, ConfirmButton, EmptyState, Field, IconButton, Input, Segmented, Select, Textarea, cx } from '@/components/ui';
+import Drawer from '@/components/ui/Drawer';
 import StatusBadge from '@/components/editor/shared/StatusBadge';
-import {
-  BookOpen,
-  CalendarDays,
-  Check,
-  CheckCircle2,
-  CreditCard,
-  Lightbulb,
-  Pencil,
-  Ruler,
-  Send,
-  Sigma,
-  Smartphone,
-  Target,
-  TriangleAlert,
-  X,
-} from 'lucide-react';
+import MediaPicker from '@/components/editor/media/MediaPicker';
+import { ImageIcon, Send, Smartphone, X } from 'lucide-react';
+import { NOUNS, arCount } from '@/lib/arCount';
 
-// ─── Theme primitives ─────────────────────────────────────────────────────────
-const FIELD = {
-  padding: '10px 14px',
-  background: 'var(--bg-secondary)',
-  border: '1px solid var(--border-mid)',
-  borderRadius: 10,
-  color: 'var(--text-primary)',
-  fontSize: 14,
-  outline: 'none',
-  width: '100%',
-  fontFamily: 'inherit',
-  transition: 'border-color 0.2s',
-};
+// ─── FeedItemsPage ────────────────────────────────────────────────────────────
+// UI pass U5 (canvas «Feed cards · proposed»):
+//   1. counts in one line; the eight coloured type tiles become a filter
+//   2. browse by lesson or by concept (was: grouped by concept only)
+//   3. cards show both faces, as the student flips them
+//   4. editing in a side panel (a drawer on narrower screens); the picture is
+//      chosen from the media library instead of typing a file path
+// Cards now load from the server (useSubjectFeedItems) — before this the page
+// only knew the cards made in this browser.
 
-// Feed type accent colours
-const TYPE_COLOR = {
-  DEFINITION: '#6366f1',
-  FLASHCARD:  '#3b82f6',
-  FACT:       '#10b981',
-  FORMULA:    '#f59e0b',
-  DATE:       '#ec4899',
-  RULE:       '#ef4444',
-  MINI_QUIZ:  '#8b5cf6',
-  FLASH_CARD: '#3b82f6',
-};
+const STATUSES = [
+  { id: 'draft',    label: 'مسودة' },
+  { id: 'review',   label: 'بانتظار المراجعة' },
+  { id: 'approved', label: 'معتمد' },
+];
 
-const FEED_ICONS = {
-  DEFINITION: BookOpen,
-  FORMULA: Sigma,
-  DATE: CalendarDays,
-  FACT: CheckCircle2,
-  RULE: Ruler,
-  TIP: Lightbulb,
-  MINI_QUIZ: Target,
-  FLASH_CARD: CreditCard,
-};
+const emptyForm = () => ({
+  unitId: '', lessonId: '', conceptId: '', type: 'DEFINITION',
+  contentAr: '', back: '', contentEn: '', imageUrl: '',
+  interactionType: '', correctAnswer: '', options: '', explanation: '',
+  questionId: '', priority: 1,
+});
 
-function typeBg(type) {
-  const c = TYPE_COLOR[type] || 'var(--accent)';
-  return { bg: `${c}15`, fg: c, border: `${c}40` };
+const formOf = (item) => Object.fromEntries(Object.entries(emptyForm()).map(([k, v]) => [k, item[k] ?? v]));
+
+// The concept's type suggests the card's.
+const typeForConcept = (c) => ({ FORMULA: 'FORMULA', DATE: 'DATE', FACT: 'FACT', LAW: 'RULE' }[c?.type] || 'DEFINITION');
+
+// What the student sees after flipping or answering; null for one-face cards.
+function backOf(item) {
+  if (item.type === 'FLASH_CARD') return item.back || null;
+  if (item.type === 'MINI_QUIZ') {
+    if (item.interactionType === 'SWIPE_TF') return item.correctAnswer === 'true' ? 'صح' : item.correctAnswer === 'false' ? 'خطأ' : null;
+    return item.correctAnswer || item.explanation || null;
+  }
+  return null;
 }
 
+
 export default function FeedItemsPage({ subjectId }) {
-  const { feedItems, concepts, questions, units, lessons, addFeedItem, updateFeedItem, deleteFeedItem } = useDataStore(
-    useShallow((s) => ({ feedItems: s.feedItems, concepts: s.concepts, questions: s.questions, units: s.units, lessons: s.lessons, addFeedItem: s.addFeedItem, updateFeedItem: s.updateFeedItem, deleteFeedItem: s.deleteFeedItem })),
-  );
+  const {
+    subject, feedItems, concepts, questions, units, lessons,
+    addFeedItem, updateFeedItem, deleteFeedItem,
+  } = useDataStore(useShallow((s) => ({
+    subject: s.subject, feedItems: s.feedItems, concepts: s.concepts, questions: s.questions,
+    units: s.units, lessons: s.lessons,
+    addFeedItem: s.addFeedItem, updateFeedItem: s.updateFeedItem, deleteFeedItem: s.deleteFeedItem,
+  })));
   const { syncFeedItem, submitForReview, deleteFeedItem: atlasDeleteFeedItem } = useAtlasSync();
+  useSubjectFeedItems(subjectId);
+  const inline = useLayout().isDesktop;
 
-  const [showModal,       setShowModal]       = useState(false);
-  const [editingId,       setEditingId]       = useState(null);
-  const [filterType,      setFilterType]      = useState('');
-  const [filterConcept,   setFilterConcept]   = useState('');
+  const [browse, setBrowse]             = useState('lesson');   // 'lesson' | 'concept'
+  const [scope, setScope]               = useState('all');      // all | none | unit:id | lesson:id | concept:id
+  const [openUnit, setOpenUnit]         = useState(null);
+  const [filterType, setFilterType]     = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
+  const [openId, setOpenId]             = useState(null);       // null | 'new' | card id
+  const [form, setForm]                 = useState(emptyForm);
 
-  const emptyForm = {
-    unitId: '', lessonId: '',
-    conceptId: '', type: 'DEFINITION', contentAr: '', back: '',
-    contentEn: '', imageUrl: '', interactionType: '',
-    correctAnswer: '', options: '', explanation: '',
-    questionId: '', priority: 1,
+  // ── Data ──────────────────────────────────────────────────────────────────
+  const items = subjectId ? feedItems.filter((f) => f.subjectId === subjectId) : feedItems;
+  const subjectConcepts = concepts.filter((c) => !subjectId || c.subjectId === subjectId);
+  const conceptById = useMemo(() => Object.fromEntries(subjectConcepts.map((c) => [c.id, c])), [subjectConcepts]);
+  const sortedUnits = useMemo(() => [...units].sort((a, b) => a.order - b.order), [units]);
+  const lessonsOf = (unitId) => lessons.filter((l) => l.unitId === unitId && !l.parentLesson).sort((a, b) => a.order - b.order);
+  const lessonById = useMemo(() => Object.fromEntries(lessons.map((l) => [l.id, l])), [lessons]);
+  const unitOf = (f) => f.unitId || lessonById[f.lessonId]?.unitId || null;
+
+  const count = (key) => items.reduce((acc, f) => { if (f[key]) acc[f[key]] = (acc[f[key]] || 0) + 1; return acc; }, {});
+  const perLesson  = useMemo(() => count('lessonId'), [items]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const perConcept = useMemo(() => count('conceptId'), [items]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const perUnit = (unitId) => items.filter((f) => unitOf(f) === unitId).length;
+  const noLesson = items.filter((f) => !f.lessonId).length;
+
+  const conceptsWithout = subjectConcepts.filter((c) => !perConcept[c.id]);
+  const mainLessons = lessons.filter((l) => !l.parentLesson);
+  const lessonsWithout = mainLessons.filter((l) => !perLesson[l.id]);
+
+  const inScope = (f) => scope === 'all' ? true
+    : scope === 'none' ? !f.lessonId
+    : scope.startsWith('unit:') ? unitOf(f) === scope.slice(5)
+    : scope.startsWith('lesson:') ? f.lessonId === scope.slice(7)
+    : f.conceptId === scope.slice(8);
+  const filtered = items.filter((f) => inScope(f)
+    && (!filterType || f.type === filterType)
+    && (!filterStatus || (f.atlasStatus || 'draft') === filterStatus));
+  const filtering = !!(filterType || filterStatus);
+
+  const scopeLesson  = scope.startsWith('lesson:') ? lessonById[scope.slice(7)] : null;
+  const scopeConcept = scope.startsWith('concept:') ? conceptById[scope.slice(8)] : null;
+  const scopeTitle = scope === 'all' ? 'كل البطاقات' : scope === 'none' ? 'بلا درس'
+    : scope.startsWith('unit:') ? sortedUnits.find((u) => u.id === scope.slice(5))?.title
+    : scopeLesson?.title || scopeConcept?.titleAr || '';
+  // Concepts this lesson uses that have no card yet (usage from the concepts load).
+  const gapConcepts = scopeLesson
+    ? subjectConcepts.filter((c) => c.usage?.lessonIds?.includes(scopeLesson.id) && !perConcept[c.id])
+    : [];
+
+  const catalog = subject ? SUBJECTS_BY_ID[subject.id] : null;
+  const track = catalog ? TRACK_CONFIG[catalog.track] : null;
+
+  // ── Editing ───────────────────────────────────────────────────────────────
+  const open = openId && openId !== 'new' ? items.find((f) => f.id === openId) || null : null;
+  const panelOpen = inline && !!openId;
+
+  const openCard = (item) => { setForm(formOf(item)); setOpenId(item.id); };
+  const openNew = (concept = scopeConcept) => {
+    const f = emptyForm();
+    if (scopeLesson) { f.lessonId = scopeLesson.id; f.unitId = scopeLesson.unitId; }
+    if (concept) {
+      f.conceptId = concept.id;
+      f.type = typeForConcept(concept);
+      f.contentAr = concept.shortDefinition || '';
+      f.imageUrl = concept.imageUrl || '';
+    }
+    setForm(f);
+    setOpenId('new');
   };
 
-  const [form, setForm] = useState(emptyForm);
-
-  const resetForm = () => { setForm(emptyForm); setEditingId(null); };
-
-  const handleSubmit = () => {
+  const save = () => {
     if (!form.conceptId || !form.contentAr.trim()) return;
     const data = {
       ...form,
-      unitId:          form.unitId          || null,
-      lessonId:        form.lessonId        || null,
-      back:            form.back            || null,
-      interactionType: form.interactionType || null,
-      options:         form.options         || null,
-      correctAnswer:   form.correctAnswer   || null,
-      explanation:     form.explanation     || null,
-      questionId:      form.questionId      || null,
+      unitId: form.unitId || null, lessonId: form.lessonId || null,
+      back: form.back || null, contentEn: form.contentEn || null, imageUrl: form.imageUrl || null,
+      interactionType: form.interactionType || null, options: form.options || null,
+      correctAnswer: form.correctAnswer || null, explanation: form.explanation || null,
+      questionId: form.questionId || null,
     };
-
-    if (editingId) {
-      updateFeedItem(editingId, data);
-      if (subjectId) syncFeedItem(editingId, subjectId).catch(() => {});
+    if (open) {
+      updateFeedItem(open.id, data);
+      if (subjectId) syncFeedItem(open.id, subjectId).catch(() => {});
     } else {
       const newId = `feed_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
-      addFeedItem({ ...data, id: newId });
+      // subjectId on the card: without it the page's own filter hid new cards.
+      addFeedItem({ ...data, id: newId, subjectId: subjectId || undefined, atlasStatus: 'draft' });
       if (subjectId) syncFeedItem(newId, subjectId).catch(() => {});
+      setOpenId(newId);
     }
-    resetForm();
-    setShowModal(false);
   };
 
-  const handleEdit = (item) => {
-    setForm({
-      unitId:          item.unitId           || '',
-      lessonId:        item.lessonId         || '',
-      conceptId:       item.conceptId       || '',
-      type:            item.type            || 'DEFINITION',
-      contentAr:       item.contentAr       || '',
-      back:            item.back            || '',
-      contentEn:       item.contentEn       || '',
-      imageUrl:        item.imageUrl        || '',
-      interactionType: item.interactionType || '',
-      correctAnswer:   item.correctAnswer   || '',
-      options:         item.options         || '',
-      explanation:     item.explanation     || '',
-      questionId:      item.questionId      || '',
-      priority:        item.priority        || 1,
-    });
-    setEditingId(item.id);
-    setShowModal(true);
+  const remove = () => {
+    if (!open) return;
+    deleteFeedItem(open.id);
+    if (subjectId) atlasDeleteFeedItem(open.id);
+    setOpenId(null);
   };
 
-  const handleQuickCreate = (concept) => {
-    setForm({
-      ...emptyForm,
-      conceptId:  concept.id,
-      type:       concept.type === 'FORMULA' ? 'FORMULA'
-                : concept.type === 'DATE'    ? 'DATE'
-                : concept.type === 'FACT'    ? 'FACT'
-                : concept.type === 'LAW'     ? 'RULE'
-                : 'DEFINITION',
-      contentAr: concept.shortDefinition || concept.definition || '',
-      imageUrl:  concept.imageUrl || '',
-      priority:  concept.difficulty || 1,
-    });
-    setShowModal(true);
-  };
+  const detail = openId && (
+    <CardEditor
+      key={openId}
+      card={open}
+      form={form}
+      setForm={setForm}
+      concepts={subjectConcepts}
+      units={sortedUnits}
+      lessonsOf={lessonsOf}
+      lessonById={lessonById}
+      questions={questions.filter((q) => !q.isCheckpoint && (!subjectId || q.subjectId === subjectId))}
+      subjectId={subjectId}
+      dirty={!open || JSON.stringify(formOf(open)) !== JSON.stringify(form)}
+      onSave={save}
+      onClose={() => setOpenId(null)}
+      onDelete={remove}
+      onSubmitForReview={subjectId && open && (!open.atlasStatus || open.atlasStatus === 'draft')
+        ? () => submitForReview(open.id, 'feedItem').catch(() => {}) : null}
+      inline={inline}
+    />
+  );
 
-  const handleDeleteFeedItem = (feedItemId) => {
-    deleteFeedItem(feedItemId);
-    if (subjectId) atlasDeleteFeedItem(feedItemId);
-  };
-
-  const getConceptTitle = (id) => concepts.find((c) => c.id === id)?.titleAr || '—';
-
-  // Scope to the current subject — items with no subjectId are excluded when a
-  // subject context is active (prevents test/orphaned feed items from leaking in).
-  const subjectFeedItems = subjectId
-    ? feedItems.filter((f) => f.subjectId === subjectId)
-    : feedItems;
-
-  const filtered = subjectFeedItems.filter((f) => {
-    const matchType    = !filterType    || f.type       === filterType;
-    const matchConcept = !filterConcept || f.conceptId  === filterConcept;
-    return matchType && matchConcept;
-  });
-
-  const byConcept = filtered.reduce((acc, item) => {
-    const key = item.conceptId || '__none__';
-    if (!acc[key]) acc[key] = [];
-    acc[key].push(item);
-    return acc;
-  }, {});
-
-  const conceptsWithoutFeed = concepts.filter((c) => !subjectFeedItems.some((f) => f.conceptId === c.id));
-  const isInteractive = (type) => type === 'MINI_QUIZ';
-  const isFlashCard   = (type) => type === 'FLASH_CARD';
-
-  // Type stat breakdown
-  const typeStats = Object.entries(FEED_ITEM_TYPES).map(([key, value]) => ({
-    key, value,
-    cfg:   FEED_ITEM_TYPE_CONFIG[key],
-    count: subjectFeedItems.filter((f) => f.type === value).length,
-  }));
+  // ── Browse column ─────────────────────────────────────────────────────────
+  const scopeBtn = (id, label, n, { indent = false, warn = false } = {}) => (
+    <button key={id} type="button" onClick={() => setScope(id)} aria-current={scope === id ? 'true' : undefined}
+      className={cx('w-full flex items-baseline justify-between gap-2 px-2.5 py-1.5 rounded-control text-start t-label transition-colors',
+        indent && 'ps-6', scope === id ? 'bg-accent-wash text-fg-accent' : 'text-fg hover:bg-hover')}>
+      <span className="truncate">{label}</span>
+      <span className={cx('t-caption tabular-nums shrink-0', warn ? 'text-warn' : scope === id ? '' : 'text-fg-subtle')}>{n}</span>
+    </button>
+  );
+  const switchBrowse = (b) => { setBrowse(b); setScope('all'); };
 
   return (
-    <EditorPage width="content">
-      {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <div className="flex items-start justify-between mb-7">
-        <div>
-          <h1 className="font-bold font-arabic" style={{ fontSize: 24, color: 'var(--text-primary)' }}>
-            التغذية
-          </h1>
-          <p className="font-arabic mt-0.5" style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-            {subjectFeedItems.length} بطاقة · {concepts.length} مفهوم
-          </p>
+    <EditorPage width={panelOpen ? 'full' : 'wide'}>
+      <header className="flex flex-wrap items-end justify-between gap-4 mb-5">
+        <div className="flex flex-col gap-1">
+          {subject && <span className="t-caption text-fg-subtle">{subject.nameAr}{track ? ` · ${track.label}` : ''}</span>}
+          <h1 className="t-h1 text-fg-strong">بطاقات التغذية</h1>
+          <span className="t-label text-fg-muted">
+            {arCount(items.length, NOUNS.card, 'لا بطاقات بعد')}
+            {conceptsWithout.length > 0 && <> · <span className="text-warn">{arCount(conceptsWithout.length, NOUNS.concept)} بلا بطاقة</span></>}
+            {lessonsWithout.length > 0 && <> · <span className="text-warn">{arCount(lessonsWithout.length, NOUNS.lesson)} بلا بطاقة</span></>}
+          </span>
         </div>
-        <button
-          onClick={() => { resetForm(); setShowModal(true); }}
-          className="font-arabic font-semibold flex items-center gap-1.5"
-          style={{
-            padding: '8px 16px', borderRadius: 10, fontSize: 13,
-            background: 'var(--accent)', color: 'rgb(var(--ink-950))', border: 'none', cursor: 'pointer',
-          }}
-          onMouseEnter={e => e.currentTarget.style.background = 'var(--accent-hover)'}
-          onMouseLeave={e => e.currentTarget.style.background = 'var(--accent)'}
-        >
-          <Smartphone size={16} strokeWidth={1.9} /> إضافة بطاقة
-        </button>
-      </div>
+        <Button variant="primary" onClick={() => openNew()}>+ بطاقة</Button>
+      </header>
 
-      {/* ── Type stat grid ─────────────────────────────────────────────────── */}
-      <div className="grid gap-2 mb-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))' }}>
-        {typeStats.map(({ key, value, cfg, count }) => {
-          const { bg, fg, border } = typeBg(key);
-          const active = filterType === value;
-          const Icon = FEED_ICONS[key] || BookOpen;
-          return (
-            <button
-              key={key}
-              onClick={() => setFilterType(active ? '' : value)}
-              className="text-center transition-all"
-              style={{
-                padding: '12px 8px', borderRadius: 12,
-                background: active ? bg : 'var(--bg-card)',
-                border: `1px solid ${active ? border : 'var(--border-subtle)'}`,
-                cursor: 'pointer',
-              }}
-            >
-              <div className="flex justify-center mb-1">
-                <Icon size={20} strokeWidth={1.8} style={{ color: active ? fg : 'var(--text-muted)' }} />
-              </div>
-              <div className="font-mono font-semibold" style={{ fontSize: 17, color: active ? fg : 'var(--text-secondary)' }}>
-                {count}
-              </div>
-              <div className="font-arabic" style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
-                {cfg.label}
-              </div>
-            </button>
-          );
-        })}
-      </div>
+      <div className="flex flex-col lg:flex-row lg:items-start gap-6">
+        <nav aria-label="تصفح البطاقات" className="hidden lg:flex w-56 shrink-0 sticky top-24 flex-col gap-0.5 max-h-[calc(100dvh-8rem)] overflow-y-auto scrollbar-none">
+          <Segmented label="تصفح حسب" value={browse} onChange={switchBrowse}
+            items={[{ id: 'lesson', label: 'بالدرس' }, { id: 'concept', label: 'بالمفهوم' }]} className="mb-2" />
+          {scopeBtn('all', 'كل البطاقات', items.length)}
+          {browse === 'lesson' ? (
+            <>
+              {sortedUnits.map((u, i) => {
+                const isOpen = openUnit === u.id || scope === `unit:${u.id}` || lessonsOf(u.id).some((l) => scope === `lesson:${l.id}`);
+                return (
+                  <div key={u.id} className="flex flex-col gap-0.5">
+                    <button type="button" onClick={() => { setScope(`unit:${u.id}`); setOpenUnit(u.id); }} aria-expanded={isOpen}
+                      aria-current={scope === `unit:${u.id}` ? 'true' : undefined}
+                      className={cx('w-full flex items-baseline justify-between gap-2 px-2.5 py-1.5 rounded-control text-start t-label transition-colors',
+                        scope === `unit:${u.id}` ? 'bg-accent-wash text-fg-accent' : 'text-fg hover:bg-hover')}>
+                      <span className="truncate">الوحدة {i + 1} · {u.title}</span>
+                      <span className="t-caption tabular-nums text-fg-subtle shrink-0">{perUnit(u.id)}</span>
+                    </button>
+                    {isOpen && lessonsOf(u.id).map((l) => scopeBtn(`lesson:${l.id}`, l.title, perLesson[l.id] || 0, { indent: true, warn: !perLesson[l.id] }))}
+                  </div>
+                );
+              })}
+              {noLesson > 0 && scopeBtn('none', 'بلا درس', noLesson)}
+            </>
+          ) : subjectConcepts.map((c) => scopeBtn(`concept:${c.id}`, c.titleAr, perConcept[c.id] || 0, { warn: !perConcept[c.id] }))}
+        </nav>
 
-      {/* ── Filters row ────────────────────────────────────────────────────── */}
-      <div className="flex gap-2 mb-6">
-        <select
-          value={filterConcept}
-          onChange={(e) => setFilterConcept(e.target.value)}
-          style={{ ...FIELD, flex: 1, cursor: 'pointer' }}
-          className="font-arabic"
-          onFocus={e => e.currentTarget.style.borderColor = 'var(--accent)'}
-          onBlur={e => e.currentTarget.style.borderColor = 'var(--border-mid)'}
-        >
-          <option value="">جميع المفاهيم</option>
-          {concepts.map((c) => <option key={c.id} value={c.id}>{c.titleAr}</option>)}
-        </select>
-
-        {(filterType || filterConcept) && (
-          <button
-            onClick={() => { setFilterType(''); setFilterConcept(''); }}
-            className="font-arabic"
-            style={{
-              padding: '8px 14px', borderRadius: 10, fontSize: 13,
-              background: 'var(--bg-secondary)',
-              color: 'var(--text-muted)',
-              border: '1px solid var(--border-subtle)', cursor: 'pointer',
-            }}
-            onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-card)'}
-            onMouseLeave={e => e.currentTarget.style.background = 'var(--bg-secondary)'}
-          >
-            <X size={13} strokeWidth={1.9} className="inline ml-1" /> مسح الفلاتر
-          </button>
-        )}
-      </div>
-
-      {/* ── Concepts without feed — quick-create strip ─────────────────────── */}
-      {conceptsWithoutFeed.length > 0 && !filterConcept && !filterType && (
-        <div
-          className="mb-6 p-4"
-          style={{
-            background: 'rgba(212,137,30,0.06)',
-            border: '1px solid rgba(212,137,30,0.2)',
-            borderRadius: 12,
-          }}
-        >
-          <p className="font-arabic mb-2.5" style={{ fontSize: 12, color: 'var(--accent)' }}>
-            <TriangleAlert size={13} strokeWidth={1.9} className="inline ml-1" /> مفاهيم بدون بطاقات ({conceptsWithoutFeed.length}) — انقر لإنشاء بطاقة سريعة
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {conceptsWithoutFeed.slice(0, 12).map((concept) => (
-              <button
-                key={concept.id}
-                onClick={() => handleQuickCreate(concept)}
-                className="font-arabic transition-colors"
-                style={{
-                  fontSize: 12, padding: '4px 10px', borderRadius: 20,
-                  background: 'var(--accent-dim)',
-                  color: 'var(--accent)',
-                  border: '1px solid rgba(212,137,30,0.3)', cursor: 'pointer',
-                }}
-                onMouseEnter={e => e.currentTarget.style.background = 'rgba(212,137,30,0.2)'}
-                onMouseLeave={e => e.currentTarget.style.background = 'var(--accent-dim)'}
-              >
-                + {concept.titleAr}
-              </button>
-            ))}
-            {conceptsWithoutFeed.length > 12 && (
-              <span className="font-arabic self-center" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                و{conceptsWithoutFeed.length - 12} أخرى
-              </span>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ── Feed items ─────────────────────────────────────────────────────── */}
-      {filtered.length === 0 ? (
-        <EmptyState
-          icon={<Smartphone size={38} strokeWidth={1.6} />}
-          title={subjectFeedItems.length === 0 ? 'لا توجد بطاقات بعد' : 'لا توجد نتائج'}
-          action={subjectFeedItems.length === 0 ? (
-            <button
-              onClick={() => { resetForm(); setShowModal(true); }}
-              className="font-arabic"
-              style={{
-                marginTop: 12, padding: '8px 20px', borderRadius: 10, fontSize: 13,
-                background: 'var(--accent)', color: 'rgb(var(--ink-950))', border: 'none', cursor: 'pointer',
-              }}
-            >
-              أضف أول بطاقة
-            </button>
-          ) : null}
-        />
-      ) : (
-        <div className="space-y-4">
-          {Object.entries(byConcept).map(([conceptId, items]) => {
-            const concept = concepts.find((c) => c.id === conceptId);
-            return (
-              <ConceptGroup
-                key={conceptId}
-                conceptId={conceptId}
-                conceptTitle={getConceptTitle(conceptId)}
-                items={items}
-                onEdit={handleEdit}
-                onDelete={handleDeleteFeedItem}
-                onReview={(id) => submitForReview(id, 'feedItem').catch(() => {})}
-                onAddForConcept={() => concept && handleQuickCreate(concept)}
-                subjectId={subjectId}
-              />
-            );
-          })}
-        </div>
-      )}
-
-      {/* ── Modal ─────────────────────────────────────────────────────────── */}
-      <Modal
-        isOpen={showModal}
-        onClose={() => { setShowModal(false); resetForm(); }}
-        title={editingId ? 'تعديل البطاقة' : 'إضافة بطاقة تغذية'}
-        size="lg"
-      >
-        <div className="space-y-4">
-          {/* Lesson assignment */}
-          <div
-            className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3"
-            style={{
-              background: 'var(--bg-secondary)',
-              border: '1px solid var(--border-mid)',
-              borderRadius: 12,
-            }}
-          >
-            <FormField label="الوحدة *">
-              <select
-                value={form.unitId}
-                onChange={(e) => setForm({ ...form, unitId: e.target.value, lessonId: '' })}
-                style={{ ...FIELD, cursor: 'pointer' }}
-                className="font-arabic"
-                onFocus={e => e.currentTarget.style.borderColor = 'var(--accent)'}
-                onBlur={e => e.currentTarget.style.borderColor = 'var(--border-mid)'}
-              >
-                <option value="">اختر الوحدة...</option>
-                {[...units].sort((a, b) => a.order - b.order).map((u) => (
-                  <option key={u.id} value={u.id}>{u.title}</option>
-                ))}
-              </select>
-            </FormField>
-            <FormField label="الدرس *">
-              <select
-                value={form.lessonId}
-                onChange={(e) => setForm({ ...form, lessonId: e.target.value })}
-                style={{ ...FIELD, cursor: 'pointer', opacity: !form.unitId ? 0.5 : 1 }}
-                disabled={!form.unitId}
-                className="font-arabic"
-                onFocus={e => e.currentTarget.style.borderColor = 'var(--accent)'}
-                onBlur={e => e.currentTarget.style.borderColor = 'var(--border-mid)'}
-              >
-                <option value="">{form.unitId ? 'اختر الدرس...' : 'اختر الوحدة أولاً'}</option>
-                {lessons
-                  .filter((l) => l.unitId === form.unitId)
-                  .sort((a, b) => a.order - b.order)
-                  .map((l) => <option key={l.id} value={l.id}>{l.title}</option>)
-                }
-              </select>
-            </FormField>
-          </div>
-
-          {/* Concept */}
-          <FormField label="المفهوم المرتبط">
-            <select
-              value={form.conceptId}
-              onChange={(e) => setForm({ ...form, conceptId: e.target.value })}
-              style={{ ...FIELD, cursor: 'pointer' }}
-              className="font-arabic"
-              onFocus={e => e.currentTarget.style.borderColor = 'var(--accent)'}
-              onBlur={e => e.currentTarget.style.borderColor = 'var(--border-mid)'}
-            >
-              <option value="">بدون مفهوم محدد</option>
-              {concepts.map((c) => <option key={c.id} value={c.id}>{c.titleAr}</option>)}
-            </select>
-          </FormField>
-
-          {/* Type + Priority */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2">
-              <FormField label="نوع البطاقة">
-                <select
-                  value={form.type}
-                  onChange={(e) => setForm({ ...form, type: e.target.value, interactionType: '' })}
-                  style={{ ...FIELD, cursor: 'pointer' }}
-                  className="font-arabic"
-                  onFocus={e => e.currentTarget.style.borderColor = 'var(--accent)'}
-                  onBlur={e => e.currentTarget.style.borderColor = 'var(--border-mid)'}
-                >
-                  {Object.entries(FEED_ITEM_TYPES).map(([key, value]) => (
-                    <option key={key} value={value}>
-                      {FEED_ITEM_TYPE_CONFIG[key].icon} {FEED_ITEM_TYPE_CONFIG[key].label}
-                    </option>
-                  ))}
-                </select>
-              </FormField>
+        <section aria-label="البطاقات" className="flex-1 min-w-0 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="hidden lg:block t-title text-fg-strong me-auto">{scopeTitle}</h2>
+            {/* Below lg the browse column folds into this menu. */}
+            <div className="lg:hidden max-w-full">
+            <Select aria-label="الدرس أو المفهوم" value={scope} onChange={(e) => setScope(e.target.value)} className="w-auto max-w-full">
+              <option value="all">كل البطاقات</option>
+              {sortedUnits.map((u, i) => (
+                <optgroup key={u.id} label={`الوحدة ${i + 1} · ${u.title}`}>
+                  <option value={`unit:${u.id}`}>كل الوحدة ({perUnit(u.id)})</option>
+                  {lessonsOf(u.id).map((l) => <option key={l.id} value={`lesson:${l.id}`}>{l.title} ({perLesson[l.id] || 0})</option>)}
+                </optgroup>
+              ))}
+              {subjectConcepts.length > 0 && (
+                <optgroup label="المفاهيم">
+                  {subjectConcepts.map((c) => <option key={c.id} value={`concept:${c.id}`}>{c.titleAr} ({perConcept[c.id] || 0})</option>)}
+                </optgroup>
+              )}
+            </Select>
             </div>
-            <FormField label="الأولوية (1–5)">
-              <input
-                type="number"
-                value={form.priority}
-                onChange={(e) => setForm({ ...form, priority: parseInt(e.target.value) || 1 })}
-                style={FIELD}
-                min="1" max="5"
-                onFocus={e => e.currentTarget.style.borderColor = 'var(--accent)'}
-                onBlur={e => e.currentTarget.style.borderColor = 'var(--border-mid)'}
-              />
-            </FormField>
+            <Select aria-label="النوع" value={filterType} onChange={(e) => setFilterType(e.target.value)} className="w-auto">
+              <option value="">النوع: الكل</option>
+              {Object.keys(FEED_ITEM_TYPES).map((k) => <option key={k} value={FEED_ITEM_TYPES[k]}>{FEED_ITEM_TYPE_CONFIG[k].label}</option>)}
+            </Select>
+            <Select aria-label="الحالة" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="w-auto">
+              <option value="">الحالة: الكل</option>
+              {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            </Select>
           </div>
 
-          {/* Content */}
-          <FormField label={isFlashCard(form.type) ? 'الوجه الأمامي *' : 'المحتوى الرئيسي *'}>
-            <textarea
-              value={form.contentAr}
-              onChange={(e) => setForm({ ...form, contentAr: e.target.value })}
-              style={{ ...FIELD, resize: 'vertical', minHeight: 80, lineHeight: 1.8 }}
-              placeholder={isInteractive(form.type) ? 'اكتب السؤال هنا...' : 'المحتوى الذي سيظهر للطالب...'}
-              className="font-arabic"
-              onFocus={e => e.currentTarget.style.borderColor = 'var(--accent)'}
-              onBlur={e => e.currentTarget.style.borderColor = 'var(--border-mid)'}
-            />
-          </FormField>
-
-          {isFlashCard(form.type) && (
-            <FormField label="الوجه الخلفي *">
-              <textarea
-                value={form.back}
-                onChange={(e) => setForm({ ...form, back: e.target.value })}
-                style={{ ...FIELD, resize: 'vertical', minHeight: 70, lineHeight: 1.8 }}
-                placeholder="الإجابة أو التعريف الذي يظهر عند قلب البطاقة..."
-                className="font-arabic"
-                onFocus={e => e.currentTarget.style.borderColor = 'var(--accent)'}
-                onBlur={e => e.currentTarget.style.borderColor = 'var(--border-mid)'}
-              />
-            </FormField>
+          {gapConcepts.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 rounded-control border border-warn-border bg-warn-surface t-label">
+              <span className="text-fg">{gapConcepts.length === 1 ? 'مفهوم في هذا الدرس بلا بطاقة:' : `${gapConcepts.length} مفاهيم في هذا الدرس بلا بطاقة:`}</span>
+              {gapConcepts.slice(0, 4).map((c) => (
+                <button key={c.id} type="button" onClick={() => openNew(c)} className="text-fg-accent hover:underline">+ {c.titleAr}</button>
+              ))}
+            </div>
+          )}
+          {scopeConcept && !perConcept[scopeConcept.id] && (
+            <div className="flex flex-wrap items-center gap-3 px-3 py-2.5 rounded-control border border-warn-border bg-warn-surface t-label">
+              <span className="text-fg">لا بطاقة لهذا المفهوم بعد.</span>
+              <button type="button" onClick={() => openNew(scopeConcept)} className="text-fg-accent hover:underline">+ بطاقة له</button>
+            </div>
           )}
 
-          {isInteractive(form.type) && (
+          {filtering && (
+            <div className="flex items-center justify-between px-1 t-caption text-fg-subtle">
+              <span>{filtered.length} من {items.length}</span>
+              <button type="button" className="text-fg-accent hover:underline" onClick={() => { setFilterType(''); setFilterStatus(''); }}>مسح التصفية</button>
+            </div>
+          )}
+
+          {filtered.length === 0 ? (
+            <EmptyState icon={Smartphone}
+              title={items.length === 0 ? 'لا توجد بطاقات بعد' : filtering ? 'لا نتائج مطابقة' : 'لا بطاقات هنا'}
+              description={items.length === 0
+                ? 'البطاقة مراجعة سريعة لمفهوم واحد، يقلّبها الطالب في تطبيق بشير.'
+                : filtering ? 'قلّل التصفية أو اختر درساً آخر.' : 'أضف بطاقة لمفهوم من هذا الدرس.'}
+              action={!filtering ? <Button variant="primary" onClick={() => openNew()}>+ بطاقة</Button> : null} />
+          ) : (
             <>
-              <FormField label="نوع التفاعل">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {Object.entries(INTERACTION_TYPES).map(([key, value]) => {
-                    const cfg = INTERACTION_TYPE_CONFIG[key];
-                    const active = form.interactionType === value;
-                    return (
-                      <button
-                        key={key}
-                        onClick={() => setForm({ ...form, interactionType: value })}
-                        className="flex items-center gap-2 font-arabic transition-all"
-                        style={{
-                          padding: '8px 12px', borderRadius: 10, fontSize: 13, textAlign: 'right',
-                          background: active ? 'var(--accent-dim)' : 'var(--bg-secondary)',
-                          color: active ? 'var(--accent)' : 'var(--text-muted)',
-                          border: `1px solid ${active ? 'var(--accent)' : 'var(--border-mid)'}`,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <span>{cfg.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </FormField>
-
-              {form.interactionType === 'SWIPE_TF' && (
-                <FormField label="الإجابة الصحيحة">
-                  <div className="flex gap-2">
-                    {[['true', 'صح'], ['false', 'خطأ']].map(([val, lbl]) => (
-                      <button
-                        key={val}
-                        onClick={() => setForm({ ...form, correctAnswer: val })}
-                        className="flex-1 font-arabic transition-all"
-                        style={{
-                          padding: '9px', borderRadius: 10, fontSize: 13,
-                          background: form.correctAnswer === val
-                            ? (val === 'true' ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)')
-                            : 'var(--bg-secondary)',
-                          color: form.correctAnswer === val
-                            ? (val === 'true' ? '#10b981' : '#ef4444')
-                            : 'var(--text-muted)',
-                          border: `1px solid ${form.correctAnswer === val
-                            ? (val === 'true' ? 'rgba(16,185,129,0.4)' : 'rgba(239,68,68,0.4)')
-                            : 'var(--border-mid)'}`,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          {val === 'true' ? <Check size={14} strokeWidth={2} /> : <X size={14} strokeWidth={2} />}
-                          {lbl}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </FormField>
-              )}
-
-              {form.interactionType === 'MCQ' && (
-                <>
-                  <FormField label="الخيارات — كل سطر خيار منفصل">
-                    <textarea
-                      value={form.options}
-                      onChange={(e) => setForm({ ...form, options: e.target.value })}
-                      style={{ ...FIELD, resize: 'vertical', minHeight: 80, lineHeight: 1.8 }}
-                      placeholder={'الخيار أ\nالخيار ب\nالخيار ج\nالخيار د'}
-                      className="font-arabic"
-                      onFocus={e => e.currentTarget.style.borderColor = 'var(--accent)'}
-                      onBlur={e => e.currentTarget.style.borderColor = 'var(--border-mid)'}
-                    />
-                  </FormField>
-                  <FormField label="الإجابة الصحيحة (انسخ الخيار بالضبط)">
-                    <input
-                      type="text"
-                      value={form.correctAnswer}
-                      onChange={(e) => setForm({ ...form, correctAnswer: e.target.value })}
-                      style={FIELD}
-                      placeholder="الخيار الصحيح..."
-                      className="font-arabic"
-                      onFocus={e => e.currentTarget.style.borderColor = 'var(--accent)'}
-                      onBlur={e => e.currentTarget.style.borderColor = 'var(--border-mid)'}
-                    />
-                  </FormField>
-                </>
-              )}
-
-              <FormField label="التفسير (يظهر بعد الإجابة)">
-                <textarea
-                  value={form.explanation}
-                  onChange={(e) => setForm({ ...form, explanation: e.target.value })}
-                  style={{ ...FIELD, resize: 'vertical', minHeight: 60, lineHeight: 1.8 }}
-                  placeholder="لماذا هذه الإجابة صحيحة..."
-                  className="font-arabic"
-                  onFocus={e => e.currentTarget.style.borderColor = 'var(--accent)'}
-                  onBlur={e => e.currentTarget.style.borderColor = 'var(--border-mid)'}
-                />
-              </FormField>
+              <p className="t-caption text-fg-subtle px-1">الوجه والظهر معاً، كما يقلّبها الطالب</p>
+              <div role="list" className={cx('grid gap-3', panelOpen ? 'grid-cols-1' : 'sm:grid-cols-2')}>
+                {filtered.map((f) => (
+                  <FeedCard key={f.id} item={f} concept={conceptById[f.conceptId]} selected={openId === f.id} onOpen={() => openCard(f)} />
+                ))}
+              </div>
             </>
           )}
+        </section>
 
-          {subjectFeedItems.length > 0 && questions.length > 0 && (
-            <FormField label="ربط بسؤال من بنك الأسئلة (اختياري)">
-              <select
-                value={form.questionId}
-                onChange={(e) => setForm({ ...form, questionId: e.target.value })}
-                style={{ ...FIELD, cursor: 'pointer' }}
-                className="font-arabic"
-                onFocus={e => e.currentTarget.style.borderColor = 'var(--accent)'}
-                onBlur={e => e.currentTarget.style.borderColor = 'var(--border-mid)'}
-              >
-                <option value="">لا يوجد ربط</option>
-                {questions.map((q) => (
-                  <option key={q.id} value={q.id}>
-                    [{q.type}] {q.textAr.slice(0, 60)}...
-                  </option>
-                ))}
-              </select>
-            </FormField>
-          )}
+        {inline && detail}
+      </div>
 
-          <FormField label="مسار الصورة (اختياري)">
-            <input
-              type="text"
-              value={form.imageUrl}
-              onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-              style={{ ...FIELD, fontFamily: 'var(--font-mono)' }}
-              placeholder="images/diagram.png"
-              dir="ltr"
-              onFocus={e => e.currentTarget.style.borderColor = 'var(--accent)'}
-              onBlur={e => e.currentTarget.style.borderColor = 'var(--border-mid)'}
-            />
-          </FormField>
-
-          <div className="flex gap-3 pt-2">
-            <button
-              onClick={handleSubmit}
-              disabled={!form.conceptId || !form.contentAr.trim()}
-              className="flex-1 font-arabic font-semibold"
-              style={{
-                padding: 10, borderRadius: 10, fontSize: 14, border: 'none', cursor: 'pointer',
-                background: (form.conceptId && form.contentAr.trim()) ? 'var(--accent)' : 'var(--border-mid)',
-                color: (form.conceptId && form.contentAr.trim()) ? '#fff' : 'var(--text-muted)',
-              }}
-            >
-              {editingId ? 'حفظ التعديلات' : 'إضافة'}
-            </button>
-            <button
-              onClick={() => { setShowModal(false); resetForm(); }}
-              className="font-arabic"
-              style={{
-                padding: '10px 16px', borderRadius: 10, fontSize: 14, cursor: 'pointer',
-                background: 'transparent', color: 'var(--text-muted)',
-                border: '1px solid var(--border-subtle)',
-              }}
-              onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-secondary)'}
-              onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-            >
-              إلغاء
-            </button>
-          </div>
-        </div>
-      </Modal>
+      {!inline && openId && <Drawer onClose={() => setOpenId(null)} labelledBy="feed-card-title" size="lg">{detail}</Drawer>}
     </EditorPage>
   );
 }
 
-// ─── Concept group card ───────────────────────────────────────────────────────
-function ConceptGroup({ conceptId, conceptTitle, items, onEdit, onDelete, onReview, onAddForConcept, subjectId }) {
-  const [collapsed, setCollapsed] = useState(false);
-
+// ─── A card, both faces ───────────────────────────────────────────────────────
+function FeedCard({ item, concept, selected, onOpen }) {
+  const back = backOf(item);
   return (
-    <div
-      style={{
-        background: 'var(--bg-card)',
-        border: '1px solid var(--border-subtle)',
-        borderRadius: 14,
-        overflow: 'hidden',
-      }}
-    >
-      {/* Group header */}
-      <div
-        className="flex items-center justify-between px-4 py-3 cursor-pointer"
-        style={{ borderBottom: collapsed ? 'none' : '1px solid var(--border-subtle)' }}
-        {...clickableProps(
-          () => setCollapsed((v) => !v),
-          { expanded: !collapsed, label: `${collapsed ? 'توسيع' : 'طي'} ${conceptTitle}` },
-        )}
-      >
-        <div className="flex items-center gap-2">
-          <Lightbulb size={15} strokeWidth={1.8} style={{ color: 'var(--accent)' }} />
-          <span className="font-arabic font-medium" style={{ fontSize: 14, color: 'var(--text-primary)' }}>
-            {conceptTitle}
-          </span>
-          <span
-            className="font-mono"
-            style={{
-              fontSize: 11, padding: '1px 7px', borderRadius: 10,
-              background: 'var(--accent-dim)', color: 'var(--accent)',
-            }}
-          >
-            {items.length}
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={(e) => { e.stopPropagation(); onAddForConcept(); }}
-            className="font-arabic"
-            style={{
-              fontSize: 12, padding: '3px 10px', borderRadius: 8,
-              background: 'var(--bg-secondary)', color: 'var(--text-muted)',
-              border: '1px solid var(--border-mid)', cursor: 'pointer',
-            }}
-          >
-            + إضافة
-          </button>
-          <span style={{ color: 'var(--text-muted)', fontSize: 12, transform: collapsed ? 'rotate(-90deg)' : 'none', transition: '0.2s' }}>
-            ▾
-          </span>
-        </div>
-      </div>
-
-      {/* Items */}
-      {!collapsed && (
-        <div>
-          {items.map((item, i) => {
-            const cfg = FEED_ITEM_TYPE_CONFIG[item.type];
-            const { bg, fg } = typeBg(item.type);
-            const Icon = FEED_ICONS[item.type] || BookOpen;
-            return (
-              <div
-                key={item.id}
-                className="group flex items-start gap-3 px-4 py-3"
-                style={{
-                  borderTop: i > 0 ? '1px solid var(--border-subtle)' : 'none',
-                  transition: 'background 0.15s',
-                }}
-                onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-secondary)'}
-                onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-              >
-                {/* Type indicator */}
-                <div
-                  style={{
-                    width: 32, height: 32, borderRadius: 8, flexShrink: 0,
-                    background: bg, display: 'flex', alignItems: 'center',
-                    justifyContent: 'center', fontSize: 15,
-                  }}
-                >
-                  <Icon size={16} strokeWidth={1.9} color={fg} />
-                </div>
-
-                {/* Content */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5 mb-1 flex-wrap">
-                    <span
-                      className="font-arabic"
-                      style={{
-                        fontSize: 11, padding: '2px 7px', borderRadius: 10,
-                        background: bg, color: fg,
-                        border: `1px solid ${fg}30`,
-                      }}
-                    >
-                      {cfg?.label}
-                    </span>
-                    {item.interactionType && (
-                      <span className="font-arabic" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                        {INTERACTION_TYPE_CONFIG[item.interactionType]?.label}
-                      </span>
-                    )}
-                    {item.questionId && (
-                      <span className="font-arabic" style={{ fontSize: 11, color: '#3b82f6' }}>
-                        من بنك الأسئلة
-                      </span>
-                    )}
-                    <span className="font-mono" style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                      p:{item.priority}
-                    </span>
-                    {item.atlasStatus && <StatusBadge status={item.atlasStatus} />}
-                  </div>
-
-                  <p className="font-arabic line-clamp-2" style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-                    {item.contentAr}
-                  </p>
-
-                  {item.back && (
-                    <p className="font-arabic mt-0.5" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      ↩ {item.back}
-                    </p>
-                  )}
-                  {item.type === 'MINI_QUIZ' && item.correctAnswer && (
-                    <p className="font-arabic mt-0.5" style={{ fontSize: 12, color: '#10b981' }}>
-                      <Check size={13} strokeWidth={2} className="inline ml-1" /> {item.correctAnswer}
-                    </p>
-                  )}
-                </div>
-
-                {/* Row actions */}
-                <div className="flex gap-0.5 hover-reveal transition-opacity">
-                  {(!item.atlasStatus || item.atlasStatus === 'draft') && subjectId && (
-                    <ActionBtn onClick={() => onReview(item.id)} title="إرسال للمراجعة" color="#f59e0b"><Send size={13} strokeWidth={1.9} /></ActionBtn>
-                  )}
-                  <ActionBtn onClick={() => onEdit(item)} title="تعديل"><Pencil size={13} strokeWidth={1.9} /></ActionBtn>
-                  <DeleteButton onDelete={() => onDelete(item.id)} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Micro helpers ─────────────────────────────────────────────────────────────
-function FormField({ label, children }) {
-  return (
-    <div>
-      <label className="block font-arabic mb-1.5" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-function ActionBtn({ onClick, title, color, children }) {
-  return (
-    <button
-      onClick={onClick} title={title}
-      style={{
-        padding: '4px 6px', borderRadius: 6, fontSize: 13,
-        background: 'transparent', color: color || 'var(--text-muted)',
-        border: 'none', cursor: 'pointer',
-      }}
-      onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-secondary)'}
-      onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-    >
-      {children}
+    <button type="button" role="listitem" onClick={onOpen} aria-current={selected ? 'true' : undefined}
+      className={cx('text-start flex flex-col gap-2 p-4 rounded-card border transition-colors',
+        selected ? 'border-line-accent bg-accent-wash' : 'border-line bg-raised hover:border-line-strong')}>
+      <span className="flex items-center gap-2 min-w-0">
+        <span className="inline-flex items-center h-6 px-2 rounded-chip border border-line-strong t-caption text-fg shrink-0">
+          {FEED_ITEM_TYPE_CONFIG[item.type]?.label || item.type}
+        </span>
+        <span className="t-caption text-fg-subtle truncate">{concept?.titleAr || 'بلا مفهوم'}</span>
+        {item.imageUrl && <ImageIcon size={14} className="text-fg-subtle shrink-0" aria-label="فيها صورة" />}
+        <span className="ms-auto shrink-0"><StatusBadge status={item.atlasStatus || 'draft'} /></span>
+      </span>
+      <span className="t-ui font-semibold text-fg-strong line-clamp-3">{item.contentAr || 'بلا نص'}</span>
+      {back && <span className="pt-2 border-t border-dashed border-line t-label text-fg-muted line-clamp-3">{back}</span>}
     </button>
   );
 }
 
-function EmptyState({ icon, title, action }) {
+// ─── Editor: beside the list ──────────────────────────────────────────────────
+function CardEditor({
+  card, form, setForm, concepts, units, lessonsOf, lessonById, questions, subjectId,
+  dirty, onSave, onClose, onDelete, onSubmitForReview, inline,
+}) {
+  const [picking, setPicking] = useState(false);
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const quiz = form.type === 'MINI_QUIZ';
+  const flash = form.type === 'FLASH_CARD';
+  const canSave = !!form.conceptId && !!form.contentAr.trim() && (!flash || !!form.back?.trim()) && dirty;
+
   return (
-    <div
-      className="text-center py-20"
-      style={{
-        background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 16,
-      }}
-    >
-      <div className="flex justify-center mb-3" style={{ color: 'var(--text-muted)' }}>{icon}</div>
-      <p className="font-arabic" style={{ fontSize: 14, color: 'var(--text-muted)' }}>{title}</p>
-      {action}
-    </div>
+    <aside aria-labelledby="feed-card-title"
+      className={cx('flex flex-col min-h-0', !inline && 'h-full',
+        inline && 'w-[30rem] shrink-0 sticky top-24 h-[calc(100dvh-12rem)] rounded-card border border-line-strong bg-raised overflow-hidden')}>
+      <div className="flex items-start justify-between gap-2 px-4 py-3 border-b border-line">
+        <div className="flex flex-col gap-0.5">
+          <h2 id="feed-card-title" className="t-title text-fg-strong">{card ? 'تعديل البطاقة' : 'بطاقة جديدة'}</h2>
+          {card && (
+            <span className="flex items-center gap-2 t-caption text-fg-subtle">
+              <StatusBadge status={card.atlasStatus || 'draft'} />{dirty ? 'تعديلات لم تُحفظ' : 'محفوظ'}
+            </span>
+          )}
+        </div>
+        <IconButton icon={X} size="sm" label="إغلاق" onClick={onClose} />
+      </div>
+
+      <div className="flex flex-col gap-4 p-4 overflow-y-auto min-h-0 flex-1">
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="t-label text-fg-muted mb-1.5">النوع</legend>
+          <div role="radiogroup" aria-label="نوع البطاقة" className="flex flex-wrap gap-1.5">
+            {Object.keys(FEED_ITEM_TYPES).map((k) => {
+              const value = FEED_ITEM_TYPES[k];
+              const on = form.type === value;
+              return (
+                <button key={k} type="button" role="radio" aria-checked={on}
+                  onClick={() => setForm((f) => ({ ...f, type: value, interactionType: value === 'MINI_QUIZ' ? f.interactionType : '' }))}
+                  className={cx('h-8 px-3 rounded-chip border t-label transition-colors',
+                    on ? 'bg-accent-wash border-line-accent text-fg-accent' : 'border-line-strong text-fg hover:bg-hover')}>
+                  {FEED_ITEM_TYPE_CONFIG[k].label}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="الدرس">
+            <Select value={form.lessonId} onChange={(e) => {
+              const l = lessonById[e.target.value];
+              setForm((f) => ({ ...f, lessonId: e.target.value, unitId: l?.unitId || '' }));
+            }}>
+              <option value="">بلا درس</option>
+              {units.map((u, i) => (
+                <optgroup key={u.id} label={`الوحدة ${i + 1} · ${u.title}`}>
+                  {lessonsOf(u.id).map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
+                </optgroup>
+              ))}
+            </Select>
+          </Field>
+          <Field label="المفهوم" required>
+            <Select value={form.conceptId} onChange={set('conceptId')}>
+              <option value="">اختر المفهوم…</option>
+              {concepts.map((c) => <option key={c.id} value={c.id}>{c.titleAr}</option>)}
+            </Select>
+          </Field>
+        </div>
+
+        <Field label={quiz ? 'السؤال' : 'الوجه'} required>
+          <Textarea value={form.contentAr} onChange={set('contentAr')} rows={3}
+            placeholder={quiz ? 'اكتب السؤال كما يراه الطالب…' : flash ? 'ما يراه الطالب أولاً…' : 'ما يظهر للطالب على البطاقة…'} />
+        </Field>
+
+        {flash && (
+          <Field label="الظهر" required hint="يظهر حين يقلب الطالب البطاقة">
+            <Textarea value={form.back} onChange={set('back')} rows={3} placeholder="الإجابة أو التعريف…" />
+          </Field>
+        )}
+
+        {quiz && (
+          <>
+            <Field label="طريقة الإجابة">
+              <Select value={form.interactionType} onChange={set('interactionType')}>
+                <option value="">اختر…</option>
+                {Object.keys(INTERACTION_TYPES).map((k) => <option key={k} value={INTERACTION_TYPES[k]}>{INTERACTION_TYPE_CONFIG[k].label}</option>)}
+              </Select>
+            </Field>
+            {form.interactionType === 'SWIPE_TF' && (
+              <fieldset className="flex flex-col gap-1.5">
+                <legend className="t-label text-fg-muted mb-1.5">الإجابة الصحيحة</legend>
+                <div role="radiogroup" className="flex gap-2">
+                  {[['true', 'صح'], ['false', 'خطأ']].map(([v, l]) => (
+                    <button key={v} type="button" role="radio" aria-checked={form.correctAnswer === v}
+                      onClick={() => setForm((f) => ({ ...f, correctAnswer: v }))}
+                      className={cx('flex-1 h-10 rounded-control border t-label transition-colors',
+                        form.correctAnswer === v ? 'bg-accent-wash border-line-accent text-fg-accent' : 'border-line-strong text-fg hover:bg-hover')}>
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            {form.interactionType === 'MCQ' && (
+              <>
+                <Field label="الخيارات" hint="كل سطر خيار">
+                  <Textarea value={form.options} onChange={set('options')} rows={4} placeholder={'الخيار الأول\nالخيار الثاني\nالخيار الثالث'} />
+                </Field>
+                <Field label="الإجابة الصحيحة" hint="انسخ الخيار كما كتبته">
+                  <Input value={form.correctAnswer} onChange={set('correctAnswer')} />
+                </Field>
+              </>
+            )}
+            <Field label="التفسير" hint="يظهر بعد الإجابة">
+              <Textarea value={form.explanation} onChange={set('explanation')} rows={2} />
+            </Field>
+          </>
+        )}
+
+        <div className="flex flex-col gap-1.5">
+          <span className="t-label text-fg-muted">صورة · اختيارية</span>
+          {form.imageUrl ? (
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={form.imageUrl} alt="" className="w-20 h-14 object-cover rounded-control border border-line" />
+              <Button variant="secondary" size="sm" onClick={() => setPicking(true)}>غيّرها</Button>
+              <Button variant="ghost" size="sm" onClick={() => setForm((f) => ({ ...f, imageUrl: '' }))}>أزلها</Button>
+            </div>
+          ) : (
+            <Button variant="secondary" icon={ImageIcon} onClick={() => setPicking(true)} className="w-fit">اختر من المكتبة</Button>
+          )}
+        </div>
+
+        <details className="group rounded-control border border-line">
+          <summary className="cursor-pointer px-3 py-2.5 t-label text-fg-muted select-none">تفاصيل أكثر</summary>
+          <div className="flex flex-col gap-3 px-3 pb-3">
+            <Field label="الأولوية" hint="الأعلى يظهر للطالب أولاً">
+              <Select value={form.priority} onChange={(e) => setForm((f) => ({ ...f, priority: Number(e.target.value) }))}>
+                {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+              </Select>
+            </Field>
+            {questions.length > 0 && (
+              <Field label="سؤال مرتبط من البنك">
+                <Select value={form.questionId} onChange={set('questionId')}>
+                  <option value="">لا يوجد</option>
+                  {questions.map((q) => <option key={q.id} value={q.id}>{(q.textAr || '').slice(0, 70)}</option>)}
+                </Select>
+              </Field>
+            )}
+            <Field label="النص بالإنجليزية">
+              <Input value={form.contentEn} onChange={set('contentEn')} dir="ltr" />
+            </Field>
+          </div>
+        </details>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-t border-line">
+        <Button variant="primary" onClick={onSave} disabled={!canSave} className="flex-1 min-w-28">
+          {card ? 'حفظ التعديلات' : 'إضافة البطاقة'}
+        </Button>
+        {onSubmitForReview && !dirty && <Button variant="secondary" icon={Send} onClick={onSubmitForReview}>أرسل للمراجعة</Button>}
+        {card && (
+          <ConfirmButton variant="ghost" title="حذف هذه البطاقة؟" description="تختفي من تغذية الطلاب." onConfirm={onDelete} align="end">
+            حذف
+          </ConfirmButton>
+        )}
+      </div>
+
+      {picking && (
+        <MediaPicker type="IMAGE" subjectId={subjectId}
+          onSelect={(m) => { setForm((f) => ({ ...f, imageUrl: m.url })); setPicking(false); }}
+          onClose={() => setPicking(false)} />
+      )}
+    </aside>
   );
 }
