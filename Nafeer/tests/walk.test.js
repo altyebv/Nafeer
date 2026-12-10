@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearWalk, loadWalk, saveWalk, walkComplete, walkFindings, walkKey, walkSteps } from '@/lib/walk';
+import { changedStepIds, clearWalk, loadWalk, previousNotes, reconcileWalk, saveWalk, walkComplete, walkFindings, walkKey, walkSteps } from '@/lib/walk';
 
 // docs/review-conversation.md R3: the walk's screens, findings and drafts.
 
@@ -80,7 +80,9 @@ describe('walk drafts', () => {
     const w = loadWalk(st, 'L1', 'new');
     expect(w.step).toBe(2);
     expect(w.notes).toHaveLength(1);
-    expect(loadWalk(st, 'L1', 'other')).toEqual({ step: 0, reactions: {}, notes: [], skipped: false });
+    // Another stamp of the same lesson: the walk is carried over, to be reconciled.
+    expect(loadWalk(st, 'L1', 'other').carried).toEqual({ stamp: 'new', readAt: null });
+    expect(loadWalk(st, 'L3', 'x')).toEqual({ step: 0, reactions: {}, notes: [], skipped: false });
   });
 
   it('survives broken storage and clears a lesson', () => {
@@ -90,5 +92,49 @@ describe('walk drafts', () => {
     clearWalk(st, 'L1');
     expect(st.length).toBe(0);
     expect(loadWalk(null, 'L1', 's').notes).toEqual([]);
+  });
+});
+
+describe('changes (R4)', () => {
+  const edits = [
+    { entity: 'block', id: 'b3', sectionId: 's2', action: 'edited', at: '2026-12-10T10:00:00Z' },
+    { entity: 'lesson', id: 'L1', sectionId: null, action: 'edited', at: '2026-12-10T12:00:00Z' },
+  ];
+  const steps = walkSteps(lesson());
+
+  it('maps edits to their screens, only after a time', () => {
+    expect(changedStepIds(steps, edits).sort()).toEqual(['before', 'section:s2']);
+    expect(changedStepIds(steps, edits, '2026-12-10T11:00:00Z')).toEqual(['before']);
+  });
+
+  it('a carried walk loses the reactions of changed screens and keeps its notes', () => {
+    const walk = {
+      step: 3, reactions: { before: 'ok', 'section:s1': 'ok', 'section:s2': 'note', questions: 'ok' },
+      notes: [{ key: 'k', text: 'ن', anchor: { kind: 'lesson' } }], skipped: true,
+      carried: { stamp: 'old', readAt: '2026-12-10T09:00:00Z' },
+    };
+    const r = reconcileWalk(walk, steps, edits.slice(0, 1), '2026-12-10T13:00:00Z');
+    expect(r.reactions).toEqual({ before: 'ok', 'section:s1': 'ok', questions: 'ok' });
+    expect(r.changed).toEqual(['section:s2']);
+    expect(r.notes).toHaveLength(1);
+    expect(r.skipped).toBe(false);
+    expect(r.carried).toBeUndefined();
+    expect(r.readAt).toBe('2026-12-10T13:00:00Z');
+    expect(walkComplete(steps, r.reactions)).toBe(false);
+  });
+
+  it('a change the history cannot place marks every section', () => {
+    const r = reconcileWalk({ step: 0, reactions: {}, notes: [], carried: { stamp: 'o', readAt: null } }, steps, [], 'now');
+    expect(r.changed).toEqual(['before', 'section:s1', 'section:s2']);
+  });
+
+  it('round 2 walks only the sections changed since the return, with the earlier notes first', () => {
+    const back = lesson({
+      status: 'review', reviewState: { round: 1 }, edits: edits.slice(0, 1),
+      review: [{ id: 'n1', round: 1, text: 'قديمة' }, { id: 'n0', round: 0, text: 'أقدم' }],
+    });
+    expect(previousNotes(back).map((n) => n.id)).toEqual(['n1']);
+    expect(walkSteps(back, { changesOnly: true }).map((s) => s.id)).toEqual(['before', 'previous', 'section:s2', 'checklist']);
+    expect(walkSteps(back).map((s) => s.id)).toEqual(['before', 'previous', 'section:s1', 'section:s2', 'questions', 'checklist']);
   });
 });
