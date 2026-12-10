@@ -40,7 +40,15 @@ export function ReviewScreen({ onTotalChange }) {
     ...queue.feedItems.map((i) => ({ ...i, type: 'feedItem' })),
     ...queue.questions.map((i) => ({ ...i, type: 'question' })),
   ] : [], [queue]);
-  const current = lessons.find((l) => l.contentId === selected) || lessons[0] || null;
+  const escalated = queue?.escalated || [];
+  // A raised note is the owner's to settle; it opens the returned lesson's thread.
+  // Nothing picked: what was raised comes first, then the oldest in review.
+  const raised = escalated.find((l) => l.contentId === selected) || (!selected ? escalated[0] : null) || null;
+  const current = raised ? null : (lessons.find((l) => l.contentId === selected) || lessons[0] || null);
+  const openRow = raised
+    ? { contentId: raised.contentId, type: 'lesson', title: raised.label, status: 'draft', mine: false, why: 'returned' }
+    : current && { contentId: current.contentId, type: 'lesson', title: current.label, status: 'review', mine: false, why: 'review' };
+  const pick = (id) => setSelected(id);
 
   return (
     <ScreenBody>
@@ -60,13 +68,29 @@ export function ReviewScreen({ onTotalChange }) {
         <EmptyState title="الطابور فارغ" description="حين يرسل مساهم درساً للمراجعة يظهر هنا، ويُقرأ كاملاً قبل القرار." />
       )}
 
-      {lessons.length > 0 && (
+      {(lessons.length > 0 || escalated.length > 0) && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[260px_minmax(0,1fr)] items-start">
           <nav aria-label="دروس بانتظار المراجعة" className="flex flex-col gap-2">
+            {escalated.length > 0 && <h2 className="t-caption font-semibold text-fg-accent px-1">رُفعت إليك · {escalated.length}</h2>}
+            {escalated.map((l) => {
+              const on = l.contentId === raised?.contentId;
+              return (
+                <button key={l.contentId} type="button" aria-pressed={on} onClick={() => pick(l.contentId)}
+                  className={`flex flex-col gap-1 p-3 rounded-card border text-start transition-colors ${on ? 'bg-selected border-line-accent' : 'bg-raised border-line hover:border-line-strong'}`}>
+                  <span className="flex justify-between gap-2 t-caption text-fg-subtle">
+                    <span>{SUBJECTS_BY_ID[l.subjectId]?.nameAr || l.subjectId}</span>
+                    <span>{formatRelative(l.at)}</span>
+                  </span>
+                  <strong className="t-ui text-fg-strong">{l.label}</strong>
+                  <span className="t-caption text-info">{l.byName ? `رفعها ${l.byName}` : 'رُفعت'} · {l.count === 1 ? 'ملاحظة واحدة' : `${l.count} ملاحظات`} بلا اتفاق</span>
+                </button>
+              );
+            })}
+            {escalated.length > 0 && lessons.length > 0 && <h2 className="t-caption font-semibold text-fg-subtle px-1 mt-2">بانتظار المراجعة · {lessons.length}</h2>}
             {lessons.map((l) => {
               const on = l.contentId === current?.contentId;
               return (
-                <button key={l.contentId} type="button" aria-pressed={on} onClick={() => setSelected(l.contentId)}
+                <button key={l.contentId} type="button" aria-pressed={on} onClick={() => pick(l.contentId)}
                   className={`flex flex-col gap-1 p-3 rounded-card border text-start transition-colors ${on ? 'bg-selected border-line-accent' : 'bg-raised border-line hover:border-line-strong'}`}>
                   <span className="flex justify-between gap-2 t-caption text-fg-subtle">
                     <span>{SUBJECTS_BY_ID[l.subjectId]?.nameAr || l.subjectId}</span>
@@ -79,10 +103,9 @@ export function ReviewScreen({ onTotalChange }) {
               );
             })}
           </nav>
-          {current && (
-            <ReviewThread key={current.contentId} endpoints={API}
-              row={{ contentId: current.contentId, type: 'lesson', title: current.label, status: 'review', mine: false, why: 'review' }}
-              onDone={() => { setSelected(null); load(); }} />
+          {openRow && (
+            <ReviewThread key={openRow.contentId} endpoints={API} row={openRow}
+              onDone={() => { setSelected(null); load(); }} onActivity={load} />
           )}
         </div>
       )}
