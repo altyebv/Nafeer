@@ -4,7 +4,10 @@ Status: R0–R2 built 2026-12-10/11. R0: note states, replies, escalation. R1:
 the conversation home (`components/review/ReviewConversation.jsx`, lead inbox
 and owner dashboard). R2: the author's replies in the readiness panel, the
 resend blocker that names who is waited on, escalated lessons in the owner's
-queue (`getEscalated`). Next: R3, the walk.
+queue (`getEscalated`). R3: the walk (`components/review/ReviewWalk.jsx`,
+`lib/walk.js`): findings first, one screen per section with checkpoints
+played, questions, cards, then the decision; drafts per lesson and stamp in
+`localStorage`; no «اعتمده» until walked or skipped. Next: R4, changes.
 Boards: the canvas «Nafeer UI pass», Lead page — «Reinvented A», «Reinvented B»
 and «B with A · hard cases».
 
