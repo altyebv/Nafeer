@@ -2,6 +2,7 @@
 import { Children, useState, useEffect } from 'react';
 import { useDataStore }    from '@/store/dataStore';
 import { openNotes }       from '@/lib/waiting';
+import { noteState }       from '@/lib/review';
 import { useShallow } from 'zustand/react/shallow';
 import { useAtlasSync }    from '@/hooks/useAtlasSync';
 import { useSubjectFeedItems } from '@/hooks/useSubjectFeedItems';
@@ -286,23 +287,23 @@ export default function LessonEditorPage({
   };
   const revealConflict = (contentId) => jumpTo('body', contentId);
 
-  // Mark a reviewer's comment handled (or not). Optimistic; one request.
-  const resolveComment = async (noteId, resolved) => {
+  // Mark a reviewer's comment fixed (or not). Optimistic; one request.
+  const resolveComment = async (noteId, fixed) => {
     const before = reviewComments;
     setResolvingId(noteId);
     setReviewComments((list) => list.map((c) => (c._id === noteId
-      ? { ...c, resolved, resolvedAt: resolved ? new Date().toISOString() : null, resolvedByName: resolved ? (currentUser?.name || '') : '' }
+      ? { ...c, state: fixed ? 'fixed' : 'open', stateAt: new Date().toISOString(), stateByName: currentUser?.name || '' }
       : c)));
     try {
       const res = await fetch(`/api/content/lessons/${lessonId}/notes/${noteId}`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ resolved }),
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: fixed ? 'fix' : 'unfix' }),
       });
       if (!res.ok) throw new Error();
       // The home screen's list reads the open comments from the store.
       const rest = (lesson?.comments || []).filter((c) => c.id !== noteId);
       const note = before.find((c) => c._id === noteId);
       useSubjectStore.getState().updateLesson(lessonId, {
-        comments: resolved || !note ? rest : [...rest, ...openNotes([{ ...note, resolved: false }])],
+        comments: fixed || !note ? rest : [...rest, ...openNotes([{ ...note, state: 'open' }])],
       });
     } catch {
       setReviewComments(before);
@@ -310,7 +311,7 @@ export default function LessonEditorPage({
       setResolvingId(null);
     }
   };
-  const openComments = lesson?.reviewState?.returned ? reviewComments.filter((c) => !c.resolved).length : 0;
+  const openComments = lesson?.reviewState?.returned ? reviewComments.filter((c) => noteState(c) === 'open').length : 0;
 
   const handleSubmitForReview = async () => {
     if (!subjectId) return;
