@@ -129,6 +129,27 @@ export const NOTE_ACTIONS = {
   owner:    ['reply', 'drop', 'reopen'],
 };
 
+/**
+ * A reviewer's question to the author, «اسأله عنها» (docs/review-conversation.md
+ * R5): a message note, sent at once rather than with a return. It never blocks
+ * the resend and is never «fixed»; both sides reply under it.
+ * @returns the trimmed text; throws ReviewError when empty or too long.
+ */
+export function validateQuestion(text) {
+  const t = typeof text === 'string' ? text.trim() : '';
+  if (!t) throw new ReviewError('السؤال فارغ', 'INVALID');
+  if (t.length > MAX_REPLY_LENGTH) throw new ReviewError(`السؤال أطول من ${MAX_REPLY_LENGTH} حرف`, 'INVALID');
+  return t;
+}
+
+/** An anchor from a request, made safe to store (a question's place). */
+export function cleanAnchor(anchor) {
+  const kind = ANCHOR_KINDS.includes(anchor?.kind) ? anchor.kind : 'lesson';
+  const id = kind === 'lesson' || kind === 'meta' ? null : (typeof anchor?.id === 'string' ? anchor.id.slice(0, 120) : null);
+  const label = typeof anchor?.label === 'string' ? anchor.label.trim().slice(0, 120) : '';
+  return { kind, id, label };
+}
+
 export function noteActionError(action, note, side, lesson) {
   if (!NOTE_ACTIONS[side]?.includes(action)) return 'لا يمكنك هذا الإجراء على الملاحظة';
   const state = noteState(note);
@@ -142,7 +163,8 @@ export function noteActionError(action, note, side, lesson) {
     case 'unfix':
       return state === 'fixed' ? null : 'الملاحظة لم تُعالج بعد';
     case 'reply':
-      if (!review) return 'الرد على ملاحظات المراجعة فقط';
+      // A question «اسأله عنها» (a message note) is answered like a comment.
+      if (!review && note?.noteType !== 'message') return 'الرد على ملاحظات المراجعة فقط';
       return state === 'dropped' ? 'أُسقطت هذه الملاحظة' : null;
     case 'drop':
       if (!current) return 'تُسقط ملاحظات الجولة الحالية فقط';
