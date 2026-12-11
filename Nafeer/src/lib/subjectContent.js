@@ -40,6 +40,7 @@ export const SUBJECT_KEPT_MODELS = {
   ContributorRole: 'recruiting configuration, not content',
   Media:           'files live in storage; removing them is a separate step',
   Release:         'history of what was shipped to the app',
+  Need:            'an ask between people on the board; a restore keeps lesson ids, so it stays (docs/together.md C3)',
   Seal:            'an honour given to a person; never taken back (docs/together.md C2)',
   SubjectGuide:    'the lead\'s handbook, written by a person',
   Thanks:          'between people; outlives the piece it was for (docs/together.md C0)',
