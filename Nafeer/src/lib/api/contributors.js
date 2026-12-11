@@ -96,7 +96,8 @@ export async function listPublicContributors() {
 // «ألّف» — published lessons they wrote: created, or claimed from the
 // curriculum scaffold (an `author` credit).
 // «شارك في» — published lessons of others they edited or reviewed
-// (Lesson.credits). Published only: the profile is public.
+// (Lesson.credits), or helped with through the board (C3). Published only:
+// the profile is public.
 export async function getProfileLessons(contributorId, limit = 30) {
   if (!contributorId) return { wrote: [], contributed: [] };
   await connectDB();
@@ -109,7 +110,7 @@ export async function getProfileLessons(contributorId, limit = 30) {
     }).select(fields).sort({ updatedAt: -1 }).limit(limit).lean(),
     Lesson.find({
       status: 'approved',
-      credits: { $elemMatch: { contributorId, kind: { $in: ['editor', 'reviewer'] } } },
+      credits: { $elemMatch: { contributorId, kind: { $in: ['editor', 'reviewer', 'helper', 'developer'] } } },
     }).select(fields).sort({ updatedAt: -1 }).limit(limit).lean(),
   ]);
   const id = String(contributorId);
