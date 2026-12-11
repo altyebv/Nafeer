@@ -5,8 +5,12 @@
 //
 // The rules are pure; `creditLesson` is the one write, a single update that
 // refreshes an existing entry or adds a new one — never a duplicate.
+//
+// The app shows the credits under each lesson (`creditsForApp`, `appCredits`).
 
 import { Lesson } from '@/lib/models/Lesson';
+import { Contributor } from '@/lib/models/Contributor';
+import { REAL_PEOPLE } from '@/lib/SeedActor';
 
 export const CREDIT_KINDS = ['author', 'editor', 'reviewer'];
 
@@ -62,4 +66,63 @@ export async function creditLesson(contentId, { contributorId, name = '', kind }
   } catch (e) {
     console.warn('[lesson credit failed]', contentId, kind, e.message);
   }
+}
+
+// ─── In the app ───────────────────────────────────────────────────────────────
+// Basheer names who made a lesson at the foot of its page once a student has
+// finished it, with a thank-you that is counted for them (docs/contract.md,
+// lesson `credits`). Only display names leave Nafeer, never an account id.
+
+const APP_ROLE = { author: 'AUTHOR', editor: 'EDITOR', reviewer: 'REVIEWER' };
+
+/**
+ * A lesson's credits as the app takes them: `[{ name, role }]`, authors first
+ * (`createdBy`, then any `author` credit), then editors, then reviewers, each
+ * in the order they were credited. A person is listed once, in their first
+ * role. `nameOf(id)` is the person's name now; an account it does not name
+ * (not a person, or no longer here) is left out. null when nobody is left.
+ * Pure.
+ */
+export function creditsForApp(lesson, nameOf) {
+  const credited = (kind) => (lesson?.credits || [])
+    .filter((c) => c.kind === kind)
+    .sort((a, b) => new Date(a.at || 0) - new Date(b.at || 0))
+    .map((c) => c.contributorId);
+
+  const seen = new Set();
+  const out = [];
+  for (const kind of CREDIT_KINDS) {
+    const ids = kind === 'author' ? [lesson?.createdBy, ...credited(kind)] : credited(kind);
+    for (const id of ids.map(idOf)) {
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const name = String(nameOf(id) || '').trim();
+      if (name) out.push({ name, role: APP_ROLE[kind] });
+    }
+  }
+  return out.length ? out : null;
+}
+
+/**
+ * `creditsForApp` for each lesson: contentId → credits or null. Read from the
+ * live lessons, not from what a release ships: a lesson being revised ships
+ * its approved copy, which keeps no credits (lib/publishedCopy.js). Names are
+ * the people's names now; the seed actor and the dev login are nobody.
+ */
+export async function appCredits(contentIds = []) {
+  const ids = [...new Set(contentIds)];
+  if (!ids.length) return new Map();
+
+  const lessons = await Lesson.find({ contentId: { $in: ids } })
+    .select('contentId createdBy credits').lean();
+  const people = [...new Set(lessons
+    .flatMap((l) => [l.createdBy, ...(l.credits || []).map((c) => c.contributorId)])
+    .map(idOf)
+    .filter(Boolean))];
+  const found = people.length
+    ? await Contributor.find({ _id: { $in: people }, ...REAL_PEOPLE }).select('name').lean()
+    : [];
+
+  const names = new Map(found.map((p) => [idOf(p._id), p.name]));
+  return new Map(lessons.map((l) => [l.contentId, creditsForApp(l, (id) => names.get(id))]));
 }
