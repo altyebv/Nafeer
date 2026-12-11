@@ -113,6 +113,9 @@ export default function LessonEditorPage({
   // The reviewer's comments from the latest return (lesson GET — no request
   // of their own), and the one being marked handled right now.
   const [reviewComments,   setReviewComments]   = useState([]);
+  // The reviewer's questions «اسأله عنها» (docs/review-conversation.md R5):
+  // answered here whatever the lesson's status; they never block a resend.
+  const [reviewQuestions,  setReviewQuestions]  = useState([]);
   const [resolvingId,      setResolvingId]      = useState(null);
   const [showReadiness,    setShowReadiness]    = useState(false);
   // What this viewer may do (lesson GET, docs/team-leads.md L4): anyone but
@@ -183,6 +186,7 @@ export default function LessonEditorPage({
           setReviewComments(round
             ? (res.data.notes || []).filter((n) => n.noteType === 'review_feedback' && (n.round ?? 0) === round)
             : []);
+          setReviewQuestions((res.data.notes || []).filter((n) => n.noteType === 'message' && (n.authorRole === 'lead' || n.authorRole === 'admin')));
           useSubjectStore.getState().mergeServerLessonMeta(res.data);
           useContentStore.getState().mergeServerLesson(lessonId, res.data.sections || []);
         }
@@ -320,10 +324,13 @@ export default function LessonEditorPage({
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.ok) throw new Error(json.error || 'تعذّر إرسال الرد');
     setReviewComments((list) => list.map((c) => (c._id === noteId ? { ...c, replies: json.data.replies } : c)));
+    setReviewQuestions((list) => list.map((c) => (c._id === noteId ? { ...c, replies: json.data.replies } : c)));
   };
   const returned = !!lesson?.reviewState?.returned;
   const openList = returned ? reviewComments.filter((c) => noteState(c) === 'open') : [];
   const openComments = openList.length;
+  // Questions «اسأله عنها» whose last word is still the reviewer's.
+  const unansweredQuestions = reviewQuestions.filter((q) => q.replies?.at(-1)?.authorRole !== 'contributor').length;
   // Open notes the author answered last: waiting on the reviewer, not on them.
   // An escalated one waits on the owner, whoever answered last.
   const raisedToOwner = openList.filter((c) => c.escalated?.at).length;
@@ -441,7 +448,7 @@ export default function LessonEditorPage({
   const readinessPanel = (
     <LessonReadiness
       lesson={lesson} reviewState={lesson.reviewState} comments={reviewComments}
-      onResolve={resolveComment} resolvingId={resolvingId} onReply={replyComment}
+      onResolve={resolveComment} resolvingId={resolvingId} onReply={replyComment} questions={reviewQuestions}
       checks={checklist} onJump={jumpTo}
       attribution={attribution} lessonIndex={lessonIndex} unitLessonCount={unitLessons.length}
       prevLesson={prevLesson} nextLesson={nextLesson} onNavigateLesson={goToLesson}
@@ -560,6 +567,7 @@ export default function LessonEditorPage({
             <span className={`block h-full rounded-full ${SIXTHS[completedChecks]} ${completedChecks === 6 ? 'bg-success' : 'bg-accent-hover'}`} />
           </span>
           {openComments > 0 && <Badge tone="warn" size="sm">{arCount(openComments, { one: 'ملاحظة', two: 'ملاحظتان', few: 'ملاحظات', many: 'ملاحظة' })}</Badge>}
+          {unansweredQuestions > 0 && <Badge tone="info" size="sm">{arCount(unansweredQuestions, { one: 'سؤال واحد', two: 'سؤالان', few: 'أسئلة', many: 'سؤالاً' })}</Badge>}
           <span className="t-caption text-fg-accent">التفاصيل</span>
         </button>
       </div>
@@ -632,6 +640,7 @@ export default function LessonEditorPage({
           className="flex items-center gap-2 h-11 px-3 rounded-control border border-line-strong t-label text-fg">
           الجاهزية <span dir="ltr" className="tabular-nums text-fg-muted">{completedChecks}/6</span>
           {openComments > 0 && <Badge tone="warn" size="sm">{openComments}</Badge>}
+          {unansweredQuestions > 0 && <Badge tone="info" size="sm">{unansweredQuestions}؟</Badge>}
         </button>
         {activeTab === 'body' ? (
           <Button variant="primary" className="flex-1 h-11" onClick={() => {
