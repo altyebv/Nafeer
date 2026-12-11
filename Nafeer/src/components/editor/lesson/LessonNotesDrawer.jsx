@@ -23,6 +23,7 @@ const NOTE_TYPE_CONFIG = {
   comment:         { label: 'تعليق',     color: 'text-ink-400',    bg: 'bg-ink-800/40',    icon: MessageCircle },
   review_feedback: { label: 'ملاحظة مراجعة', color: 'text-amber-500', bg: 'bg-amber-900/15', icon: ClipboardList },
   flag:            { label: 'تنبيه',     color: 'text-red-400',    bg: 'bg-red-900/15',    icon: Flag },
+  message:         { label: 'سؤال من المراجِع', color: 'text-sky-400', bg: 'bg-sky-900/15', icon: MessageCircle },
 };
 
 function relativeTime(dateStr) {
