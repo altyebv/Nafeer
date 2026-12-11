@@ -9,6 +9,8 @@ import { AnnouncementStrip } from '@/components/editor/dashboard/AnnouncementStr
 import { SubjectCard } from '@/components/editor/dashboard/SubjectCard';
 import { ImpactCard } from '@/components/editor/dashboard/ImpactCard';
 import { TeamCard } from '@/components/editor/dashboard/TeamCard';
+import { ThanksCard } from '@/components/editor/dashboard/ThanksCard';
+import { CommunityStrip } from '@/components/together/CommunityStrip';
 import { waitingOwner } from './DashboardWaiting';
 
 // ─── /editor: the dashboard (canvas «Dashboard: now → us → me») ───────────────
@@ -16,7 +18,9 @@ import { waitingOwner } from './DashboardWaiting';
 //   header      who is signed in, compact
 //   now         the one thing to do (a lead: their review queue), smaller ones under it
 //   strip       announcements, only when there are some
-//   us | me     the subject as shared work · «أثرك» (a lead: «فريقك»)
+//   together    the other teams' week and moments → «المسيرة» (docs/together.md C1)
+//   us | me     the subject as shared work · «أثرك» (a lead: «فريقك»),
+//               and «شكر وصلك» under it once someone thanked you (C0)
 //
 // It replaced nine stacked sections of equal weight, a wall of zeros on day
 // one and the same numbers shown three times. One request feeds the graph,
@@ -25,7 +29,7 @@ import { waitingOwner } from './DashboardWaiting';
 
 export default function DashboardPage({ contributor }) {
   const lead = useContext(ContributorContext)?.lead;
-  // { days, summary, stats, team } — null until loaded.
+  // { days, summary, stats, team, thanks, community } — null until loaded.
   const [activity, setActivity] = useState(null);
   // A lead's inbox: the «الآن» card's queue and the team card's applicants.
   const [inbox, setInbox] = useState(null);
@@ -63,12 +67,16 @@ export default function DashboardPage({ contributor }) {
       <JoinMoment contributor={contributor} />
       <NowCard me={me} firstDay={firstDay} inbox={inbox} inboxFailed={inboxFailed} />
       <AnnouncementStrip />
+      <CommunityStrip community={activity?.community} />
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] gap-5 items-start">
         <SubjectCard team={activity?.team} showTeam={firstDay} />
-        {manages
-          ? <TeamCard me={contributor?.id ? String(contributor.id) : null} subject={contributor?.subject} applicants={inbox?.applicants} />
-          : <ImpactCard stats={stats} activity={activity} username={contributor?.username} />}
+        <div className="flex flex-col gap-5 min-w-0">
+          {manages
+            ? <TeamCard me={contributor?.id ? String(contributor.id) : null} subject={contributor?.subject} applicants={inbox?.applicants} />
+            : <ImpactCard stats={stats} activity={activity} username={contributor?.username} />}
+          <ThanksCard thanks={activity?.thanks} />
+        </div>
       </div>
     </EditorPage>
   );
