@@ -13,6 +13,7 @@ import { Exam } from '@/lib/models/Exam';
 import { Piece } from '@/lib/models/Piece';
 import { blockMetadataForApp, pieceLessons, pieceForApp, blockGoesToApp, blockTypeForApp, blockContentForApp, questionGoesToApp, questionForApp } from '@/lib/appExport';
 import { getManifest } from '@/lib/FirebaseAdmin';
+import { appCredits } from '@/lib/credits';
 import { getMathNotation, getSubjectPath } from '@/shared/curriculum';
 
 // GET /api/export?subjectId=PHYSICS[&includeAll=true]
@@ -79,6 +80,8 @@ export async function GET(request) {
     }
 
     const approvedLessonIds = new Set(lessons.map((lesson) => lesson.contentId));
+    // Who made each lesson, as the published file names them (lib/credits.js).
+    const creditsByLesson = await appCredits([...approvedLessonIds]);
 
     const scopedSections = sections.filter((section) => {
       if (canIncludeAll) return true;
@@ -174,6 +177,7 @@ export async function GET(request) {
           groupId: lesson.groupId || null,
           groupTitle: lesson.groupTitle || null,
           groupMetadata: lesson.groupMetadata || null,
+          credits: creditsByLesson.get(lesson.contentId) || null,
           status: lesson.status || 'draft',
           sections: (sectionsByLesson[lesson.contentId] || []).map((section) => ({
             id: section.contentId,
