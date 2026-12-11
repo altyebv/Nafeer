@@ -112,6 +112,8 @@ credits: [{ contributorId, name, kind: 'author' | 'editor' | 'reviewer', at }],
 - `credits` has one entry per (contributor, kind). Adding the same pair again
   updates `at` instead of adding a row.
 - Public profiles (L4) show «ألّف» from `createdBy` and «شارك في» from `credits`.
+- The app names the same people under each lesson they made
+  (`docs/contract.md` §6, "Lesson credits").
 
 ---
 
