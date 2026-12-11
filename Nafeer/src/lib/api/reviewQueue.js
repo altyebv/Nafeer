@@ -102,6 +102,9 @@ function mapItem(doc, type) {
     itemType:  doc.type || null,       // content sub-type (MCQ, FLASH_CARD, etc.)
     difficulty: doc.difficulty || null,
     unitId:    doc.unitContentId || null,
+    // Cards and questions: the lesson they belong to, to group them under
+    // (docs/review-conversation.md R5). Concepts belong to none.
+    lessonId:  doc.lessonContentId || null,
     // Lessons only: which round this is — a resubmission after a return is
     // round 2+, so the reviewer knows to check the earlier comments.
     round:     doc.reviewState ? (doc.reviewState.round || 0) + 1 : null,
