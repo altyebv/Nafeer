@@ -5,6 +5,7 @@ import { applyDueReleases } from '@/lib/releases';
 import { sendLeadDigests } from '@/lib/leadDigest';
 import { buildDigest }    from '@/lib/digest';
 import { emailOwners }    from '@/lib/email/notify';
+import { buildCommunity } from '@/lib/community';
 
 // ─── GET /api/cron/daily (vercel.json crons) ──────────────────────────────────
 // Once a day — the most Vercel's free plan allows:
@@ -14,6 +15,7 @@ import { emailOwners }    from '@/lib/email/notify';
 //   3. emails the owner a digest of what leads did in the last 24 hours, if
 //      they did anything (lib/digest.js)
 //   4. emails each lead with something waiting a short digest (lib/leadDigest.js)
+//   5. rebuilds the shared picture, «المسيرة» (lib/community.js)
 //
 // Vercel calls it with `Authorization: Bearer $CRON_SECRET`. Without the
 // secret configured, it refuses to run rather than run for anyone.
@@ -39,6 +41,7 @@ export async function GET(request) {
   const sent = digest ? await emailOwners(digest.subject, digest.message) : 0;
 
   const leadDigests = await sendLeadDigests(now).catch((e) => { console.warn('[lead digest]', e.message); return 0; });
+  const community = await buildCommunity(now).then(() => true).catch((e) => { console.warn('[community]', e.message); return false; });
 
-  return Response.json({ ok: true, applied: applied.length, released: released.length, events: events.length, digestsSent: sent, leadDigests });
+  return Response.json({ ok: true, applied: applied.length, released: released.length, events: events.length, digestsSent: sent, leadDigests, community });
 }
