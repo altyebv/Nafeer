@@ -43,6 +43,7 @@ export const HONOURS = {
   'first-lesson': { word: 'أول درس', title: 'أول درس معتمد', art: 'first-lesson', frame: 'work' },
   unit:           { word: 'أتمّ وحدة', title: 'أتمّ وحدة', art: 'unit', frame: 'work' },
   reached:        { word: 'وصل للطلاب', title: 'وصل درسه إلى الطلاب', art: 'reached', frame: 'work' },
+  bridge:         { word: 'جسر', title: 'مدّ جسراً بين مادتين', art: 'bridge', frame: 'work' },
   help:           { word: 'وسام العون', title: 'وسام العون', art: 'from-people', frame: 'people' },
   mastery:        { word: 'وسام الإتقان', title: 'وسام الإتقان', art: 'from-people', frame: 'people' },
   patience:       { word: 'وسام الصبر', title: 'وسام الصبر', art: 'from-people', frame: 'people' },
@@ -144,6 +145,23 @@ export async function awardWorkHonours() {
     },
   })), { ordered: false });
   return res.upsertedCount || 0;
+}
+
+/**
+ * One automatic mark that an event earns (a bridge accepted, C3). Awarding it
+ * twice changes nothing; never throws into the caller, whose work is done.
+ */
+export async function awardMark({ kind, toId, ref, subjectId = null, reason = '' }) {
+  try {
+    await connectDB();
+    await Seal.updateOne(
+      { kind, toId, ref, auto: true },
+      { $setOnInsert: { kind, toId, ref, subjectId, reason, at: new Date(), auto: true, fromId: null, hidden: false } },
+      { upsert: true },
+    );
+  } catch (e) {
+    console.warn('[award mark failed]', kind, ref, e.message);
+  }
 }
 
 // ─── Seals from people and the ijazah ─────────────────────────────────────────
@@ -288,7 +306,7 @@ export function groupHonours(seals) {
     if (!byKind.has(s.kind)) { byKind.set(s.kind, { ...s, stories: [] }); shelf.push(byKind.get(s.kind)); }
     byKind.get(s.kind).stories.push(s);
   }
-  const ORDER = ['founder', 'first-lesson', 'reached', 'unit'];
+  const ORDER = ['founder', 'first-lesson', 'reached', 'unit', 'bridge'];
   const rank = (s) => (ORDER.includes(s.kind) ? ORDER.indexOf(s.kind) : ORDER.length);
   shelf.sort((a, b) => rank(a) - rank(b) || new Date(a.at) - new Date(b.at));
   for (const s of shelf) s.stories.sort((a, b) => new Date(a.at) - new Date(b.at));
