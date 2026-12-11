@@ -12,6 +12,7 @@ import { trackStat } from '@/lib/trackStat';
 import { assertCanSubmit, ReviewError, noteActionError, noteActionChanges, validateReply, validateQuestion, cleanAnchor } from '@/lib/review';
 import { hasMissingImage, MISSING_IMAGE } from '@/lib/imageRequests';
 import { approveLessonItems } from '@/lib/lessonItems';
+import { markCommunityStale } from '@/lib/community';
 
 export { writeHistory };
 
@@ -199,6 +200,8 @@ export async function updateLessonStatus(
   }
 
   if (newStatus === 'approved') {
+    // «المسيرة» is rebuilt by its next reader (docs/together.md C1).
+    await markCommunityStale();
     setPayload.reviewedAt = new Date();
     setPayload['reviewState.returned'] = false;
   }
