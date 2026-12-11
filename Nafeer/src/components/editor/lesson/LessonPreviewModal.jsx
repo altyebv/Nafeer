@@ -7,6 +7,7 @@ import FormulaPreview from '@/components/editor/shared/FormulaPreview';
 import MathText from '@/components/editor/shared/MathText';
 import { MarkedImage } from '@/components/media/MarkerPin';
 import { sanitiseMarkers } from '@/lib/markerUtils';
+import { ThankButton } from '@/components/editor/lesson/ThankButton';
 import { styleKey } from '@/lib/appExport';
 import { readVerseMeta, isQuran, verseLines } from '@/lib/verse';
 import {
@@ -61,7 +62,7 @@ export default function LessonPreviewModal({ lesson, sections, blocks, questions
           </button>
         </div>
 
-        <LessonPhone lesson={lesson} sections={sections} blocks={blocks} questions={questions} />
+        <LessonPhone lesson={lesson} sections={sections} blocks={blocks} questions={questions} thanks />
 
         {/* Legend */}
         <div className="flex items-center gap-4 text-[10px] text-ink-500 font-arabic">
@@ -74,7 +75,9 @@ export default function LessonPreviewModal({ lesson, sections, blocks, questions
   );
 }
 
-export function LessonPhone({ lesson, sections, blocks, questions, focusSectionId = null, height = 'min(780px, 88dvh)' }) {
+// `thanks`: while reading a colleague's lesson, each piece offers
+// «شكراً على هذا» (docs/together.md C0). Off in your own editor's phone.
+export function LessonPhone({ lesson, sections, blocks, questions, focusSectionId = null, height = 'min(780px, 88dvh)', thanks = false }) {
   // Group sections by partIndex, sorted by order
   const sortedSections = [...sections].sort((a, b) => a.order - b.order);
   const partsMap = sortedSections.reduce((acc, s) => {
@@ -187,11 +190,21 @@ export function LessonPhone({ lesson, sections, blocks, questions, focusSectionI
             <div key={section.id} data-preview-id={section.id}>
               {/* Section header */}
               <SectionHeader title={section.title} type={section.learningType} kind={section.kind} />
+              {thanks && section.by && (
+                <div className="group flex justify-end px-4 pt-1"><ThankButton kind="section" id={section.id} by={section.by} className={REVEAL} /></div>
+              )}
 
               <div className="px-4 space-y-3 py-2">
                 {steps.map((s) => (s.kind === 'recall'
                   ? <div key={`recall_${s.question.id}`} className="-mx-4"><CheckpointPreview question={s.question} /></div>
-                  : <BlockPreview key={s.block.id} block={s.block} />))}
+                  : thanks && s.block.by
+                    ? (
+                      <div key={s.block.id} className="group flex flex-col gap-1">
+                        <BlockPreview block={s.block} />
+                        <div className="flex justify-end"><ThankButton kind="block" id={s.block.id} by={s.block.by} className={REVEAL} /></div>
+                      </div>
+                    )
+                    : <BlockPreview key={s.block.id} block={s.block} />))}
                 {steps.length === 0 && (
                   <div className="py-4 text-center text-white/20 text-xs font-arabic">قسم فارغ</div>
                 )}
@@ -229,6 +242,9 @@ function SectionHeader({ title, type, kind }) {
     </div>
   );
 }
+
+// The resting thanks button shows on hover or focus; always on touch screens.
+const REVEAL = 'opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100';
 
 // ─── Block renderers ──────────────────────────────────────────────────────────
 function BlockPreview({ block }) {
