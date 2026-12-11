@@ -86,7 +86,7 @@ export default function ReadOnlyLesson({ lesson, unit, access, sections, blocks,
       </Card>
 
       <div className="flex justify-center">
-        <LessonPhone lesson={lesson} sections={sections} blocks={blocks} questions={questions} height="min(780px, 80dvh)" />
+        <LessonPhone lesson={lesson} sections={sections} blocks={blocks} questions={questions} height="min(780px, 80dvh)" thanks />
       </div>
 
       {dialog && (
