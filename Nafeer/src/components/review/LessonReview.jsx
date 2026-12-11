@@ -22,6 +22,7 @@ export const ADMIN_REVIEW_ENDPOINTS = {
   detail:    (contentId) => `/api/admin/review-queue/${contentId}`,
   thread:    (contentId) => `/api/admin/review-queue/${contentId}/thread`,
   note:      (contentId, noteId) => `/api/admin/review-queue/${contentId}/notes/${noteId}`,
+  notes:     (contentId) => `/api/admin/review-queue/${contentId}/notes`,
   decide:    '/api/admin/review-queue',
   side:      'owner',
   loginHref: '/admin/login',
@@ -31,9 +32,11 @@ export const LEAD_REVIEW_ENDPOINTS = {
   detail:    (contentId) => `/api/lead/review/${encodeURIComponent(contentId)}`,
   thread:    (contentId) => `/api/lead/review/${encodeURIComponent(contentId)}/thread`,
   note:      (contentId, noteId) => `/api/lead/review/${encodeURIComponent(contentId)}/notes/${noteId}`,
+  notes:     (contentId) => `/api/lead/review/${encodeURIComponent(contentId)}/notes`,
   decide:    '/api/lead/review',
   side:      'reviewer',
   loginHref: '/signin',
+  teamHref:  '/editor/lead/team',
 };
 
 export async function reviewCall(url, options, loginHref) {
