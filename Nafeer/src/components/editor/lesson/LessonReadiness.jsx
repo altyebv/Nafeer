@@ -76,6 +76,33 @@ function Replies({ comment, reviewer, onReply }) {
   );
 }
 
+// The reviewer's questions «اسأله عنها» (R5): a question about one part, sent
+// without returning the lesson. Answered with «ردّ»; nothing to mark handled.
+function QuestionsBlock({ questions, onJump, onReply }) {
+  if (!questions.length) return null;
+  const waiting = questions.filter((q) => q.replies?.at(-1)?.authorRole !== 'contributor').length;
+  return (
+    <section aria-labelledby="review-questions" className="flex flex-col gap-3 p-4 rounded-card bg-info-surface border border-info-border">
+      <p id="review-questions" className="t-ui font-semibold text-info">
+        أسئلة المراجِع{waiting ? ` · ${formatNumber(waiting)} بلا جواب` : ''}
+      </p>
+      <ul className="flex flex-col gap-2">
+        {questions.map((q) => (
+          <li key={q._id} className="flex flex-col gap-2 p-3 rounded-control bg-sunken border border-line">
+            <button type="button" onClick={() => onJump(ANCHOR_TAB[q.anchor?.kind || 'lesson'], q.anchor?.id)}
+              className="self-start inline-flex items-center gap-1 t-caption text-fg-accent hover:underline">
+              {q.anchor?.label || ANCHOR_FALLBACK[q.anchor?.kind || 'lesson']} <ArrowLeft size={12} strokeWidth={2} aria-hidden="true" />
+            </button>
+            <p className="t-body text-fg leading-relaxed">{q.text}</p>
+            <span className="t-caption text-fg-subtle">{q.authorName} · {formatRelative(q.createdAt)}</span>
+            <Replies comment={q} reviewer={q.authorName} onReply={onReply} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function ReviewBlock({ lesson, reviewState, comments, onJump, onResolve, onReply, resolvingId }) {
   if (lesson.atlasStatus === 'review') {
     return (
@@ -181,7 +208,7 @@ const HELP = {
 const SEED_NAME = 'System Seed';
 
 export default function LessonReadiness({
-  lesson, reviewState, comments = [], onResolve, onReply, resolvingId,
+  lesson, reviewState, comments = [], questions = [], onResolve, onReply, resolvingId,
   checks, onJump,
   attribution, lessonIndex, unitLessonCount, prevLesson, nextLesson, onNavigateLesson,
 }) {
@@ -194,6 +221,7 @@ export default function LessonReadiness({
         lesson={lesson} reviewState={reviewState} comments={comments}
         onJump={onJump} onResolve={onResolve} onReply={onReply} resolvingId={resolvingId}
       />
+      <QuestionsBlock questions={questions} onJump={onJump} onReply={onReply} />
 
       <section aria-labelledby="readiness-title" className="flex flex-col gap-3 p-4 rounded-card bg-raised border border-line">
         <div className="flex items-baseline justify-between">
