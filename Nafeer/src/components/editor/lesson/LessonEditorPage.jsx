@@ -18,6 +18,7 @@ import { getMathNotation }  from '@/shared/curriculum';
 import LessonReadiness, { SIXTHS } from '@/components/editor/lesson/LessonReadiness';
 import LessonNotesDrawer    from '@/components/editor/lesson/LessonNotesDrawer';
 import LessonHistoryDrawer  from '@/components/editor/lesson/LessonHistoryDrawer';
+import AskHelpDialog        from '@/components/together/AskHelpDialog';
 import LinkVariationModal, { VARIATION_CONFIG } from '@/components/editor/lesson/LinkVariationModal';
 import {
   Clock3,
@@ -98,6 +99,7 @@ export default function LessonEditorPage({
   const [activeTab,     setActiveTab]     = useState('body');
   const [showSettings,  setShowSettings]  = useState(false);
   const [showVariations, setShowVariations] = useState(false);
+  const [askingHelp, setAskingHelp] = useState(false);
   const [reviewSuccess, setReviewSuccess] = useState(false);
   const [approveSuccess, setApproveSuccess] = useState(false);
   const [showPreview,   setShowPreview]   = useState(false);
@@ -473,6 +475,8 @@ export default function LessonEditorPage({
         onNotes={() => setShowNotes(true)}
         onSettings={() => setShowSettings(true)}
         onVariations={() => setShowVariations(true)} variationsCount={variations.length}
+        // Only a member of the lesson's own subject posts a need (lib/needs.js).
+        onAskHelp={currentUser?.role !== 'admin' && subjectId ? () => setAskingHelp(true) : undefined}
         onSubmitForReview={handleSubmitForReview} onApprove={handleApprove}
         missing={checklist.filter((c) => !c.done)} openComments={openComments}
         awaitingReviewer={awaitingReviewer} reviewerName={reviewerName}
@@ -669,6 +673,10 @@ export default function LessonEditorPage({
           lesson={lesson} sections={lessonSections} blocks={lessonBlocks}
           questions={lessonQuestions} onClose={() => setShowPreview(false)}
         />
+      )}
+
+      {askingHelp && (
+        <AskHelpDialog lessonId={lessonId} lessonTitle={lesson.title} onClose={() => setAskingHelp(false)} />
       )}
 
       {showNotes && (
