@@ -12,7 +12,9 @@ import { Lesson } from '@/lib/models/Lesson';
 import { Contributor } from '@/lib/models/Contributor';
 import { REAL_PEOPLE } from '@/lib/SeedActor';
 
-export const CREDIT_KINDS = ['author', 'editor', 'reviewer'];
+// `helper` and `developer`: a need on the board delivered and accepted
+// (docs/together.md C3, C5).
+export const CREDIT_KINDS = ['author', 'editor', 'reviewer', 'helper', 'developer'];
 
 const idOf = (v) => (v == null ? null : String(v));
 
@@ -73,7 +75,9 @@ export async function creditLesson(contentId, { contributorId, name = '', kind }
 // finished it, with a thank-you that is counted for them (docs/contract.md,
 // lesson `credits`). Only display names leave Nafeer, never an account id.
 
-const APP_ROLE = { author: 'AUTHOR', editor: 'EDITOR', reviewer: 'REVIEWER' };
+// Builds that do not know HELPER or DEVELOPER show them as «مشاركة»
+// (contract §6), so no minVersionCode change.
+const APP_ROLE = { author: 'AUTHOR', editor: 'EDITOR', reviewer: 'REVIEWER', helper: 'HELPER', developer: 'DEVELOPER' };
 
 /**
  * A lesson's credits as the app takes them: `[{ name, role }]`, authors first
