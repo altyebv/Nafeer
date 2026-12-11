@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import EditorPage from '@/components/editor/layout/EditorPage';
-import { Button, EmptyState, PageHeader } from '@/components/ui';
+import { ArrowRight } from 'lucide-react';
+import { Button, EmptyState, PageHeader, cx } from '@/components/ui';
 import { LEAD_REVIEW_ENDPOINTS as API, reviewCall } from '@/components/review/LessonReview';
 import { ConversationList, ReviewThread, useOpenConversation } from '@/components/review/ReviewConversation';
 import { formatNumber, formatRelative } from '@/lib/format';
@@ -34,6 +35,9 @@ export default function LeadInboxPage({ subjectId = null }) {
     a.turn === 'done' ? time(b.at) - time(a.at) : time(a.at) - time(b.at)
   )), [inbox]);
   const [current, setSelected] = useOpenConversation(rows);
+  // Narrow screens (R5): the list or the conversation, never both squeezed.
+  const [focused, setFocused] = useState(false);
+  const open = (id) => { setSelected(id); setFocused(true); };
 
   if (error && !inbox) {
     return (
@@ -67,10 +71,17 @@ export default function LeadInboxPage({ subjectId = null }) {
           description="حين يرسل أحد أعضاء الفريق درساً للمراجعة تبدأ محادثته هنا، وتبقى حتى يُعتمد." />
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_minmax(0,1fr)] items-start">
-          <ConversationList rows={rows} selected={current?.contentId} onSelect={setSelected} doneDays={inbox.doneDays} />
+          <div className={cx(focused && current && 'max-lg:hidden')}>
+            <ConversationList rows={rows} selected={current?.contentId} onSelect={open} doneDays={inbox.doneDays} />
+          </div>
           {current && (
-            <ReviewThread key={current.contentId} row={current} endpoints={API}
-              onDone={() => { setSelected(null); load(); }} onActivity={load} />
+            <div className={cx('flex flex-col gap-3 min-w-0', !focused && 'max-lg:hidden')}>
+              <Button variant="ghost" size="sm" icon={ArrowRight} className="self-start lg:hidden" onClick={() => setFocused(false)}>
+                المحادثات
+              </Button>
+              <ReviewThread key={current.contentId} row={current} endpoints={API}
+                onDone={() => { setSelected(null); setFocused(false); load(); }} onActivity={load} />
+            </div>
           )}
         </div>
       )}
