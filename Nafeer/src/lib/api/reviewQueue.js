@@ -387,9 +387,11 @@ export async function getLessonForReview(contentId) {
     sections: lesson.sections.map((s) => ({
       id: s.contentId, title: s.title, kind: s.kind || 'GENERAL',
       order: s.order ?? 0, partIndex: s.partIndex ?? 0, learningType: s.learningType || null,
+      by: s.createdBy ? String(s.createdBy) : null,
       blocks: s.blocks.map((b) => ({
         id: b.contentId, sectionId: s.contentId, type: b.type, content: b.content, caption: b.caption,
         order: b.order ?? 0, metadata: b.metadata || {},
+        by: b.createdBy ? String(b.createdBy) : null,
       })),
     })),
     questions: practice.map((q) => ({
