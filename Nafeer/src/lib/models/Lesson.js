@@ -195,7 +195,7 @@ const LessonSchema = new mongoose.Schema(
       {
         contributorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Contributor', required: true },
         name:          { type: String, default: '' },
-        kind:          { type: String, enum: ['author', 'editor', 'reviewer'], required: true },
+        kind:          { type: String, enum: ['author', 'editor', 'reviewer', 'helper', 'developer'], required: true },
         at:            { type: Date, default: Date.now },
         _id: false,
       },
