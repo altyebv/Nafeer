@@ -11,7 +11,9 @@ played, questions, cards, then the decision; drafts per lesson and stamp in
 carries the edits since the last send or return (`edits`, `servedAt`); a walk
 of an earlier stamp is reconciled (`reconcileWalk`): changed screens lose
 their reaction and are marked «تغيّر»; round 2 walks the changed sections
-with «ما تغيّر هنا» قبل/بعد and asks «عولجت؟» per earlier note. Next: R5.
+with «ما تغيّر هنا» قبل/بعد and asks «عولجت؟» per earlier note. R5: single
+items grouped per lesson (`type: 'items'`), «اسأله عنها» questions, authors
+who left or are paused flagged, and narrow layouts. All phases built.
 Boards: the canvas «Nafeer UI pass», Lead page — «Reinvented A», «Reinvented B»
 and «B with A · hard cases».
 
@@ -210,6 +212,28 @@ round 2.
     conversation
 
 **Review gate:** the six panels of «B with A · hard cases» each reproduced.
+
+*As built:*
+- Single items group by `lessonContentId` while their lesson is not itself
+  in review (`itemGroups` in lib/api/leadInbox.js); concepts and items whose
+  lesson is gone fall under «عناصر منفردة». «اعتمد الكل» approves one by one,
+  so a refusal leaves the rest decided and is shown.
+- «اسأله عنها» is a `message` note of the current round, sent at once from
+  the walk's note composer (POST `/api/lead/review/[id]/notes`, and the
+  owner's twin). It shows in the thread as «سؤال» / «أجاب», to the author in
+  the readiness panel with «ردّ», never blocks a resend, is never «fixed».
+- An author who is no longer an approved member of the subject is «غادر»,
+  a paused one «أُوقف» (`authorState`); the conversation says what a return
+  means now and links the team page's assign. No separate «أغلق المحادثة»:
+  approving or reassigning closes it.
+- Narrow: below 1024px the inbox shows the list or the conversation, with
+  «المحادثات» to go back. The walk sits beside the list, so its three
+  columns need 1536px; from 1280px the trail folds into one line, and below
+  that the reactions become a bar at the bottom (above the phone nav).
+- Not built: an approved lesson changed after release opens a new round
+  through the existing resend, untested here; a paused lead's conversations
+  were already visible to the other lead and the owner (the inbox is per
+  subject).
 
 ## Free-tier cost
 
