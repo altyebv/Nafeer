@@ -188,7 +188,12 @@ export async function readCommunity(now = new Date()) {
   if (!snap) return shapeCommunity(await buildCommunity(now));
   if (!snap.builtAt || now - new Date(snap.builtAt) > FRESH_MS) {
     try {
-      after(() => buildCommunity().catch((e) => console.warn('[community rebuild]', e.message)));
+      after(async () => {
+        await buildCommunity().catch((e) => console.warn('[community rebuild]', e.message));
+        // The honours an approval earned show within the hour too (lib/honours.js).
+        const { awardWorkHonours } = await import('@/lib/honours');
+        await awardWorkHonours().catch((e) => console.warn('[honours]', e.message));
+      });
     } catch {
       // Outside a request (a script): rebuild later.
     }
