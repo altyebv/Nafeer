@@ -30,6 +30,7 @@ const LABEL = {
   'release.request':   'طلب نشر إصدار',
   'release.cancel':    'ألغى إصداراً',
   'release.publish':   'نُشر إصداره',
+  'ijazah.grant':      'منح إجازة',
 };
 
 // The ones worth reading in full, with their reason.
