@@ -27,6 +27,7 @@ function story(h) {
     case 'first-lesson': return h.reason ? `«${h.reason}» في ${h.subject}` : `في ${h.subject}`;
     case 'unit':         return h.reason ? `وحدة «${h.reason}» في ${h.subject}` : `وحدة في ${h.subject}`;
     case 'reached':      return h.reason ? `«${h.reason}» صار في تطبيق بشير` : 'صار درسه في تطبيق بشير';
+    case 'bridge':       return h.reason;
     case 'founder':      return 'انضم إلى نفير قبل الإطلاق، وهذا وسام لا يُنال بعده.';
     default:             return h.reason;
   }
