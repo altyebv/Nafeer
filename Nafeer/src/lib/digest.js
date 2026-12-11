@@ -31,6 +31,8 @@ const LABEL = {
   'release.cancel':    'ألغى إصداراً',
   'release.publish':   'نُشر إصداره',
   'ijazah.grant':      'منح إجازة',
+  'need.accept':       'قبول مساعدة من اللوحة',
+  'bridge.accept':     'قبول جسر بين مادتين',
 };
 
 // The ones worth reading in full, with their reason.
