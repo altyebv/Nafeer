@@ -21,8 +21,31 @@ const MARK = {
 };
 
 function Trail({ steps, step, reactions, changed, onGo, onSkip, notesOn }) {
+  const list = <TrailList steps={steps} step={step} reactions={reactions} changed={changed} onGo={onGo} notesOn={notesOn} />;
+  const marked = steps.filter((s) => reactions[s.id]).length;
   return (
-    <nav aria-label="مسار المراجعة" className="flex flex-col gap-1 lg:sticky lg:top-4">
+    <>
+      {/* Narrow screens (R5): the trail folds under one line. */}
+      <details className="2xl:hidden xl:col-span-2 rounded-card border border-line bg-raised">
+        <summary className="flex items-center justify-between gap-2 px-3 py-2.5 cursor-pointer t-label text-fg">
+          <span className="truncate">{steps[step]?.title}</span>
+          <span className="t-caption text-fg-subtle shrink-0">علّمت {formatNumber(marked)} من {formatNumber(steps.length)}</span>
+        </summary>
+        <div className="px-1.5 pb-2 flex flex-col">
+          {list}
+          <Button size="sm" variant="ghost" className="self-start mt-1" onClick={onSkip}>تخطَّ المشي</Button>
+        </div>
+      </details>
+      <nav aria-label="مسار المراجعة" className="hidden 2xl:flex flex-col gap-1 sticky top-4">
+        {list}
+        <Button size="sm" variant="ghost" className="self-start mt-2" onClick={onSkip}>تخطَّ المشي</Button>
+      </nav>
+    </>
+  );
+}
+
+function TrailList({ steps, step, reactions, changed, onGo, notesOn }) {
+  return (
       <ol className="flex flex-col gap-0.5">
         {steps.map((s, i) => {
           const r = reactions[s.id];
@@ -45,8 +68,6 @@ function Trail({ steps, step, reactions, changed, onGo, onSkip, notesOn }) {
           );
         })}
       </ol>
-      <Button size="sm" variant="ghost" className="self-start mt-2" onClick={onSkip}>تخطَّ المشي</Button>
-    </nav>
   );
 }
 
@@ -256,7 +277,20 @@ function anchorChoices(lesson, step) {
 }
 const sameAnchor = (a, b) => a.kind === b.kind && (a.id ?? null) === (b.id ?? null);
 
-function Reactions({ lesson, step, reaction, notes, composer, setComposer, onReact, onAdd, onRemove, onNext, isLast }) {
+function Reactions({ lesson, step, reaction, notes, composer, setComposer, onReact, onAdd, onRemove, onNext, isLast, onAsk }) {
+  const [asking, setAsking] = useState(false);
+  const [asked, setAsked] = useState(null);
+  const [askError, setAskError] = useState(null);
+  const author = lesson.author?.name || 'صاحب الدرس';
+  // «اسأله عنها»: the text goes to the author now, as a question; not a draft.
+  const ask = async () => {
+    const text = composer.text.trim();
+    if (!text || !onAsk) return;
+    setAsking(true); setAskError(null);
+    try { await onAsk(composer.anchor, text); setComposer(null); setAsked(composer.anchor.label); }
+    catch (e) { setAskError(e.message); }
+    finally { setAsking(false); }
+  };
   const choices = anchorChoices(lesson, step);
   const open = (kind, anchor = step.anchor, text = kind === 'wrong' ? WRONG_PREFIX : '') => setComposer({ kind, anchor, text });
   const add = () => {
@@ -266,7 +300,9 @@ function Reactions({ lesson, step, reaction, notes, composer, setComposer, onRea
     setComposer(null);
   };
   return (
-    <aside aria-label="رأيك في هذه الشاشة" className="flex flex-col gap-3 lg:sticky lg:top-4">
+    <aside aria-label="رأيك في هذه الشاشة" className={cx('flex flex-col gap-3 xl:sticky xl:top-4',
+      // Narrow screens (R5): a bar at the bottom, the screen scrolling above it.
+      'max-xl:sticky max-xl:bottom-0 max-md:bottom-[calc(64px+env(safe-area-inset-bottom,0px))] max-xl:z-10 max-xl:px-1 max-xl:py-3 max-xl:bg-page max-xl:border-t max-xl:border-line max-xl:max-h-[55vh] max-xl:overflow-y-auto')}>
       <h3 className="t-title text-fg-strong">{step.title}</h3>
       <div className="flex flex-col gap-2">
         <Button variant={reaction === 'ok' ? 'primary' : 'secondary'} icon={Check} onClick={() => { onReact('ok'); onNext(); }}>
@@ -288,8 +324,13 @@ function Reactions({ lesson, step, reaction, notes, composer, setComposer, onRea
             onChange={(e) => setComposer((c) => ({ ...c, text: e.target.value }))}
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) add(); }}
             placeholder="ما الذي يحتاج تغييراً، ولماذا؟" />
-          <span className="flex justify-end gap-2">
+          {askError && <p role="alert" className="t-caption text-danger">{askError}</p>}
+          <span className="flex flex-wrap justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={() => setComposer(null)}>إلغاء</Button>
+            {onAsk && composer.kind === 'note' && (
+              <Button size="sm" variant="secondary" loading={asking} disabled={!composer.text.trim()} onClick={ask}
+                title={`يصل ${author} الآن سؤالاً، دون أن يُعاد الدرس`}>اسأله عنها</Button>
+            )}
             <Button size="sm" onClick={add} disabled={!composer.text.trim() || composer.text.trim() === WRONG_PREFIX.trim()}>أضف الملاحظة</Button>
           </span>
         </div>
@@ -314,7 +355,8 @@ function Reactions({ lesson, step, reaction, notes, composer, setComposer, onRea
       {reaction && reaction !== 'ok' && !composer && (
         <Button variant="ghost" icon={ArrowLeft} onClick={onNext} className="self-start">التالي</Button>
       )}
-      <p className="t-caption text-fg-subtle">الملاحظات مسودة في هذا المتصفح حتى تُرسلها مع القرار.</p>
+      {asked && <p role="status" className="t-caption text-info">أُرسل سؤالك عن «{asked}» إلى {author}. جوابه في المحادثة.</p>}
+      <p className="t-caption text-fg-subtle max-md:hidden">الملاحظات مسودة في هذا المتصفح حتى تُرسلها مع القرار؛ «اسأله عنها» يصله الآن.</p>
     </aside>
   );
 }
@@ -323,7 +365,7 @@ function Reactions({ lesson, step, reaction, notes, composer, setComposer, onRea
  * walk: { step, reactions, notes, skipped } — kept by the caller.
  * decision: the checklist and the decision, shown on the last screen.
  */
-export default function ReviewWalk({ lesson, steps, walk, setWalk, decision, onSkip }) {
+export default function ReviewWalk({ lesson, steps, walk, setWalk, decision, onSkip, onAsk }) {
   const roundTwo = isRoundTwo(lesson);
   const onToggleFull = () => setWalk((w) => ({ ...w, full: !w.full, step: 0 }));
   const [composer, setComposer] = useState(null);
@@ -382,7 +424,9 @@ export default function ReviewWalk({ lesson, steps, walk, setWalk, decision, onS
 
   return (
     <div className={cx('grid grid-cols-1 gap-5 items-start',
-      current.kind === 'checklist' || current.kind === 'previous' ? 'lg:grid-cols-[200px_minmax(0,1fr)]' : 'lg:grid-cols-[200px_minmax(0,1fr)_300px]')}>
+      // The walk sits beside the inbox list: three columns only when wide.
+      current.kind === 'checklist' || current.kind === 'previous' ? '2xl:grid-cols-[200px_minmax(0,1fr)]'
+        : 'xl:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[200px_minmax(0,1fr)_300px]')}>
       <Trail steps={steps} step={step} reactions={walk.reactions} changed={walk.changed || []} onGo={go} onSkip={onSkip} notesOn={notesOn} />
       <section aria-label={current.title} className="flex flex-col gap-3 min-w-0">
         {(walk.changed || []).length > 0 && (
@@ -414,7 +458,7 @@ export default function ReviewWalk({ lesson, steps, walk, setWalk, decision, onS
           notes={walk.notes.filter((n) => n.stepId === current.id)}
           composer={composer} setComposer={setComposer}
           onReact={(kind) => react(kind)} onAdd={addNote} onRemove={removeNote}
-          onNext={() => go(step + 1)} isLast={step === last - 1} />
+          onNext={() => go(step + 1)} isLast={step === last - 1} onAsk={onAsk} />
       )}
     </div>
   );
