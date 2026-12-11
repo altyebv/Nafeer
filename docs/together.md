@@ -1,8 +1,8 @@
 # Together — contributors beyond their subject
 
 Status, 2026-12-11: C0 (colleagues' thanks), C1 (the shared picture), C2
-(profile and honours) and C3 (the board) built, waiting for their review
-gate; C4–C7 not started. Phases C0–C7 with a review
+(profile and honours), C3 (the board) and C4 (contributors who aren't
+authors) built, waiting for their review gate; C5–C7 not started. Phases C0–C7 with a review
 gate after each. Checked against `docs/contract.md` as of
 `81f6d0e` (lesson credits, §4 WIDGET).
 
@@ -319,6 +319,40 @@ for accepted bridges, `CREDIT_KINDS` gains `helper`, `developer`.
   the certificate.
 - Delivering an image as a specialist: upload rights extend to an accepted
   illustrator for the block they took (today only the owner uploads).
+
+**Built (2026-12-11).** Decision 2 answered: both a light application by
+skill and invitation. Pieces: `shared/skills.js`, `Contributor.skills`,
+`lib/invite.js`, `/api/lead/invite`, `lib/models/Contribution.js`, and in
+`lib/needs.js` image needs, skill matching and logged work;
+`components/together/` SpecialistHome, SkillsCard, InviteSpecialist,
+LogWorkDialog. How it works and where it differs:
+
+- Skills: رسم وتصميم، تدقيق لغوي، تدقيق علمي، برمجة، تجربة التطبيق، نشر
+  الفكرة. Anyone names their own on «ملفي»; the profile shows them.
+- The light application is the non-subject roles `/join` already had
+  (design, development, community…): the owner approves one without an
+  interview, and approval gives the role's skill (`ROLE_CATEGORY_SKILL`).
+- Invitation: the owner's invite takes skills as well as a subject; a lead
+  with `canManageTeam` invites a specialist (skills, no subject) from the team
+  page, audited as `specialist.invite`. No interview; the onboarding link
+  comes by email, and onboarding never gives a specialist a subject.
+- A specialist (approved, no subject, not a lead) sees three pages: their home
+  (what matches their skills, what they took and delivered, their logged
+  work), the board, «ملفي». They read a lesson through a live need on it, not
+  every lesson.
+- The board puts needs matching your skills first, marked «يناسب مهاراتك».
+- Image requests: someone with `illustration` takes one («آخذها»), which makes
+  a need of kind `image`; they upload through `/api/media` with the need's id,
+  into the need's subject and lesson as a pending picture; accepting the need
+  credits them and puts the picture in the subject's library. The lesson's
+  owner still places it in the block.
+- Work not tied to a lesson: anyone logs it (outreach, testing, other; five
+  waiting at most); any active lead or the owner confirms it, never their
+  own; audited as `work.confirm`. Confirmed work shows on the profile and the
+  certificate.
+- Not yet: the owner setting skills on an existing contributor from the admin
+  card (the API has `set_skills`; there is no button), and a specialist
+  reading any lesson without a need.
 
 ### C5 — Widgets
 

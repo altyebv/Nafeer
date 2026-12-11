@@ -5,18 +5,19 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // the subject's lead or the lesson's owner, which credits the helper.
 // Bridges: between two subjects, accepted by the other subject's lead.
 
-const db = vi.hoisted(() => ({ need: null, lesson: null, concepts: [], bridge: null, exists: false, updates: [], created: [], credits: [], marks: [], audits: [] }));
+const db = vi.hoisted(() => ({ images: [], work: null, pendingWork: 0, need: null, lesson: null, concepts: [], bridge: null, exists: false, updates: [], created: [], credits: [], marks: [], audits: [] }));
 
 vi.mock('@/lib/db', () => ({ connectDB: vi.fn(async () => {}) }));
-vi.mock('@/lib/imageRequests', () => ({ openImageRequests: vi.fn(async () => []) }));
+vi.mock('@/lib/imageRequests', () => ({ openImageRequests: vi.fn(async () => db.images) }));
 vi.mock('@/lib/audit', () => ({ recordAudit: vi.fn(async (a, e) => { db.audits.push([a, e]); }) }));
 vi.mock('@/lib/honours', () => ({ awardMark: vi.fn(async (m) => { db.marks.push(m); }) }));
 vi.mock('@/lib/credits', async (orig) => ({ ...(await orig()), creditLesson: vi.fn(async (id, c) => { db.credits.push([id, c]); }) }));
 const lean = (v) => ({ select: () => ({ lean: async () => v }), lean: async () => v });
 const update = vi.fn(async (f, u) => { db.updates.push([f, u]); return { modifiedCount: 1 }; });
 vi.mock('@/lib/models/Need', () => ({
-  NEED_KINDS: ['language', 'check', 'example', 'widget', 'other'],
+  NEED_KINDS: ['language', 'check', 'example', 'widget', 'other', 'image'],
   Need: {
+    exists: vi.fn(async () => db.exists),
     findById: () => lean(db.need), updateOne: (...a) => update(...a),
     create: vi.fn(async (d) => { db.created.push(d); return { _id: 'n1', ...d }; }),
   },
@@ -30,11 +31,21 @@ vi.mock('@/lib/models/Bridge', () => ({
 vi.mock('@/lib/models/Lesson', () => ({ Lesson: { findOne: () => lean(db.lesson) } }));
 vi.mock('@/lib/models/Concept', () => ({ Concept: { find: () => lean(db.concepts) } }));
 vi.mock('@/lib/models/Contributor', () => ({ Contributor: {} }));
+vi.mock('@/lib/models/Media', () => ({ Media: { findOne: () => lean(null), updateOne: vi.fn() } }));
+vi.mock('@/lib/models/Contribution', () => ({
+  WORK_KINDS: ['outreach', 'testing', 'other'],
+  Contribution: {
+    countDocuments: vi.fn(async () => db.pendingWork), findById: () => lean(db.work), updateOne: (...a) => update(...a),
+    create: vi.fn(async (d) => { db.created.push(d); return { _id: 'w1', ...d }; }),
+  },
+}));
 
 const {
   postNeed, takeNeed, decideNeed, closeNeed, proposeBridge, decideBridge,
-  canPost, canDecide, creditKindOf, cleanLink, shapeNeed,
+  canPost, canDecide, creditKindOf, cleanLink, shapeNeed, takeImage, logWork, decideWork,
 } = await import('@/lib/needs');
+const { cleanInvite } = await import('@/lib/invite');
+const { ROLE_CATEGORY_SKILL, cleanSkills } = await import('@/shared/skills');
 
 const A = 'a'.repeat(24);
 const B = 'b'.repeat(24);
@@ -45,7 +56,7 @@ const sara = { id: C, name: 'سارة', subject: 'GEOGRAPHY', lead: { active: tr
 const lesson = { contentId: 'G1', title: 'خطوط الطول', subjectId: 'GEOGRAPHY', createdBy: A, ownerId: null };
 
 beforeEach(() => Object.assign(db, {
-  need: null, lesson, concepts: [], bridge: null, exists: false, updates: [], created: [], credits: [], marks: [], audits: [],
+  images: [], work: null, pendingWork: 0, need: null, lesson, concepts: [], bridge: null, exists: false, updates: [], created: [], credits: [], marks: [], audits: [],
 }));
 
 describe('who may do what', () => {
@@ -147,5 +158,55 @@ describe('bridges', () => {
     expect(await decideBridge(sara, A, 'accepted')).toMatchObject({ ok: true });
     expect(db.marks[0]).toMatchObject({ kind: 'bridge', toId: B, ref: A });
     expect(db.audits[0][1].action).toBe('bridge.accept');
+  });
+});
+
+describe('specialists (C4)', () => {
+  const lina = { id: 'd'.repeat(24), name: 'لينا', subject: null, skills: ['illustration'], lead: null };
+  const image = { blockId: 'B1', lessonId: 'G1', subjectId: 'GEOGRAPHY', title: 'خطوط الطول', note: 'خريطة السودان مع خطوط الطول' };
+
+  it('skills are known ids; a role on /join stands for one', () => {
+    expect(cleanSkills(['illustration', 'gold', 'illustration'])).toEqual(['illustration']);
+    expect(ROLE_CATEGORY_SKILL.design).toBe('illustration');
+    expect(ROLE_CATEGORY_SKILL.learning).toBeUndefined();
+  });
+
+  it('a lead invites a specialist: skills required, no subject', () => {
+    expect(() => cleanInvite({ name: 'لينا', email: 'l@example.com', skills: [] }, { allowSubject: false })).toThrow();
+    expect(cleanInvite({ name: 'لينا', email: 'L@Example.com', subject: 'PHYSICS', skills: ['language'] }, { allowSubject: false }))
+      .toMatchObject({ email: 'l@example.com', subject: '', skills: ['language'] });
+  });
+
+  it('needs that match a skill say so; an image is taken only by an illustrator', () => {
+    const open = { _id: 'n', kind: 'language', skill: 'language', subjectId: 'GEOGRAPHY', status: 'open', postedBy: A, lessonId: 'G1', text: 'x' };
+    expect(shapeNeed(open, { ...lina, skills: ['language'] }).forMe).toBe(true);
+    expect(shapeNeed(open, lina).forMe).toBe(false);
+    const img = { ...open, kind: 'image', skill: 'illustration' };
+    expect(shapeNeed(img, lina).can.take).toBe(true);
+    expect(shapeNeed(img, omar).can.take).toBe(false);
+  });
+
+  it('an illustrator takes an image request; nobody else can, and only once', async () => {
+    db.images = [image];
+    expect(await takeImage(omar, 'B1')).toMatchObject({ status: 403 });
+    expect(await takeImage(lina, 'B1')).toMatchObject({ ok: true });
+    expect(db.created[0]).toMatchObject({ kind: 'image', blockId: 'B1', subjectId: 'GEOGRAPHY', status: 'taken', takenBy: lina.id });
+    db.exists = true;
+    expect(await takeImage(lina, 'B1')).toMatchObject({ code: 'taken' });
+    expect(await takeImage(lina, 'B9')).toMatchObject({ status: 404 });
+  });
+
+  it('work outside the lessons: logged by anyone, confirmed by a lead, never your own', async () => {
+    expect(await logWork(lina, { kind: 'outreach', text: 'عرّفت طلاب مدرستين ببشير' })).toMatchObject({ ok: true });
+    expect(await logWork(lina, { kind: 'outreach', text: 'قصير' })).toMatchObject({ ok: false });
+    db.pendingWork = 5;
+    expect(await logWork(lina, { kind: 'testing', text: 'جرّبت الإصدار على ثلاثة هواتف' })).toMatchObject({ status: 429 });
+
+    db.work = { _id: A, who: lina.id, whoName: 'لينا', kind: 'outreach', text: 'x' };
+    expect(await decideWork(mona, A, 'confirmed')).toMatchObject({ status: 403 });
+    expect(await decideWork(sara, A, 'confirmed')).toMatchObject({ ok: true });
+    expect(db.audits.at(-1)[1].action).toBe('work.confirm');
+    db.work = { ...db.work, who: C };
+    expect(await decideWork(sara, A, 'confirmed')).toMatchObject({ status: 403 });
   });
 });
