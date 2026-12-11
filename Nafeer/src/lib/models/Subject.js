@@ -28,6 +28,9 @@ const SubjectSchema = new mongoose.Schema(
     // null defers to the catalog (getMathNotation in shared/curriculum.js),
     // so only subjects outside the catalog need to set it.
     mathNotation: { type: String, enum: ['ARABIC', 'LATIN', null], default: null },
+    // When a real publish last reached the app (lib/publishSubject.js); an
+    // approved lesson older than it is with students (docs/together.md C2).
+    lastPublishedAt: { type: Date, default: null },
 
     // The contributor assigned to this subject
     contributor: {
