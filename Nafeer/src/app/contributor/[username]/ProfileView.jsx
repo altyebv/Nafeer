@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo } from 'react';
 import {
   Sparkles, BookOpen, Layers, Trophy, Rocket, GraduationCap, Landmark,
   MessageCircle, Eye, ShieldCheck, Clock, Hourglass, Flame, Crown, Star,
-  Users, Award, CircleHelp, Globe2, Blocks, Pencil, FileText, Share2, Check,
+  Users, Award, CircleHelp, Globe2, Blocks, Pencil, FileText, Share2, Check, HandHeart,
 } from 'lucide-react';
 import { SUBJECTS_CATALOG }              from '@/shared/curriculum';
 import { getEarnedBadges, TIERS }        from '@/lib/contributorBadges';
@@ -282,6 +282,10 @@ export default function ProfileView({ profile, lessons = { wrote: [], contribute
                       #{activity.rank} من {activity.totalContributors}
                       {percentile <= 20 ? ` · أفضل ${percentile}%` : ''}
                     </Badge>
+                  )}
+                  {activity?.thanksCount > 0 && (
+                    // Colleagues' «شكراً على هذا» (docs/together.md C0); hidden ones aren't counted.
+                    <Badge tone="accent" icon={HandHeart}>شكره زملاؤه {activity.thanksCount} مرة</Badge>
                   )}
                   {teams.length > 0 && (
                     <Badge tone="special" icon={Users}>
