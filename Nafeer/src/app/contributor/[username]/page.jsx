@@ -4,6 +4,7 @@ import { pageMetadata }          from '@/lib/seo';
 import { SUBJECTS_CATALOG }      from '@/shared/curriculum';
 import ProfileView               from './ProfileView';
 import JsonLd                    from '@/components/JsonLd';
+import { profileHonours }        from '@/lib/honours';
 import { contributorProfilePage } from '@/lib/jsonld';
 
 // ── Contributor profile ───────────────────────────────────────────────────────
@@ -93,7 +94,8 @@ export default async function ContributorProfilePage({ params }) {
       {/* Same predicate as the noindex above: a profile Google is told not to
           index has no business emitting Person structured data either. */}
       {isIndexableContributor(contributor) && <JsonLd data={jsonLd} />}
-      <ProfileView profile={contributor} lessons={await getProfileLessons(contributor._id)} />
+      <ProfileView profile={contributor.profileHidden?.stats ? { ...contributor, stats: {} } : contributor} lessons={await getProfileLessons(contributor._id)}
+        honours={await profileHonours(contributor).catch(() => null)} />
     </>
   );
 }
