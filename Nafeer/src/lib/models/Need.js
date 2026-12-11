@@ -1,0 +1,47 @@
+import mongoose from 'mongoose';
+
+// ─── Need («نحتاج»): a small, specific ask on the board (docs/together.md C3) ─
+// Tied to a lesson (and maybe one block of it), posted by a member or lead of
+// its subject, taken by someone from any subject, delivered as a note and a
+// link, then accepted by the subject's lead or the lesson's owner, who credits
+// the helper on the lesson. Open → taken → delivered → accepted, or closed.
+//
+// Image requests are not stored here: the empty image block stays their
+// source (lib/imageRequests.js) and the board shows them beside these.
+
+export const NEED_KINDS = ['language', 'check', 'example', 'widget', 'other'];
+export const NEED_STATUSES = ['open', 'taken', 'delivered', 'accepted', 'closed'];
+
+const NeedSchema = new mongoose.Schema(
+  {
+    kind:        { type: String, enum: NEED_KINDS, required: true },
+    subjectId:   { type: String, required: true, index: true },
+    lessonId:    { type: String, required: true, index: true },
+    blockId:     { type: String, default: null },
+    lessonTitle: { type: String, default: '' },
+    text:        { type: String, required: true, maxlength: 400 },
+    // The skill that answers it (C4 matches people by it); null for "anyone".
+    skill:       { type: String, default: null },
+    status:      { type: String, enum: NEED_STATUSES, default: 'open', index: true },
+
+    postedBy:    { type: mongoose.Schema.Types.ObjectId, ref: 'Contributor', required: true },
+    postedName:  { type: String, default: '' },
+    takenBy:     { type: mongoose.Schema.Types.ObjectId, ref: 'Contributor', default: null, index: true },
+    takenName:   { type: String, default: '' },
+    takenAt:     { type: Date, default: null },
+    // What was delivered: a few lines and, if any, a link to the work.
+    delivery:    { type: String, default: '', maxlength: 1000 },
+    link:        { type: String, default: '' },
+    deliveredAt: { type: Date, default: null },
+    // Why it went back from delivered to taken, for the helper to read.
+    returnNote:  { type: String, default: '', maxlength: 280 },
+    acceptedBy:  { type: mongoose.Schema.Types.ObjectId, ref: 'Contributor', default: null },
+    closedAt:    { type: Date, default: null },
+    at:          { type: Date, default: Date.now },
+  },
+  { collection: 'needs', versionKey: false }
+);
+
+NeedSchema.index({ status: 1, at: -1 });
+
+export const Need = mongoose.models.Need || mongoose.model('Need', NeedSchema);
