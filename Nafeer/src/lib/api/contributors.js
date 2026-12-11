@@ -12,6 +12,8 @@ import { SYSTEM_SEED_USERNAME, REAL_PEOPLE } from '@/lib/SeedActor';
 export const PUBLIC_FIELDS = {
   name: 1, username: 1, avatarUrl: 1, bio: 1,
   subject: 1, role: 1, stats: 1, createdAt: 1, updatedAt: 1,
+  // What its owner hid (docs/together.md C2).
+  profileHidden: 1,
 };
 
 // The system seed actor and the dev autologin account are approved and
