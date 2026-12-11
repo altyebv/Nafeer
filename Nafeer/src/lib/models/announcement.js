@@ -47,6 +47,9 @@ const AnnouncementSchema = new mongoose.Schema(
     // Set when a team lead wrote it (docs/team-leads.md L2): the Contributor
     // _id. A lead may remove only announcements they wrote, for their subject.
     leadAuthorId: { type: String, default: null, index: true },
+    // A lead's line about their team, shown in «المسيرة» to every member too
+    // (docs/together.md C1, lib/community.js).
+    community: { type: Boolean, default: false },
   },
   { timestamps: true }
 );
