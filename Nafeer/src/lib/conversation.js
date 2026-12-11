@@ -65,6 +65,25 @@ export function lastEvent({ notes = [], reviewState = {}, status, reviewedAt = n
 
 // ─── The thread ───────────────────────────────────────────────────────────────
 
+function noteEvent(n, round) {
+  return {
+    kind: 'note',
+    id: String(n._id ?? n.id),
+    round,
+    at: n.createdAt,
+    by: n.authorName || '',
+    text: n.text,
+    anchor: n.anchor || { kind: 'lesson', id: null, label: '' },
+    state: noteState(n),
+    stateAt: n.stateAt || null,
+    stateByName: n.stateByName || '',
+    escalated: n.escalated?.at ? { at: n.escalated.at, byName: n.escalated.byName || '' } : null,
+    replies: (n.replies || []).map((rep) => ({
+      by: rep.authorName || '', role: rep.authorRole || 'contributor', text: rep.text, at: rep.at,
+    })),
+  };
+}
+
 const ENTITY = { section: 'قسماً', block: 'عنصراً', lesson: 'تفاصيل الدرس' };
 
 /** A text change worth showing before/after: the block's or section's words. */
@@ -108,23 +127,13 @@ export function buildThread({ notes = [], reviewState = {}, status, reviewedAt =
     const list = roundNotes(review, r);
     const at = list.reduce((min, n) => (time(n.createdAt) < time(min) ? n.createdAt : min), list[0].createdAt);
     events.push({ kind: 'returned', round: r, at, by: list[0].authorName || '', count: list.length });
-    for (const n of list) {
-      events.push({
-        kind: 'note',
-        id: String(n._id ?? n.id),
-        round: r,
-        at: n.createdAt,
-        by: n.authorName || '',
-        text: n.text,
-        anchor: n.anchor || { kind: 'lesson', id: null, label: '' },
-        state: noteState(n),
-        stateAt: n.stateAt || null,
-        stateByName: n.stateByName || '',
-        escalated: n.escalated?.at ? { at: n.escalated.at, byName: n.escalated.byName || '' } : null,
-        replies: (n.replies || []).map((rep) => ({
-          by: rep.authorName || '', role: rep.authorRole || 'contributor', text: rep.text, at: rep.at,
-        })),
-      });
+    for (const n of list) events.push(noteEvent(n, r));
+  }
+
+  // Questions «اسأله عنها» (R5): asked at once, each where it was asked.
+  for (const n of notes) {
+    if (n.noteType === 'message' && (n.authorRole === 'lead' || n.authorRole === 'admin')) {
+      events.push({ ...noteEvent(n, n.round ?? 0), question: true });
     }
   }
 
