@@ -16,7 +16,8 @@
     "units:targets:prod": "vite-node --mode production --config vitest.config.mjs scripts/set-unit-targets.mjs",
     "toc:import": "vite-node --config vitest.config.mjs scripts/import-toc.mjs",
     "toc:import:prod": "vite-node --mode production --config vitest.config.mjs scripts/import-toc.mjs",
-    "seed:dev": "vite-node --config vitest.config.mjs scripts/seed-dev.mjs"
+    "seed:dev": "vite-node --config vitest.config.mjs scripts/seed-dev.mjs",
+    "widgets:sync": "node scripts/sync-widget-kit.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
