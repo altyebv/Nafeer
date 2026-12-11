@@ -105,7 +105,7 @@ function Section({ title, count, children }) {
 }
 
 // ── Lessons ───────────────────────────────────────────────────────────────────
-const CREDIT_AR = { editor: 'حرّر', reviewer: 'راجع', author: 'ألّف' };
+const CREDIT_AR = { editor: 'حرّر', reviewer: 'راجع', author: 'ألّف', helper: 'ساعد', developer: 'برمج' };
 
 function LessonList({ rows }) {
   return (
