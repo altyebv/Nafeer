@@ -227,6 +227,7 @@ export async function POST(request) {
     contributor.passwordHash        = await bcrypt.hash(password, 12);
     contributor.bio                 = (bio || '').trim().slice(0, 280);
     contributor.onboarded           = true;
+    contributor.onboardedAt         = new Date();
     contributor.onboardingToken     = null;
     contributor.onboardingExpiresAt = null;
     contributor.lastSignedInAt      = new Date();
