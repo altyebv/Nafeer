@@ -1,0 +1,1203 @@
+{
+  "source": {
+    "commit": "ebd3838f3fb242a7dfcc0339967e63b215ee1dd4",
+    "uncommitted": false,
+    "versionCode": 8
+  },
+  "kit": {
+    "hash": "211769ef14d6a507",
+    "files": [
+      "engines/ac.js",
+      "engines/algo.js",
+      "engines/cycle.js",
+      "engines/dc.js",
+      "engines/fields.js",
+      "engines/gears.js",
+      "engines/genetics.js",
+      "engines/lab.js",
+      "engines/motion.js",
+      "engines/optics.js",
+      "engines/particles.js",
+      "engines/pascal.js",
+      "engines/solids.js",
+      "engines/vectors.js",
+      "kit.css",
+      "kit.js",
+      "warm.html"
+    ]
+  },
+  "fonts": [
+    "readex_pro_regular.ttf",
+    "readex_pro_medium.ttf",
+    "readex_pro_semibold.ttf",
+    "readex_pro_bold.ttf",
+    "noto_naskh_arabic_regular.ttf",
+    "noto_naskh_arabic_bold.ttf"
+  ],
+  "widgets": {
+    "ac-circuit": {
+      "kit": true,
+      "kind": "tune",
+      "title": "دائرة التيار المتردد",
+      "engines": [
+        "vectors",
+        "ac"
+      ],
+      "params": {
+        "v": {
+          "type": "number",
+          "default": 220,
+          "unit": "فولت",
+          "about": "the supply, rms"
+        },
+        "r": {
+          "type": "number",
+          "default": 50,
+          "unit": "أوم"
+        },
+        "l": {
+          "type": "number",
+          "default": 0.2,
+          "unit": "هنري",
+          "about": "the coil, fixed"
+        },
+        "c": {
+          "type": "number",
+          "default": 20,
+          "unit": "ميكروفاراد"
+        },
+        "f": {
+          "type": "number",
+          "default": 50,
+          "unit": "هيرتز"
+        },
+        "fMax": {
+          "type": "number",
+          "default": 200
+        }
+      },
+      "values": {
+        "resonance": "X_L and X_C within 3%",
+        "I": "the current, A"
+      },
+      "goals": {
+        "resonance": {
+          "is": "resonance"
+        }
+      },
+      "example": null,
+      "still": "file:///android_asset/widgets/ac-circuit/still.svg",
+      "since": 8,
+      "hash": "654e89023b8e6bda"
+    },
+    "algorithms": {
+      "kit": true,
+      "kind": "decide",
+      "title": "خوارزميات البحث والترتيب",
+      "engines": [
+        "algo"
+      ],
+      "params": {
+        "algorithm": {
+          "type": "enum",
+          "options": [
+            "sequential",
+            "binary",
+            "bubble"
+          ],
+          "default": "binary"
+        },
+        "array": {
+          "type": "list",
+          "default": [
+            3,
+            8,
+            12,
+            17,
+            21,
+            25,
+            30,
+            34,
+            41,
+            47
+          ],
+          "about": "the numbers; a search sorts them first"
+        },
+        "target": {
+          "type": "number",
+          "default": 34,
+          "about": "what a search looks for"
+        }
+      },
+      "values": {
+        "done": "the algorithm reached its end"
+      },
+      "goals": {
+        "done": {
+          "is": "done"
+        }
+      },
+      "example": null,
+      "still": "file:///android_asset/widgets/algorithms/still.svg",
+      "since": 8,
+      "hash": "8df7246dc76b6368"
+    },
+    "chain-naming": {
+      "kit": true,
+      "kind": "decide",
+      "title": "رقّم وسمِّ",
+      "engines": [],
+      "params": {
+        "molecules": {
+          "type": "list",
+          "about": "the compounds, in order. Each: {\"chain\":[\"CH3\",\"CH\",\"CH\",\"CH3\"],\"subs\":[{\"at\":2,\"x\":\"Br\"}]}. \"at\" counts carbons from the left; \"x\" is F, Cl, Br or I; a second one on a carbon is drawn below it"
+        }
+      },
+      "values": {
+        "all": "every compound named"
+      },
+      "goals": {
+        "all": {
+          "is": "all"
+        }
+      },
+      "example": null,
+      "still": "file:///android_asset/widgets/chain-naming/still.svg",
+      "since": 8,
+      "hash": "616ac76e83942f71"
+    },
+    "charges": {
+      "kit": true,
+      "kind": "handle",
+      "title": "المجال الكهربي",
+      "engines": [
+        "fields"
+      ],
+      "params": {
+        "charges": {
+          "type": "list",
+          "default": [
+            [
+              -1,
+              1
+            ],
+            [
+              1,
+              -1
+            ]
+          ],
+          "about": "the charges, each [sign, unused]; two"
+        },
+        "lines": {
+          "type": "number",
+          "default": 12,
+          "about": "field lines from each source"
+        }
+      },
+      "values": {
+        "neutral": "the test charge stands where the force is almost zero, between like charges"
+      },
+      "goals": {
+        "neutral": {
+          "is": "neutral"
+        }
+      },
+      "example": {
+        "charges": [
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "goal": "neutral"
+      },
+      "still": "file:///android_asset/widgets/charges/still.svg",
+      "since": 8,
+      "hash": "264b493875a57416"
+    },
+    "cycle": {
+      "kit": true,
+      "kind": "decide",
+      "title": "دورة الحياة",
+      "engines": [
+        "cycle"
+      ],
+      "params": {
+        "mode": {
+          "type": "enum",
+          "options": [
+            "explore",
+            "order"
+          ],
+          "default": "explore",
+          "about": "step round the ring, or put the stages in order"
+        },
+        "flow": {
+          "type": "boolean",
+          "default": false,
+          "about": "dots flow along the arrows (carbon and water cycles)"
+        },
+        "stages": {
+          "type": "list",
+          "about": "the stages in order, each {\"name\":\"بيضة\",\"note\":\"…\"}; the first is drawn at the top"
+        }
+      },
+      "values": {
+        "all": "every stage seen (explore) or placed (order)"
+      },
+      "goals": {
+        "all": {
+          "is": "all"
+        }
+      },
+      "example": {
+        "mode": "order",
+        "goal": "all"
+      },
+      "still": "file:///android_asset/widgets/cycle/still.svg",
+      "since": 8,
+      "hash": "6982d48981faa2e2"
+    },
+    "development": {
+      "kit": true,
+      "kind": "handle",
+      "title": "إفراد السطوح",
+      "engines": [
+        "solids"
+      ],
+      "params": {
+        "solid": {
+          "type": "enum",
+          "options": [
+            "cylinder",
+            "cone",
+            "prism",
+            "pyramid"
+          ],
+          "default": "cylinder"
+        },
+        "r": {
+          "type": "number",
+          "default": 3,
+          "unit": "سم",
+          "about": "the base's radius (to the corners for a prism or pyramid)"
+        },
+        "h": {
+          "type": "number",
+          "default": 6,
+          "unit": "سم",
+          "about": "the height"
+        },
+        "n": {
+          "type": "number",
+          "default": 6,
+          "about": "the base's sides, for a prism or pyramid"
+        },
+        "view": {
+          "type": "enum",
+          "options": [
+            "isometric",
+            "oblique"
+          ],
+          "default": "isometric"
+        },
+        "choose": {
+          "type": "boolean",
+          "default": true,
+          "about": "let the student switch solids"
+        }
+      },
+      "values": {
+        "unfolded": "the surface opened all the way"
+      },
+      "goals": {
+        "unfold": {
+          "is": "unfolded"
+        }
+      },
+      "example": null,
+      "still": "file:///android_asset/widgets/development/still.svg",
+      "since": 8,
+      "hash": "89a021c118bb626a"
+    },
+    "forces": {
+      "kit": true,
+      "kind": "handle",
+      "title": "محصلة القوى",
+      "engines": [
+        "vectors"
+      ],
+      "params": {
+        "forces": {
+          "type": "list",
+          "default": [
+            [
+              40,
+              0
+            ],
+            [
+              30,
+              90
+            ]
+          ],
+          "about": "the forces at the start, each [newtons, degrees from the x axis]; two or three"
+        },
+        "max": {
+          "type": "number",
+          "default": 80,
+          "unit": "نيوتن",
+          "about": "the largest force a handle reaches"
+        },
+        "step": {
+          "type": "number",
+          "default": 5,
+          "unit": "نيوتن",
+          "about": "handles snap to this"
+        },
+        "names": {
+          "type": "list",
+          "default": [
+            "ق١",
+            "ق٢",
+            "ق٣"
+          ]
+        }
+      },
+      "values": {
+        "R": "the resultant's size, N"
+      },
+      "goals": {
+        "balance": {
+          "is": "R",
+          "atMost": 0.5
+        }
+      },
+      "example": {
+        "forces": [
+          [
+            40,
+            0
+          ],
+          [
+            30,
+            90
+          ],
+          [
+            20,
+            200
+          ]
+        ],
+        "goal": "balance"
+      },
+      "still": "file:///android_asset/widgets/forces/still.svg",
+      "since": 8,
+      "hash": "dfa6338bfd0dd84a"
+    },
+    "free-fall": {
+      "kit": true,
+      "kind": "run",
+      "title": "تجربة جاليليو",
+      "engines": [],
+      "params": {
+        "height": {
+          "type": "number",
+          "default": 6,
+          "unit": "م",
+          "about": "the drop"
+        },
+        "pair": {
+          "type": "enum",
+          "options": [
+            "balls",
+            "feather"
+          ],
+          "default": "balls",
+          "about": "the first pair: two balls (5 kg and 1 kg) or a ball and a feather"
+        },
+        "air": {
+          "type": "boolean",
+          "default": true,
+          "about": "start with air"
+        }
+      },
+      "values": {
+        "together": "a ball and a feather landed together"
+      },
+      "goals": {
+        "together": {
+          "is": "together"
+        }
+      },
+      "example": null,
+      "still": "file:///android_asset/widgets/free-fall/still.svg",
+      "since": 8,
+      "hash": "e5d6984fbb9679aa"
+    },
+    "gears": {
+      "kit": true,
+      "kind": "tune",
+      "title": "نقل الحركة بالمسننات",
+      "engines": [
+        "gears"
+      ],
+      "params": {
+        "t1": {
+          "type": "number",
+          "default": 12,
+          "about": "the driver's teeth at the start"
+        },
+        "t2": {
+          "type": "number",
+          "default": 24,
+          "about": "the driven gear's teeth at the start"
+        },
+        "rpm": {
+          "type": "number",
+          "default": 30,
+          "unit": "لفة/د",
+          "about": "the driver's speed"
+        },
+        "belt": {
+          "type": "boolean",
+          "default": false,
+          "about": "start with a belt instead of meshing"
+        }
+      },
+      "values": {
+        "ratio": "driver teeth / driven teeth",
+        "n2": "the driven speed, rpm"
+      },
+      "goals": {},
+      "example": {
+        "goal": {
+          "is": "n2",
+          "equals": 60,
+          "within": 0.01
+        }
+      },
+      "still": "file:///android_asset/widgets/gears/still.svg",
+      "since": 8,
+      "hash": "ab87b9caa43f79e2"
+    },
+    "generator": {
+      "kit": true,
+      "kind": "run",
+      "title": "المولّد الكهربائي",
+      "engines": [
+        "motion",
+        "ac"
+      ],
+      "params": {
+        "turns": {
+          "type": "number",
+          "default": 100,
+          "about": "the coil's turns"
+        },
+        "area": {
+          "type": "number",
+          "default": 0.02,
+          "unit": "م²"
+        },
+        "b": {
+          "type": "number",
+          "default": 0.5,
+          "unit": "تسلا"
+        },
+        "rpm": {
+          "type": "number",
+          "default": 60,
+          "unit": "لفة/د",
+          "about": "speed at the start"
+        },
+        "poles": {
+          "type": "number",
+          "default": 2,
+          "about": "magnet poles, even"
+        },
+        "dc": {
+          "type": "boolean",
+          "default": false,
+          "about": "start with a commutator"
+        }
+      },
+      "values": {
+        "f": "the frequency, Hz",
+        "peak": "the peak e.m.f., V"
+      },
+      "goals": {},
+      "example": {
+        "goal": {
+          "is": "f",
+          "equals": 10,
+          "within": 0.01
+        }
+      },
+      "still": "file:///android_asset/widgets/generator/still.svg",
+      "since": 8,
+      "hash": "aeeb9055c4802930"
+    },
+    "gravity-force": {
+      "kit": true,
+      "kind": "tune",
+      "title": "قانون التثاقل الكوني",
+      "engines": [],
+      "params": {
+        "m1": {
+          "type": "number",
+          "default": 60,
+          "unit": "كجم",
+          "about": "the first mass at the start"
+        },
+        "m2": {
+          "type": "number",
+          "default": 50,
+          "unit": "كجم",
+          "about": "the second mass at the start"
+        },
+        "d": {
+          "type": "number",
+          "default": 1,
+          "unit": "م",
+          "about": "the distance between the centres at the start"
+        },
+        "mMax": {
+          "type": "number",
+          "default": 120,
+          "about": "the mass sliders' top"
+        },
+        "mStep": {
+          "type": "number",
+          "default": 10,
+          "about": "the mass sliders' step, also their bottom"
+        },
+        "dMin": {
+          "type": "number",
+          "default": 0.5
+        },
+        "dMax": {
+          "type": "number",
+          "default": 4
+        },
+        "dStep": {
+          "type": "number",
+          "default": 0.5
+        },
+        "names": {
+          "type": "object",
+          "default": {
+            "f": "ق",
+            "m1": "ك١",
+            "m2": "ك٢",
+            "d": "ف"
+          },
+          "about": "the symbols the lesson uses"
+        },
+        "goalRatio": {
+          "type": "number",
+          "about": "older form of goal: force / starting force, within 1%"
+        }
+      },
+      "values": {
+        "ratio": "the force over the force at the start"
+      },
+      "goals": {},
+      "example": null,
+      "still": "file:///android_asset/widgets/gravity-force/still.svg",
+      "since": 8,
+      "hash": "adccb6b50c469ad7"
+    },
+    "gravity-height": {
+      "kit": true,
+      "kind": "tune",
+      "title": "عجلة الجاذبية والارتفاع",
+      "engines": [],
+      "params": {
+        "g0": {
+          "type": "number",
+          "default": 9.8,
+          "unit": "م/ث²",
+          "about": "surface gravity"
+        },
+        "radiusKm": {
+          "type": "number",
+          "default": 6400,
+          "unit": "كم"
+        },
+        "maxKm": {
+          "type": "number",
+          "default": 10000,
+          "unit": "كم",
+          "about": "the slider's top"
+        },
+        "stepKm": {
+          "type": "number",
+          "default": 50,
+          "unit": "كم"
+        },
+        "startKm": {
+          "type": "number",
+          "default": 1200,
+          "unit": "كم"
+        },
+        "goalRatio": {
+          "type": "number",
+          "about": "older form of goal: g / g0 to reach"
+        },
+        "tolerance": {
+          "type": "number",
+          "default": 0.02,
+          "about": "with goalRatio: how close counts, as a ratio"
+        },
+        "symbol": {
+          "type": "string",
+          "default": "g",
+          "about": "the quantity's symbol; \"د\" reads right to left"
+        }
+      },
+      "values": {
+        "ratio": "g over g0"
+      },
+      "goals": {},
+      "example": null,
+      "still": "file:///android_asset/widgets/gravity-height/still.svg",
+      "since": 8,
+      "hash": "03d6f35aaa242c31"
+    },
+    "lens": {
+      "kit": true,
+      "kind": "handle",
+      "title": "العدسات",
+      "engines": [
+        "optics"
+      ],
+      "params": {
+        "lens": {
+          "type": "enum",
+          "options": [
+            "converging",
+            "diverging"
+          ],
+          "default": "converging"
+        },
+        "f": {
+          "type": "number",
+          "default": 10,
+          "unit": "سم",
+          "about": "the focal length"
+        },
+        "u": {
+          "type": "number",
+          "default": 25,
+          "unit": "سم",
+          "about": "the object's distance at the start"
+        },
+        "h": {
+          "type": "number",
+          "default": 3,
+          "unit": "سم",
+          "about": "the object's height at the start"
+        },
+        "range": {
+          "type": "number",
+          "default": 40,
+          "unit": "سم",
+          "about": "how far either side of the lens is drawn"
+        }
+      },
+      "values": {
+        "sameSize": "a real image the object's size (at 2f)",
+        "magnifier": "a virtual image twice the size or more"
+      },
+      "goals": {
+        "same-size": {
+          "is": "sameSize"
+        },
+        "magnifier": {
+          "is": "magnifier"
+        }
+      },
+      "example": null,
+      "still": "file:///android_asset/widgets/lens/still.svg",
+      "since": 8,
+      "hash": "9a9e976a732428a5"
+    },
+    "logic-circuit": {
+      "kit": true,
+      "kind": "handle",
+      "title": "الدائرة المنطقية",
+      "engines": [],
+      "params": {
+        "circuit": {
+          "type": "string",
+          "default": "S(a,b)",
+          "about": "switches in series S(…) and parallel P(…); gates AND(…), OR(…), NOT(x), NAND(…), NOR(…), XOR(x,y); an input is a letter, !a its negation. \"P(S(a,b,!c),S(b,c))\", \"OR(AND(a,c),AND(NOT(a),b))\""
+        },
+        "labels": {
+          "type": "object",
+          "default": {
+            "a": "م١",
+            "b": "م٢",
+            "c": "م٣"
+          },
+          "about": "the inputs' names"
+        },
+        "start": {
+          "type": "object",
+          "default": {},
+          "about": "the inputs' first values, e.g. {\"a\":1,\"b\":0}"
+        },
+        "columns": {
+          "type": "list",
+          "default": [],
+          "about": "extra truth-table columns: [{\"label\":\"م١ ∧ م٢\",\"circuit\":\"S(a,b)\"}]"
+        },
+        "table": {
+          "type": "boolean",
+          "default": true,
+          "about": "show the truth table"
+        },
+        "still": {
+          "type": "boolean",
+          "default": false,
+          "about": "draw only the circuit, for the block's picture"
+        },
+        "bare": {
+          "type": "boolean",
+          "default": false,
+          "about": "with still: leave the gates' names off, for a question"
+        }
+      },
+      "values": {
+        "light": "the output is 1",
+        "allRows": "every row tried",
+        "allLit": "every row whose output is 1 tried"
+      },
+      "goals": {
+        "light": {
+          "is": "light"
+        },
+        "all-rows": {
+          "is": "allRows"
+        },
+        "all-lit": {
+          "is": "allLit"
+        }
+      },
+      "example": null,
+      "still": "file:///android_asset/widgets/logic-circuit/still.svg",
+      "since": 8,
+      "hash": "51f73097b908a63b"
+    },
+    "markovnikov": {
+      "kit": true,
+      "kind": "decide",
+      "title": "إضافة هاليد الهيدروجين",
+      "engines": [],
+      "params": {
+        "alkenes": {
+          "type": "list",
+          "about": "the alkenes offered, each {\"name\":\"بروبين\",\"groups\":[\"CH3\",\"CH\",\"CH2\"],\"double\":1} (double: the index of the double bond's first carbon)"
+        },
+        "reagents": {
+          "type": "list",
+          "default": [
+            "HCl",
+            "HBr",
+            "HI"
+          ]
+        },
+        "reagent": {
+          "type": "string",
+          "default": "HI",
+          "about": "the first one"
+        }
+      },
+      "values": {
+        "markovnikov": "an unsymmetrical alkene added by the rule"
+      },
+      "goals": {
+        "markovnikov": {
+          "is": "markovnikov"
+        }
+      },
+      "example": null,
+      "still": "file:///android_asset/widgets/markovnikov/still.svg",
+      "since": 8,
+      "hash": "edfa444355a30437"
+    },
+    "ohm": {
+      "kit": true,
+      "kind": "tune",
+      "title": "قانون أوم",
+      "engines": [
+        "dc"
+      ],
+      "params": {
+        "circuit": {
+          "type": "enum",
+          "options": [
+            "series",
+            "parallel"
+          ],
+          "default": "series"
+        },
+        "v": {
+          "type": "number",
+          "default": 12,
+          "unit": "فولت"
+        },
+        "r1": {
+          "type": "number",
+          "default": 4,
+          "unit": "أوم"
+        },
+        "r2": {
+          "type": "number",
+          "default": 2,
+          "unit": "أوم"
+        },
+        "rMax": {
+          "type": "number",
+          "default": 12
+        },
+        "vMax": {
+          "type": "number",
+          "default": 24
+        }
+      },
+      "values": {
+        "I": "the battery's current, A",
+        "v1": "the voltage across R1",
+        "i1": "the current in R1"
+      },
+      "goals": {},
+      "example": {
+        "circuit": "parallel",
+        "goal": {
+          "is": "I",
+          "equals": 6,
+          "within": 0.02
+        }
+      },
+      "still": "file:///android_asset/widgets/ohm/still.svg",
+      "since": 8,
+      "hash": "eda3d7e383f3eb8f"
+    },
+    "pascal-trace": {
+      "kit": true,
+      "kind": "decide",
+      "title": "تتبّع برنامج باسكال",
+      "engines": [
+        "pascal"
+      ],
+      "params": {
+        "code": {
+          "type": "list",
+          "about": "the program, one line each. Supported: program, var, begin/end, :=, writeln/write (with :w:d), readln, if/then/else, for/to/downto, while, repeat/until, + - * / div mod, and or not, comparisons"
+        },
+        "inputs": {
+          "type": "list",
+          "default": [],
+          "about": "what readln reads, in order"
+        }
+      },
+      "values": {
+        "done": "stepped to the program's end without an error"
+      },
+      "goals": {
+        "done": {
+          "is": "done"
+        }
+      },
+      "example": null,
+      "still": "file:///android_asset/widgets/pascal-trace/still.svg",
+      "since": 8,
+      "hash": "ea296579bac0cd9f"
+    },
+    "projection": {
+      "kit": false,
+      "kind": null,
+      "title": "المساقط",
+      "engines": [],
+      "params": null,
+      "values": {},
+      "goals": {},
+      "example": null,
+      "still": "file:///android_asset/widgets/projection/still.svg",
+      "since": 8,
+      "hash": "5b61ea9261af817d"
+    },
+    "punnett": {
+      "kit": true,
+      "kind": "run",
+      "title": "مربع بانيت",
+      "engines": [
+        "genetics"
+      ],
+      "params": {
+        "gene": {
+          "type": "string",
+          "default": "A",
+          "about": "the gene's letter"
+        },
+        "traits": {
+          "type": "object",
+          "default": {
+            "D": "طويل",
+            "r": "قصير"
+          },
+          "about": "the dominant (D) and recessive (r) traits' names"
+        },
+        "p1": {
+          "type": "string",
+          "default": "Aa"
+        },
+        "p2": {
+          "type": "string",
+          "default": "Aa"
+        },
+        "options": {
+          "type": "list",
+          "default": [
+            "AA",
+            "Aa",
+            "aa"
+          ],
+          "about": "the genotypes offered for each parent"
+        }
+      },
+      "values": {
+        "children": "offspring bred so far"
+      },
+      "goals": {
+        "hundred": {
+          "is": "children",
+          "atLeast": 100
+        }
+      },
+      "example": null,
+      "still": "file:///android_asset/widgets/punnett/still.svg",
+      "since": 8,
+      "hash": "0d999acff77702df"
+    },
+    "quadratic": {
+      "kit": true,
+      "kind": "tune",
+      "title": "الدالة التربيعية",
+      "engines": [],
+      "params": {
+        "a": {
+          "type": "number",
+          "default": 1
+        },
+        "b": {
+          "type": "number",
+          "default": -2
+        },
+        "aMin": {
+          "type": "number",
+          "default": -3
+        },
+        "aMax": {
+          "type": "number",
+          "default": 3
+        },
+        "aStep": {
+          "type": "number",
+          "default": 0.5
+        },
+        "bMin": {
+          "type": "number",
+          "default": -5
+        },
+        "bMax": {
+          "type": "number",
+          "default": 5
+        },
+        "bStep": {
+          "type": "number",
+          "default": 0.5
+        },
+        "xMax": {
+          "type": "number",
+          "default": 4,
+          "about": "the plot shows −xMax..xMax"
+        }
+      },
+      "values": {
+        "roots": "where the curve meets the x-axis: 0, 1 or 2"
+      },
+      "goals": {
+        "one-root": {
+          "is": "roots",
+          "equals": 1,
+          "within": 0
+        },
+        "no-root": {
+          "is": "roots",
+          "equals": 0,
+          "within": 0
+        }
+      },
+      "example": null,
+      "still": "file:///android_asset/widgets/quadratic/still.svg",
+      "since": 8,
+      "hash": "2bddaa0165527d59"
+    },
+    "reaction-rate": {
+      "kit": true,
+      "kind": "run",
+      "title": "سرعة التفاعل",
+      "engines": [
+        "particles",
+        "motion"
+      ],
+      "params": {
+        "temp": {
+          "type": "number",
+          "default": 1,
+          "about": "temperature at the start, as a multiple"
+        },
+        "n": {
+          "type": "number",
+          "default": 24,
+          "about": "molecules of A and of B at the start"
+        },
+        "ea": {
+          "type": "number",
+          "default": 1.2,
+          "about": "activation energy, in the box's units; a catalyst divides it by 3"
+        },
+        "catalyst": {
+          "type": "boolean",
+          "default": false
+        },
+        "seconds": {
+          "type": "number",
+          "default": 20,
+          "about": "how long a run lasts"
+        }
+      },
+      "values": {
+        "speedup": "this run's rate over the first run's (at the starting settings)"
+      },
+      "goals": {
+        "faster": {
+          "is": "speedup",
+          "atLeast": 2
+        }
+      },
+      "example": null,
+      "still": "file:///android_asset/widgets/reaction-rate/still.svg",
+      "since": 8,
+      "hash": "7f2e463f70aefdc0"
+    },
+    "shm": {
+      "kit": true,
+      "kind": "run",
+      "title": "الحركة التوافقية البسيطة",
+      "engines": [
+        "motion"
+      ],
+      "params": {
+        "k": {
+          "type": "number",
+          "default": 40,
+          "unit": "نيوتن/م",
+          "about": "the spring constant at the start"
+        },
+        "m": {
+          "type": "number",
+          "default": 1,
+          "unit": "كجم",
+          "about": "the mass at the start"
+        },
+        "amp": {
+          "type": "number",
+          "default": 0.1,
+          "unit": "م",
+          "about": "how far the mass is pulled"
+        },
+        "damping": {
+          "type": "number",
+          "default": 0,
+          "about": "friction; 0 keeps it going"
+        }
+      },
+      "values": {
+        "T": "the period, s"
+      },
+      "goals": {},
+      "example": {
+        "goal": {
+          "is": "T",
+          "equals": 2,
+          "within": 0.03
+        }
+      },
+      "still": "file:///android_asset/widgets/shm/still.svg",
+      "since": 8,
+      "hash": "1bafd7f776cd6490"
+    },
+    "titration": {
+      "kit": true,
+      "kind": "handle",
+      "title": "المعايرة",
+      "engines": [
+        "lab",
+        "motion"
+      ],
+      "params": {
+        "acid": {
+          "type": "number",
+          "default": 0.1,
+          "unit": "مول/لتر",
+          "about": "the strong acid's concentration"
+        },
+        "acidMl": {
+          "type": "number",
+          "default": 25,
+          "unit": "مل",
+          "about": "the acid in the flask"
+        },
+        "base": {
+          "type": "number",
+          "default": 0.1,
+          "unit": "مول/لتر",
+          "about": "the strong base's concentration"
+        },
+        "indicator": {
+          "type": "enum",
+          "options": [
+            "phenolphthalein",
+            "methyl-orange",
+            "litmus"
+          ],
+          "default": "phenolphthalein"
+        },
+        "cap": {
+          "type": "number",
+          "default": 50,
+          "unit": "مل",
+          "about": "the burette's size"
+        }
+      },
+      "values": {
+        "endpoint": "stopped within half a millilitre past equivalence, colour turned"
+      },
+      "goals": {
+        "endpoint": {
+          "is": "endpoint"
+        }
+      },
+      "example": null,
+      "still": "file:///android_asset/widgets/titration/still.svg",
+      "since": 8,
+      "hash": "5c9050e50d5dafc2"
+    }
+  }
+}

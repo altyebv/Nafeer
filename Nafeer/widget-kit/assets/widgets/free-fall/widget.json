@@ -1,0 +1,11 @@
+{
+  "kind": "run",
+  "title": "تجربة جاليليو",
+  "params": {
+    "height": { "type": "number", "default": 6, "unit": "م", "about": "the drop" },
+    "pair": { "type": "enum", "options": ["balls", "feather"], "default": "balls", "about": "the first pair: two balls (5 kg and 1 kg) or a ball and a feather" },
+    "air": { "type": "boolean", "default": true, "about": "start with air" }
+  },
+  "values": { "together": "a ball and a feather landed together" },
+  "goals": { "together": { "is": "together" } }
+}

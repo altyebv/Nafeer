@@ -1,0 +1,18 @@
+{
+  "kind": "tune",
+  "title": "قانون التثاقل الكوني",
+  "params": {
+    "m1": { "type": "number", "default": 60, "unit": "كجم", "about": "the first mass at the start" },
+    "m2": { "type": "number", "default": 50, "unit": "كجم", "about": "the second mass at the start" },
+    "d": { "type": "number", "default": 1, "unit": "م", "about": "the distance between the centres at the start" },
+    "mMax": { "type": "number", "default": 120, "about": "the mass sliders' top" },
+    "mStep": { "type": "number", "default": 10, "about": "the mass sliders' step, also their bottom" },
+    "dMin": { "type": "number", "default": 0.5 },
+    "dMax": { "type": "number", "default": 4 },
+    "dStep": { "type": "number", "default": 0.5 },
+    "names": { "type": "object", "default": { "f": "ق", "m1": "ك١", "m2": "ك٢", "d": "ف" }, "about": "the symbols the lesson uses" },
+    "goalRatio": { "type": "number", "about": "older form of goal: force / starting force, within 1%" }
+  },
+  "values": { "ratio": "the force over the force at the start" },
+  "goals": {}
+}

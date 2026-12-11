@@ -1,0 +1,12 @@
+{
+  "kind": "decide",
+  "title": "خوارزميات البحث والترتيب",
+  "engines": ["algo"],
+  "params": {
+    "algorithm": { "type": "enum", "options": ["sequential", "binary", "bubble"], "default": "binary" },
+    "array": { "type": "list", "default": [3, 8, 12, 17, 21, 25, 30, 34, 41, 47], "about": "the numbers; a search sorts them first" },
+    "target": { "type": "number", "default": 34, "about": "what a search looks for" }
+  },
+  "values": { "done": "the algorithm reached its end" },
+  "goals": { "done": { "is": "done" } }
+}

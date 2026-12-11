@@ -1,0 +1,11 @@
+{
+  "kind": "decide",
+  "title": "تتبّع برنامج باسكال",
+  "engines": ["pascal"],
+  "params": {
+    "code": { "type": "list", "about": "the program, one line each. Supported: program, var, begin/end, :=, writeln/write (with :w:d), readln, if/then/else, for/to/downto, while, repeat/until, + - * / div mod, and or not, comparisons" },
+    "inputs": { "type": "list", "default": [], "about": "what readln reads, in order" }
+  },
+  "values": { "done": "stepped to the program's end without an error" },
+  "goals": { "done": { "is": "done" } }
+}

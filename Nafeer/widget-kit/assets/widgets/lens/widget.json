@@ -1,0 +1,14 @@
+{
+  "kind": "handle",
+  "title": "العدسات",
+  "engines": ["optics"],
+  "params": {
+    "lens": { "type": "enum", "options": ["converging", "diverging"], "default": "converging" },
+    "f": { "type": "number", "default": 10, "unit": "سم", "about": "the focal length" },
+    "u": { "type": "number", "default": 25, "unit": "سم", "about": "the object's distance at the start" },
+    "h": { "type": "number", "default": 3, "unit": "سم", "about": "the object's height at the start" },
+    "range": { "type": "number", "default": 40, "unit": "سم", "about": "how far either side of the lens is drawn" }
+  },
+  "values": { "sameSize": "a real image the object's size (at 2f)", "magnifier": "a virtual image twice the size or more" },
+  "goals": { "same-size": { "is": "sameSize" }, "magnifier": { "is": "magnifier" } }
+}

@@ -1,0 +1,15 @@
+{
+  "kind": "handle",
+  "title": "الدائرة المنطقية",
+  "params": {
+    "circuit": { "type": "string", "default": "S(a,b)", "about": "switches in series S(…) and parallel P(…); gates AND(…), OR(…), NOT(x), NAND(…), NOR(…), XOR(x,y); an input is a letter, !a its negation. \"P(S(a,b,!c),S(b,c))\", \"OR(AND(a,c),AND(NOT(a),b))\"" },
+    "labels": { "type": "object", "default": { "a": "م١", "b": "م٢", "c": "م٣" }, "about": "the inputs' names" },
+    "start": { "type": "object", "default": {}, "about": "the inputs' first values, e.g. {\"a\":1,\"b\":0}" },
+    "columns": { "type": "list", "default": [], "about": "extra truth-table columns: [{\"label\":\"م١ ∧ م٢\",\"circuit\":\"S(a,b)\"}]" },
+    "table": { "type": "boolean", "default": true, "about": "show the truth table" },
+    "still": { "type": "boolean", "default": false, "about": "draw only the circuit, for the block's picture" },
+    "bare": { "type": "boolean", "default": false, "about": "with still: leave the gates' names off, for a question" }
+  },
+  "values": { "light": "the output is 1", "allRows": "every row tried", "allLit": "every row whose output is 1 tried" },
+  "goals": { "light": { "is": "light" }, "all-rows": { "is": "allRows" }, "all-lit": { "is": "allLit" } }
+}

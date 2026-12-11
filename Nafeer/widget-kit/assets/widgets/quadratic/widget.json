@@ -1,0 +1,13 @@
+{
+  "kind": "tune",
+  "title": "الدالة التربيعية",
+  "params": {
+    "a": { "type": "number", "default": 1 },
+    "b": { "type": "number", "default": -2 },
+    "aMin": { "type": "number", "default": -3 }, "aMax": { "type": "number", "default": 3 }, "aStep": { "type": "number", "default": 0.5 },
+    "bMin": { "type": "number", "default": -5 }, "bMax": { "type": "number", "default": 5 }, "bStep": { "type": "number", "default": 0.5 },
+    "xMax": { "type": "number", "default": 4, "about": "the plot shows −xMax..xMax" }
+  },
+  "values": { "roots": "where the curve meets the x-axis: 0, 1 or 2" },
+  "goals": { "one-root": { "is": "roots", "equals": 1, "within": 0 }, "no-root": { "is": "roots", "equals": 0, "within": 0 } }
+}

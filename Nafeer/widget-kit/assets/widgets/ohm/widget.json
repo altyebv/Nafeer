@@ -1,0 +1,16 @@
+{
+  "kind": "tune",
+  "title": "قانون أوم",
+  "engines": ["dc"],
+  "params": {
+    "circuit": { "type": "enum", "options": ["series", "parallel"], "default": "series" },
+    "v": { "type": "number", "default": 12, "unit": "فولت" },
+    "r1": { "type": "number", "default": 4, "unit": "أوم" },
+    "r2": { "type": "number", "default": 2, "unit": "أوم" },
+    "rMax": { "type": "number", "default": 12 },
+    "vMax": { "type": "number", "default": 24 }
+  },
+  "values": { "I": "the battery's current, A", "v1": "the voltage across R1", "i1": "the current in R1" },
+  "goals": {},
+  "example": { "circuit": "parallel", "goal": { "is": "I", "equals": 6, "within": 0.02 } }
+}

@@ -1,0 +1,14 @@
+{
+  "kind": "run",
+  "title": "مربع بانيت",
+  "engines": ["genetics"],
+  "params": {
+    "gene": { "type": "string", "default": "A", "about": "the gene's letter" },
+    "traits": { "type": "object", "default": { "D": "طويل", "r": "قصير" }, "about": "the dominant (D) and recessive (r) traits' names" },
+    "p1": { "type": "string", "default": "Aa" },
+    "p2": { "type": "string", "default": "Aa" },
+    "options": { "type": "list", "default": ["AA", "Aa", "aa"], "about": "the genotypes offered for each parent" }
+  },
+  "values": { "children": "offspring bred so far" },
+  "goals": { "hundred": { "is": "children", "atLeast": 100 } }
+}

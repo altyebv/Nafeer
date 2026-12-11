@@ -1,0 +1,12 @@
+{
+  "kind": "decide",
+  "title": "رقّم وسمِّ",
+  "params": {
+    "molecules": {
+      "type": "list",
+      "about": "the compounds, in order. Each: {\"chain\":[\"CH3\",\"CH\",\"CH\",\"CH3\"],\"subs\":[{\"at\":2,\"x\":\"Br\"}]}. \"at\" counts carbons from the left; \"x\" is F, Cl, Br or I; a second one on a carbon is drawn below it"
+    }
+  },
+  "values": { "all": "every compound named" },
+  "goals": { "all": { "is": "all" } }
+}

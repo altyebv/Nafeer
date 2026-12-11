@@ -1,0 +1,1053 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>المساقط</title>
+<link rel="stylesheet" href="../shared/kit.css">
+<style>
+  body { overflow-y: auto; overflow-x: hidden; }
+  .stage { position: relative; margin: 8px 12px 0 12px; border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; touch-action: none; }
+  .stage canvas { display: block; width: 100%; height: 100%; }
+  .vlabel { position: absolute; top: 8px; right: 10px; left: 10px; text-align: center; font-size: 15px; font-weight: 700; pointer-events: none;
+            transition: opacity 200ms; }
+  .vlabel small { display: block; font-weight: 500; color: var(--muted); font-size: 13px; }
+  .hint3 { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--muted); pointer-events: none; }
+
+  .bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 10px 12px 0 12px; }
+  .btn { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 2px solid var(--rule); background: var(--paper); color: var(--ink);
+         font: inherit; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; transition: background-color 160ms, border-color 160ms, transform 80ms; }
+  .btn:active { transform: scale(0.96); }
+  .btn.on { border-color: var(--ink); background: rgba(245, 158, 11, 0.18); }
+  .btn.done::after { content: '✓'; color: var(--muted); font-size: 13px; }
+  .btn.main { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .btn[disabled] { opacity: 0.4; }
+  .btn .tag { display: inline-flex; width: 22px; height: 22px; border-radius: 11px; align-items: center; justify-content: center; background: var(--accent); color: var(--on-light); font-size: 13px; }
+
+  .note { margin: 8px 16px 0 16px; font-size: 14px; line-height: 1.7; color: var(--muted); text-align: center; min-height: 0; }
+  .sheet-wrap { margin: 8px 12px 0 12px; }
+  .sheet-wrap canvas { display: block; width: 100%; margin: 0 auto; touch-action: none; }
+
+  .tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px 12px 0 12px; }
+  body.solo .tools { gap: 6px; flex-wrap: nowrap; padding: 6px 8px 0 8px; }
+  body.solo .tools .btn { min-height: 40px; padding: 0 9px; font-size: 14px; border-radius: 10px; }
+  body.solo .note { margin-top: 4px; font-size: 13px; }
+  .tray { display: flex; justify-content: center; gap: 8px; padding: 10px 12px 0 12px; flex-wrap: wrap; }
+  .card { border: 2px solid var(--rule); border-radius: 12px; background: var(--paper); padding: 4px; transition: border-color 160ms, opacity 200ms, transform 160ms; }
+  .card canvas { display: block; }
+  .card.sel { border-color: var(--accent); transform: translateY(-4px); }
+  .card.used { opacity: 0; pointer-events: none; }
+  .card.wrong { opacity: 0.35; }
+  .card.shake { animation: shake 360ms; }
+  @keyframes shake { 25% { transform: translateX(-6px) } 75% { transform: translateX(6px) } }
+
+  .msg { margin: 10px 16px 18px 16px; padding: 8px 12px; border-radius: 12px; text-align: center; font-size: 15px; line-height: 1.7; min-height: 20px; }
+  .msg.good { background: rgba(245, 158, 11, 0.22); font-weight: 700; }
+  .msg.bad { color: var(--ink); background: rgba(220, 38, 38, 0.10); }
+  .msg:empty { display: none; }
+
+  .control { padding: 8px 20px 0 20px; }
+  .control .head { display: flex; align-items: baseline; gap: 8px; font-size: 15px; }
+  .control label { flex: 1; font-weight: 600; }
+  .control .value { font-weight: 700; font-size: 16px; direction: ltr; unicode-bidi: isolate; }
+  .control .unit { color: var(--ink-2); font-size: 13px; }
+  .control .step { width: 40px; height: 36px; border-radius: 10px; border: 2px solid var(--rule); background: var(--paper); color: var(--ink);
+                   font: inherit; font-size: 20px; font-weight: 700; line-height: 1; padding: 0; }
+  .control .step:active { transform: scale(0.94); }
+  .spaces { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin: 8px 20px 0 20px; font-size: 14px; }
+  .spaces div { text-align: center; padding: 4px; border-radius: 8px; }
+  .spaces .eq { background: rgba(245, 158, 11, 0.22); font-weight: 700; }
+
+  body.still { background: #FFFFFF; }
+  body.still .stage { border: none; margin: 0; }
+  body.still .sheet-wrap { margin: 0; }
+  body.still .row { display: flex; align-items: center; gap: 24px; padding: 20px; }
+  body.still .stage, body.still .sheet-wrap { flex: none; }
+</style>
+</head>
+<body>
+<!--
+  A solid and its three views (orthographic projection, first-angle system).
+  params:
+    solid     a solid named in solids.js                                  ("step")
+    pieces    or the solid's own pieces, as solids.js writes them
+    mode      "explore"  turn the solid; look from أ (front), ب (side) and above;
+                         each view seen is drawn on the sheet             (default)
+              "place"    put the drawn views in their places on the sheet
+              "choose"   two views are given: pick the third
+              "derive"   two views are given: draw the third on a grid
+              "layout"   space the views evenly on a drawing sheet
+    missing   choose, derive: the view to find: "top", "side" or "front"  ("top")
+    others    choose: named solids whose same view is offered as a wrong choice
+    grid      derive: the grid's step, mm                                  (10)
+    from3d    derive: no views given; the view is drawn from the turning solid  (false)
+    cells     squares on the solid's faces, mm, for counting sizes         (none)
+    gap       the space between the views on the sheet, mm                 (16)
+    paper     layout: the sheet [width, height], mm; frame 10, title block 200 × 20  ([420, 297])
+    scale     layout: the drawing's scale, 2 for 2:1                       (1)
+    dims      write the overall sizes on the sheet                         (true)
+    arrows    the arrows أ and ب on the solid                               (true)
+    iso       the angle the solid is first seen from, [yaw, pitch] in degrees: yaw 0 is
+              from the front, 90 from the left; pitch 90 from above          ([38, 28])
+    goal      the challenge: explore "views" (see all three); any other mode reaches
+              its challenge when the task is done                          (none)
+    still     draw only a picture for the lesson: figure "iso", "sheet" or "both"
+    figure    with still, which picture                                     ("both")
+    also      with still, more named solids drawn beside the first         ([])
+    ties      with still, the 45° line and projection lines on the sheet   (true)
+-->
+<div id="row">
+  <div class="stage" id="stage"><canvas id="c3"></canvas><div class="vlabel" id="vlabel"></div><div class="hint3" id="hint3">اسحب لتدوير المجسم</div></div>
+  <div class="bar" id="bar"></div>
+  <div class="note" id="note"></div>
+  <div class="sheet-wrap" id="sheetWrap"><canvas id="sheet"></canvas></div>
+</div>
+<div class="tools" id="tools"></div>
+<div class="tray" id="tray"></div>
+<div id="sliders"></div>
+<div class="spaces" id="spaces"></div>
+<div class="msg" id="msg" aria-live="polite"></div>
+<script src="../shared/kit.js"></script>
+<script src="ortho.js"></script>
+<script src="solids.js"></script>
+<script>
+(function () {
+  'use strict'
+  var $ = function (id) { return document.getElementById(id) }
+  var num = function (x, p) { return basheer.num(x, p || 0) }
+
+  var NAMES = { front: 'المسقط الرأسي', side: 'المسقط الجانبي', top: 'المسقط الأفقي', right: 'جانبي من اليمين', back: 'من الخلف' }
+  var FROM = { front: 'من الأمام، في اتجاه السهم أ', side: 'من الجانب، في اتجاه السهم ب', top: 'من أعلى' }
+  var SHOWS = { front: 'يُظهر الطول والارتفاع', side: 'يُظهر العرض والارتفاع', top: 'يُظهر الطول والعرض' }
+  var ANG = { front: [0, 0], side: [90, 0], top: [0, 90], iso: [38, 28] }
+  var CAM = { front: Ortho.FRONT, side: Ortho.SIDE, top: Ortho.TOP, right: Ortho.RIGHT, back: Ortho.BACK }
+
+  var P, S, mode, C = {}, still = false
+
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim() }
+
+  // ── Colour ────────────────────────────────────────────────────────────────
+
+  var FACE
+  function faceRGB(n) {
+    var wt = Math.max(n[2], 0), wb = Math.max(-n[2], 0), wf = Math.abs(n[1]), ws = Math.abs(n[0])
+    var sum = wt + wb + wf + ws || 1, out = [0, 0, 0]
+    for (var k = 0; k < 3; k++) out[k] = (FACE.top[k] * wt + FACE.top[k] * 0.75 * wb + FACE.front[k] * wf + FACE.side[k] * ws) / sum
+    return out
+  }
+
+  // ── Geometry helpers ──────────────────────────────────────────────────────
+
+  var lineCache = {}
+  function viewLines(solid, key) {
+    var id = solid.id + ':' + key
+    return lineCache[id] || (lineCache[id] = Ortho.lines(solid, CAM[key]))
+  }
+
+  function corners(solid) {
+    var lo = solid.lo, hi = solid.hi, out = []
+    for (var i = 0; i < 8; i++) out.push([i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]])
+    return out
+  }
+
+  /** A view's extent in its own (right, up) coordinates. */
+  function frame(solid, key) {
+    var v = CAM[key], f = { minR: Infinity, maxR: -Infinity, minU: Infinity, maxU: -Infinity }
+    corners(solid).forEach(function (p) {
+      var x = Ortho.dot(p, v.r), y = Ortho.dot(p, v.u)
+      f.minR = Math.min(f.minR, x); f.maxR = Math.max(f.maxR, x); f.minU = Math.min(f.minU, y); f.maxU = Math.max(f.maxU, y)
+    })
+    f.w = f.maxR - f.minR; f.h = f.maxU - f.minU
+    return f
+  }
+
+  function makeSolid(spec, id) {
+    var s = Ortho.solid(spec)
+    s.id = id
+    return s
+  }
+
+  // ── Drawing lines ─────────────────────────────────────────────────────────
+
+  function stroke(ctx, a, b) { ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke() }
+
+  /** A view's lines, its box's top-left at (x, y) px, k px per mm. */
+  function paintView(ctx, solid, key, x, y, k, o) {
+    o = o || {}
+    var f = frame(solid, key), L = viewLines(solid, key)
+    var map = function (X, Y) { return [x + (X - f.minR) * k, y + (f.maxU - Y) * k] }
+    ctx.save()
+    ctx.globalAlpha = o.alpha == null ? 1 : o.alpha
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = o.color || C.ink
+    ctx.setLineDash([Math.max(3, k * 2.2), Math.max(2.5, k * 1.6)])
+    ctx.lineWidth = o.thin || 1.4
+    L.hidden.forEach(function (s) { stroke(ctx, map(s[0], s[1]), map(s[2], s[3])) })
+    ctx.setLineDash([])
+    ctx.lineWidth = o.thick || 2.2
+    L.visible.forEach(function (s) { stroke(ctx, map(s[0], s[1]), map(s[2], s[3])) })
+    ctx.restore()
+    return map
+  }
+
+  function arrowHead(ctx, a, b, size) {
+    var ang = Math.atan2(b[1] - a[1], b[0] - a[0])
+    ctx.beginPath()
+    ctx.moveTo(b[0], b[1])
+    ctx.lineTo(b[0] - size * Math.cos(ang - 0.42), b[1] - size * Math.sin(ang - 0.42))
+    ctx.lineTo(b[0] - size * Math.cos(ang + 0.42), b[1] - size * Math.sin(ang + 0.42))
+    ctx.closePath(); ctx.fill()
+  }
+
+  /** A dimension line from a to b (px), its number written beside it, pushed out by `out` px. */
+  function dimension(ctx, a, b, value, side, k) {
+    ctx.save()
+    ctx.strokeStyle = C.muted; ctx.fillStyle = C.muted; ctx.lineWidth = 1
+    var dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1
+    var nx = -dy / l * side, ny = dx / l * side
+    var off = 4.5 * k
+    var A = [a[0] + nx * off, a[1] + ny * off], B = [b[0] + nx * off, b[1] + ny * off]
+    stroke(ctx, [a[0] + nx * 1, a[1] + ny * 1], [A[0] + nx * 2, A[1] + ny * 2])
+    stroke(ctx, [b[0] + nx * 1, b[1] + ny * 1], [B[0] + nx * 2, B[1] + ny * 2])
+    stroke(ctx, A, B)
+    arrowHead(ctx, B, A, 6); arrowHead(ctx, A, B, 6)
+    ctx.font = '600 ' + Math.max(11, Math.min(15, k * 3.6)) + 'px Readex, sans-serif'
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    var mx = (A[0] + B[0]) / 2 + nx * 9, my = (A[1] + B[1]) / 2 + ny * 9
+    ctx.save(); ctx.translate(mx, my)
+    if (Math.abs(dy) > Math.abs(dx)) ctx.rotate(-Math.PI / 2)
+    ctx.fillStyle = C.paperSolid; var tw = ctx.measureText(num(value)).width
+    ctx.fillRect(-tw / 2 - 2, -8, tw + 4, 16)
+    ctx.fillStyle = C.muted; ctx.fillText(num(value), 0, 1)
+    ctx.restore()
+    ctx.restore()
+  }
+
+  // ── The solid, turning ────────────────────────────────────────────────────
+
+  function Stage(canvas, solid, opts) {
+    var iso = P.iso || ANG.iso
+    var st = { yaw: iso[0], pitch: iso[1], low: false, arrows: P.arrows !== false && opts.arrows !== false, onView: null, busy: false }
+    var faces = Ortho.faces(solid)
+    var cells = +(P.cells || 0)
+    var off = document.createElement('canvas')
+    var img = null, depth = null
+    var center = [(solid.lo[0] + solid.hi[0]) / 2, (solid.lo[1] + solid.hi[1]) / 2, (solid.lo[2] + solid.hi[2]) / 2]
+
+    // One scale for every angle: what fits the first view (arrows included), but no
+    // more than lets the solid turn without leaving the frame by much.
+    var fitted = null
+    function arrowPoints() {
+      var lo = solid.lo, hi = solid.hi, zc = lo[2] + (hi[2] - lo[2]) * 0.3
+      return [[lo[0] + (hi[0] - lo[0]) * 0.62, lo[1] - 36, zc], [lo[0] - 36, lo[1] + (hi[1] - lo[1]) * 0.45, zc]]
+    }
+    function fit(w, h) {
+      if (fitted && fitted.w === w && fitted.h === h) return fitted.s
+      var v = Ortho.camera(iso[0], iso[1]), pts = corners(solid).concat(st.arrows ? arrowPoints() : [])
+      var cX = Ortho.dot(center, v.r), cY = Ortho.dot(center, v.u), ex = 1, ey = 1
+      pts.forEach(function (p) { ex = Math.max(ex, Math.abs(Ortho.dot(p, v.r) - cX)); ey = Math.max(ey, Math.abs(Ortho.dot(p, v.u) - cY)) })
+      var s = solid.size, diag = Math.hypot(s[0], s[1], s[2])
+      var sc = Math.min(w / 2 / (ex + 6), (h - 36) / 2 / (ey + 6), Math.min(w, h) / diag * 1.15) * 0.94
+      fitted = { w: w, h: h, s: sc }
+      return sc
+    }
+
+    function closeness(view) {
+      var best = { f: 0, key: null }
+      ;['front', 'side', 'top'].forEach(function (k) {
+        var c = Math.max(-1, Math.min(1, Ortho.dot(view.d, CAM[k].d)))
+        var ang = Math.acos(c) * 180 / Math.PI
+        var f = Math.max(0, Math.min(1, 1 - ang / 10))
+        if (f > best.f) best = { f: f, key: k }
+      })
+      return best
+    }
+
+    st.render = function () {
+      var w = canvas.clientWidth, h = canvas.clientHeight
+      if (!w || !h) return
+      var dpr = Math.min(window.devicePixelRatio || 1, 3)
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr) }
+      var ctx = canvas.getContext('2d')
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.clearRect(0, 0, w, h)
+      var view = Ortho.camera(st.yaw, st.pitch)
+      var scale = fit(w, h)
+      var cX = Ortho.dot(center, view.r), cY = Ortho.dot(center, view.u)
+      var map = function (X, Y) { return [w / 2 + (X - cX) * scale, h / 2 - (Y - cY) * scale] }
+      var near = closeness(view), f = near.f
+
+      // the faces, flat-shaded, through a depth buffer
+      var k = st.low ? 0.5 : Math.min(dpr, 1.6)
+      var RW = Math.ceil(w * k), RH = Math.ceil(h * k)
+      if (off.width !== RW || off.height !== RH || !img) {
+        off.width = RW; off.height = RH
+        img = off.getContext('2d').createImageData(RW, RH)
+        depth = new Float32Array(RW * RH)
+      }
+      var data = img.data
+      data.fill(0); depth.fill(Infinity)
+      faces.forEach(function (fc) {
+        var nd = Ortho.dot(fc.n, view.d)
+        if (nd > -1e-4) return
+        var pts = fc.v.map(function (p) { var m = map(Ortho.dot(p, view.r), Ortho.dot(p, view.u)); return [m[0] * k, m[1] * k] })
+        var kn = Ortho.dot(fc.n, fc.v[0]), nr = Ortho.dot(fc.n, view.r), nu = Ortho.dot(fc.n, view.u)
+        var rgb = faceRGB(fc.n), dark = [rgb[0] * 0.78, rgb[1] * 0.78, rgb[2] * 0.78]
+        // the face's squares: the axes that run along it
+        var along = [0, 1, 2].filter(function (a) { return Math.abs(fc.n[a]) < 0.9 })
+        var half = 0.6 / (scale * k)
+        var y0 = Infinity, y1 = -Infinity
+        pts.forEach(function (p) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]) })
+        for (var j = Math.max(0, Math.floor(y0)); j <= Math.min(RH - 1, Math.ceil(y1)); j++) {
+          var yc = j + 0.5, xs = []
+          for (var i = 0; i < pts.length; i++) {
+            var a = pts[i], b = pts[(i + 1) % pts.length]
+            if ((a[1] <= yc) !== (b[1] <= yc)) xs.push(a[0] + (yc - a[1]) * (b[0] - a[0]) / (b[1] - a[1]))
+          }
+          xs.sort(function (p, q) { return p - q })
+          var Y = cY - (yc / k - h / 2) / scale
+          for (var m = 0; m + 1 < xs.length; m += 2) {
+            var i0 = Math.max(0, Math.ceil(xs[m] - 0.5)), i1 = Math.min(RW - 1, Math.floor(xs[m + 1] - 0.5))
+            for (var x = i0; x <= i1; x++) {
+              var X = ((x + 0.5) / k - w / 2) / scale + cX
+              var Z = (kn - nr * X - nu * Y) / nd
+              var idx = j * RW + x
+              if (Z < depth[idx] - 1e-6) {
+                depth[idx] = Z
+                var col = rgb
+                if (cells) {
+                  for (var q = 0; q < along.length; q++) {
+                    var a = along[q], pa = X * view.r[a] + Y * view.u[a] + Z * view.d[a]
+                    var fr = pa / cells - Math.round(pa / cells)
+                    if (Math.abs(fr) * cells < half) { col = dark; break }
+                  }
+                }
+                data[idx * 4] = col[0]; data[idx * 4 + 1] = col[1]; data[idx * 4 + 2] = col[2]; data[idx * 4 + 3] = 255
+              }
+            }
+          }
+        }
+      })
+      off.getContext('2d').putImageData(img, 0, 0)
+      ctx.save()
+      ctx.globalAlpha = 1 - 0.9 * f
+      ctx.imageSmoothingEnabled = true
+      ctx.drawImage(off, 0, 0, w, h)
+      ctx.restore()
+
+      // the edges; near a principal view, the hidden ones too
+      var L = Ortho.lines(solid, view, f < 0.05)
+      ctx.lineCap = 'round'
+      ctx.strokeStyle = C.ink
+      if (f >= 0.05) {
+        ctx.save(); ctx.globalAlpha = f
+        ctx.setLineDash([scale * 2.2, scale * 1.6]); ctx.lineWidth = 1.5
+        L.hidden.forEach(function (sg) { stroke(ctx, map(sg[0], sg[1]), map(sg[2], sg[3])) })
+        ctx.restore()
+      }
+      ctx.setLineDash([]); ctx.lineWidth = 2.2
+      L.visible.forEach(function (sg) { stroke(ctx, map(sg[0], sg[1]), map(sg[2], sg[3])) })
+
+      if (st.arrows) {
+        var tails = arrowPoints()
+        var pr = function (p) { return map(Ortho.dot(p, view.r), Ortho.dot(p, view.u)) }
+        ;[['أ', tails[0], [tails[0][0], solid.lo[1] - 7, tails[0][2]]],
+          ['ب', tails[1], [solid.lo[0] - 7, tails[1][1], tails[1][2]]]].forEach(function (ar) {
+          var a = pr(ar[1]), b = pr(ar[2])
+          if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 14) return
+          ctx.save()
+          ctx.strokeStyle = C.ink; ctx.fillStyle = C.ink; ctx.lineWidth = 2
+          stroke(ctx, a, b); arrowHead(ctx, a, b, 10)
+          ctx.fillStyle = C.accent
+          ctx.beginPath(); ctx.arc(a[0], a[1], 12, 0, Math.PI * 2); ctx.fill()
+          ctx.fillStyle = C.onLight; ctx.font = '700 15px Readex, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+          ctx.fillText(ar[0], a[0], a[1] + 1)
+          ctx.restore()
+        })
+      }
+      st.near = near
+      if (!st.busy && near.f > 0.995 && st.onView) st.onView(near.key)
+    }
+
+    st.animateTo = function (yaw, pitch, done) {
+      var y0 = st.yaw, p0 = st.pitch
+      var dy = ((yaw - y0) % 360 + 540) % 360 - 180
+      var t0 = null, ms = 650
+      st.busy = true; st.low = true
+      function step(t) {
+        if (t0 == null) t0 = t
+        var u = Math.min(1, (t - t0) / ms), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2
+        st.yaw = y0 + dy * e; st.pitch = p0 + (pitch - p0) * e
+        if (u >= 1) { st.yaw = yaw; st.pitch = pitch; st.low = false; st.busy = false }
+        st.render()
+        if (u < 1) requestAnimationFrame(step); else if (done) done()
+      }
+      requestAnimationFrame(step)
+    }
+
+    if (opts.interactive) {
+      var drag = null
+      canvas.addEventListener('pointerdown', function (e) {
+        if (st.busy) return
+        drag = { x: e.clientX, y: e.clientY }
+        canvas.setPointerCapture(e.pointerId)
+      })
+      canvas.addEventListener('pointermove', function (e) {
+        if (!drag) return
+        var dx = e.clientX - drag.x, dy = e.clientY - drag.y
+        drag = { x: e.clientX, y: e.clientY }
+        // dragging right turns the solid's front to the right: the camera swings to its
+        // left, which is a larger yaw (clientX grows rightward in RTL pages too)
+        st.yaw += dx * 0.5
+        st.pitch = Math.max(-10, Math.min(90, st.pitch + dy * 0.5))
+        st.low = true
+        $('hint3').style.opacity = 0
+        st.render()
+      })
+      var up = function () { if (!drag) return; drag = null; st.low = false; st.render() }
+      canvas.addEventListener('pointerup', up)
+      canvas.addEventListener('pointercancel', up)
+    }
+    return st
+  }
+
+  // ── The sheet: three views in the first-angle places ──────────────────────
+
+  function geom(solid) {
+    var g = P.gap == null ? 16 : +P.gap
+    var L = solid.size[0], W = solid.size[1], H = solid.size[2]
+    var m = P.dims === false ? 6 : 14
+    return {
+      L: L, W: W, H: H, g: g, m: m,
+      box: { front: { x: m, y: m, w: L, h: H }, side: { x: m + L + g, y: m, w: W, h: H }, top: { x: m, y: m + H + g, w: L, h: W } },
+      width: m + L + g + W + m, height: m + H + g + W + m,
+    }
+  }
+
+  function sizeCanvas(canvas, wmm, hmm, maxCss) {
+    var cw = Math.min(canvas.parentNode.clientWidth || 320, maxCss || 9999)
+    var k = cw / wmm
+    var ch = hmm * k
+    var dpr = Math.min(window.devicePixelRatio || 1, 3)
+    canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px'
+    canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr)
+    var ctx = canvas.getContext('2d')
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.clearRect(0, 0, cw, ch)
+    return { ctx: ctx, k: k, w: cw, h: ch }
+  }
+
+  function label(ctx, text, x, y, k, color) {
+    ctx.save()
+    ctx.fillStyle = color || C.muted
+    ctx.font = '600 ' + Math.max(11, Math.min(14, k * 3.4)) + 'px Readex, sans-serif'
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top'
+    ctx.fillText(text, x, y)
+    ctx.restore()
+  }
+
+  function slotFrame(ctx, b, k, text, strong) {
+    ctx.save()
+    ctx.strokeStyle = strong ? C.accent : C.rule; ctx.lineWidth = strong ? 2.5 : 1.5
+    ctx.setLineDash([6, 5])
+    ctx.strokeRect(b.x * k, b.y * k, b.w * k, b.h * k)
+    ctx.setLineDash([])
+    if (text) {
+      ctx.fillStyle = C.muted; ctx.font = '700 ' + Math.max(14, k * 6) + 'px Readex, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.fillText(text, (b.x + b.w / 2) * k, (b.y + b.h / 2) * k)
+    }
+    ctx.restore()
+  }
+
+  /** The miter line and the projection lines that tie the three views. */
+  function ties(ctx, G, k, which, alpha) {
+    ctx.save()
+    ctx.globalAlpha = alpha == null ? 1 : alpha
+    ctx.strokeStyle = C.muted; ctx.lineWidth = 1
+    var cx = G.box.side.x, cy = G.box.top.y
+    // the 45° line, through the corner where the side view's left meets the top view's top
+    ctx.setLineDash([7, 3, 2, 3])
+    stroke(ctx, [(cx - 3) * k, (cy - 3) * k], [(cx + G.W + 4) * k, (cy + G.W + 4) * k])
+    ctx.setLineDash([2, 3])
+    var f = frame(S, 'front'), sd = frame(S, 'side'), tp = frame(S, 'top')
+    var xs = {}, zs = {}, ys = {}
+    var pts = function (key, cb) { var L = viewLines(S, key); L.visible.concat(L.hidden).forEach(function (s) { cb(s[0], s[1]); cb(s[2], s[3]) }) }
+    pts('front', function (X, Y) { xs[Math.round((X - f.minR) * 10)] = 1; zs[Math.round((f.maxU - Y) * 10)] = 1 })
+    pts('top', function (X, Y) { xs[Math.round((X - tp.minR) * 10)] = 1; ys[Math.round((tp.maxU - Y) * 10)] = 1 })
+    pts('side', function (X, Y) { ys[Math.round((X - sd.minR) * 10)] = 1; zs[Math.round((sd.maxU - Y) * 10)] = 1 })
+    var B = G.box
+    if (which.x) Object.keys(xs).forEach(function (v) { var x = (B.front.x + v / 10) * k; stroke(ctx, [x, (B.front.y + G.H) * k], [x, B.top.y * k]) })
+    if (which.z) Object.keys(zs).forEach(function (v) { var y = (B.front.y + v / 10) * k; stroke(ctx, [(B.front.x + G.L) * k, y], [B.side.x * k, y]) })
+    if (which.y) Object.keys(ys).forEach(function (v) {
+      var d = v / 10 // from the back: the side view's left, the top view's top
+      var sx = (B.side.x + d) * k, ty = (B.top.y + d) * k
+      stroke(ctx, [sx, (B.side.y + G.H) * k], [sx, ty])
+      stroke(ctx, [(B.top.x + G.L) * k, ty], [sx, ty])
+    })
+    ctx.restore()
+  }
+
+  function dims(ctx, G, k, keys) {
+    if (P.dims === false) return
+    var B = G.box
+    if (keys.front) {
+      dimension(ctx, [B.front.x * k, B.front.y * k], [(B.front.x + G.L) * k, B.front.y * k], G.L, -1, k)
+      dimension(ctx, [B.front.x * k, (B.front.y + G.H) * k], [B.front.x * k, B.front.y * k], G.H, -1, k)
+    }
+    if (keys.side) dimension(ctx, [B.side.x * k, B.side.y * k], [(B.side.x + G.W) * k, B.side.y * k], G.W, -1, k)
+    if (keys.top) dimension(ctx, [B.top.x * k, (B.top.y + G.W) * k], [B.top.x * k, B.top.y * k], G.W, -1, k)
+  }
+
+  /** Draws the sheet. o: { views: {key: alpha}, slots: {key: text}, ties, tiesFor, grid, extra(ctx, G, k) } */
+  function drawSheet(o) {
+    var G = geom(S)
+    var cv = $('sheet')
+    var c = sizeCanvas(cv, G.width, G.height + 8, still ? 620 : 560)
+    var ctx = c.ctx, k = c.k
+    if (o.ties) ties(ctx, G, k, o.tiesFor || { x: 1, y: 1, z: 1 }, o.ties === true ? 1 : o.ties)
+    ;['front', 'side', 'top'].forEach(function (key) {
+      var b = G.box[key]
+      if (o.views[key] != null) {
+        paintView(ctx, S, key, b.x * k, b.y * k, k, { alpha: o.views[key] })
+        if (o.views[key] > 0.5 && !still) label(ctx, NAMES[key], (b.x + b.w / 2) * k, (b.y + b.h) * k + 4, k)
+      } else if (o.slots && o.slots[key] != null) slotFrame(ctx, b, k, o.slots[key], o.strong === key)
+    })
+    var shown = {}
+    Object.keys(o.views).forEach(function (key) { if (o.views[key] > 0.5) shown[key] = 1 })
+    dims(ctx, G, k, shown)
+    if (o.extra) o.extra(ctx, G, k)
+    return { G: G, k: k, ctx: ctx }
+  }
+
+  // ── Explore ───────────────────────────────────────────────────────────────
+
+  function explore() {
+    var seen = {}, stage = Stage($('c3'), S, { interactive: true })
+    var bar = $('bar'), buttons = {}
+    var keys = [['front', '<span class="tag">أ</span>رأسي'], ['side', '<span class="tag">ب</span>جانبي'], ['top', 'من أعلى'], ['iso', 'المجسم']]
+    var fade = { front: 0, side: 0, top: 0 }
+    keys.forEach(function (kv) {
+      var b = document.createElement('button')
+      b.className = 'btn'; b.innerHTML = kv[1]
+      b.onclick = function () {
+        var a = ANG[kv[0]]
+        Object.keys(buttons).forEach(function (x) { buttons[x].classList.toggle('on', x === kv[0]) })
+        if (kv[0] === 'iso') { $('vlabel').innerHTML = ''; }
+        if (kv[0] === 'iso' && P.iso) a = P.iso
+        stage.animateTo(a[0], a[1], function () { if (kv[0] !== 'iso') reach(kv[0]) })
+      }
+      buttons[kv[0]] = b
+      bar.appendChild(b)
+    })
+    function sheet() {
+      var all = seen.front && seen.side && seen.top
+      drawSheet({
+        views: { front: seen.front ? fade.front : null, side: seen.side ? fade.side : null, top: seen.top ? fade.top : null },
+        slots: { front: '؟', side: '؟', top: '؟' },
+        ties: all ? Math.min(fade.front, fade.side, fade.top) * 0.9 : false,
+      })
+    }
+    function reach(key) {
+      $('vlabel').innerHTML = NAMES[key] + '<small>' + FROM[key] + ': ' + SHOWS[key] + '</small>'
+      if (seen[key]) return
+      seen[key] = true
+      buttons[key].classList.add('done')
+      var t0 = null
+      ;(function grow(t) {
+        if (t0 == null) t0 = t
+        fade[key] = Math.min(1, (t - t0) / 500)
+        sheet()
+        if (fade[key] < 1) requestAnimationFrame(grow)
+        else if (seen.front && seen.side && seen.top) done()
+      })(performance.now())
+    }
+    function done() {
+      $('note').textContent = 'هذه المساقط الثلاثة في أماكنها بنظام الزاوية الأولى: الجانبي يمين الرأسي، والأفقي تحته. الخط المائل ٤٥° ينقل العرض بين الجانبي والأفقي.'
+      setMsg('good', 'رأيت المساقط الثلاثة')
+      showSheet()
+      if (P.goal) basheer.reached()
+    }
+    stage.onView = function (key) { reach(key) }
+    $('note').textContent = 'اسحب المجسم لتدويره، أو اختر اتجاه النظر. كل مسقط تراه يُرسم على اللوحة تحت.'
+    stage.render(); sheet()
+    window.addEventListener('resize', function () { stage.render(); sheet() })
+  }
+
+  // ── Place ─────────────────────────────────────────────────────────────────
+
+  function cardsFor(solid) {
+    var keys = ['front', 'side', 'top']
+    var same = function (a, b) { return JSON.stringify(round(viewLines(solid, a))) === JSON.stringify(round(viewLines(solid, b))) }
+    var extra = !same('side', 'right') ? 'right' : !same('front', 'back') ? 'back' : null
+    if (extra) keys.push(extra)
+    return keys
+  }
+  function round(L) {
+    var r = function (a) { return a.map(function (s) { return s.map(function (v) { return Math.round(v) }) }).map(String).sort() }
+    return [r(L.visible), r(L.hidden)]
+  }
+
+  function drawCard(canvas, solid, key, Q, px) {
+    var k = px / (Q + 6)
+    var dpr = Math.min(window.devicePixelRatio || 1, 3)
+    canvas.style.width = px + 'px'; canvas.style.height = px + 'px'
+    canvas.width = Math.round(px * dpr); canvas.height = Math.round(px * dpr)
+    var ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, px, px)
+    var f = frame(solid, key)
+    paintView(ctx, solid, key, (px - f.w * k) / 2, (px - f.h * k) / 2, k, { thick: 1.8, thin: 1.1 })
+  }
+
+  function place() {
+    // the cards above the sheet: pick one and drop it without scrolling
+    $('stage').style.height = '170px'
+    $('sheetWrap').parentNode.insertBefore($('tray'), $('sheetWrap'))
+    var stage = Stage($('c3'), S, { interactive: true })
+    stage.render()
+    var keys = cardsFor(S), order = shuffle(keys.slice(), S.id)
+    var G = geom(S), Q = Math.max(G.L, G.H, G.W)
+    var slots = { front: { x: G.m, y: G.m, w: Q, h: Q }, side: { x: G.m + Q + G.g, y: G.m, w: Q, h: Q }, top: { x: G.m, y: G.m + Q + G.g, w: Q, h: Q } }
+    var filled = {}, locked = {}, sel = null, cards = {}, solvedT = null
+    var tray = $('tray'), cardPx = Math.min(84, Math.floor(((tray.clientWidth || 320) - 8 * (keys.length - 1) - 24) / keys.length) - 12)
+    order.forEach(function (key) {
+      var d = document.createElement('div'), cv = document.createElement('canvas')
+      d.className = 'card'; d.appendChild(cv); tray.appendChild(d)
+      drawCard(cv, S, key, Q, cardPx)
+      d.onclick = function () { if (locked[key]) return; sel = sel === key ? null : key; refresh() }
+      cards[key] = d
+    })
+    var cvs = $('sheet'), state
+    function refresh() {
+      Object.keys(cards).forEach(function (key) {
+        var used = Object.keys(filled).some(function (s) { return filled[s] === key })
+        cards[key].classList.toggle('used', used)
+        cards[key].classList.toggle('sel', sel === key)
+      })
+      if (solvedT != null) return
+      var W = G.m * 2 + Q * 2 + G.g, H = G.m * 2 + Q * 2 + G.g
+      var c = sizeCanvas(cvs, W, H, 300), ctx = c.ctx, k = c.k
+      state = { k: k }
+      ;['front', 'side', 'top'].forEach(function (s) {
+        var b = slots[s]
+        if (filled[s]) {
+          var f = frame(S, filled[s])
+          var kk = k * Math.min(1, (Q - 4) / Math.max(f.w, f.h))
+          paintView(ctx, S, filled[s], (b.x + b.w / 2) * k - f.w * kk / 2, (b.y + b.h / 2) * k - f.h * kk / 2, kk)
+          ctx.save(); ctx.strokeStyle = locked[s] ? C.ink : C.rule; ctx.lineWidth = locked[s] ? 2 : 1.2
+          ctx.strokeRect(b.x * k, b.y * k, b.w * k, b.h * k); ctx.restore()
+        } else slotFrame(ctx, b, k, sel ? '+' : '؟', !!sel)
+      })
+    }
+    cvs.onclick = function (e) {
+      if (solvedT != null || !state) return
+      var r = cvs.getBoundingClientRect(), x = (e.clientX - r.left) / state.k, y = (e.clientY - r.top) / state.k
+      ;['front', 'side', 'top'].forEach(function (s) {
+        var b = slots[s]
+        if (x < b.x || x > b.x + b.w || y < b.y || y > b.y + b.h || locked[s]) return
+        if (sel) { filled[s] = sel; Object.keys(filled).forEach(function (o) { if (o !== s && filled[o] === sel) delete filled[o] }); sel = null }
+        else if (filled[s]) delete filled[s]
+      })
+      refresh()
+      if (filled.front && filled.side && filled.top) check()
+    }
+    function check() {
+      var right = 0
+      ;['front', 'side', 'top'].forEach(function (s) { if (filled[s] === s) { locked[s] = true; right++ } })
+      if (right === 3) return solved()
+      setMsg('bad', right ? 'مسقط في مكانه الصحيح، والباقي جرّبه مرة أخرى. تذكّر: انظر من اتجاه كل سهم.'.replace('مسقط', right === 1 ? 'مسقط واحد' : 'مسقطان').replace('في مكانه', right === 1 ? 'في مكانه' : 'في مكانيهما') : 'ولا مسقط في مكانه. في الزاوية الأولى: الرأسي أعلى اليسار، والجانبي يمينه، والأفقي تحته.')
+      setTimeout(function () { ['front', 'side', 'top'].forEach(function (s) { if (!locked[s]) delete filled[s] }); refresh() }, 900)
+      refresh()
+    }
+    function solved() {
+      solvedT = 0
+      $('tray').style.display = 'none'
+      $('note').textContent = 'الرأسي من اتجاه أ، والجانبي من اتجاه ب يُرسم يمينه، والأفقي تحته.'
+      setMsg('good', 'أحسنت: كل مسقط في مكانه بنظام الزاوية الأولى')
+      drawSheet({ views: { front: 1, side: 1, top: 1 }, ties: 0.9 })
+      showSheet()
+      if (P.goal) basheer.reached()
+    }
+    $('note').textContent = 'اختر رسماً، ثم المكان الذي يُرسم فيه على اللوحة تحته. واحد منها لا مكان له.'
+    refresh()
+    window.addEventListener('resize', function () { stage.render(); if (solvedT == null) refresh(); else drawSheet({ views: { front: 1, side: 1, top: 1 }, ties: 0.9 }) })
+  }
+
+  function shuffle(a, seed) {
+    var h = 0
+    for (var i = 0; i < (seed || '').length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0
+    for (var j = a.length - 1; j > 0; j--) { h = (h * 1103515245 + 12345) >>> 0; var r = h % (j + 1), t = a[j]; a[j] = a[r]; a[r] = t }
+    return a
+  }
+
+  // ── Choose ────────────────────────────────────────────────────────────────
+
+  var TIES_FOR = { top: { x: 1, y: 1 }, side: { z: 1, y: 1 }, front: { x: 1, z: 1 } }
+
+  function givenViews(missing, alpha) {
+    var v = { front: 1, side: 1, top: 1 }
+    v[missing] = alpha == null ? null : alpha
+    return v
+  }
+
+  function afterSolved(text, hasStage) {
+    setMsg('good', text)
+    $('note').textContent = ''
+    if (hasStage) { if (P.goal) basheer.reached(); return }
+    var st = $('stage')
+    st.style.display = ''
+    st.style.height = '220px'
+    var stage = Stage($('c3'), S, { interactive: true })
+    stage.render()
+    $('hint3').textContent = 'هذا هو المجسم: اسحبه لتدويره'
+    if (P.goal) basheer.reached()
+  }
+
+  function choose() {
+    $('stage').style.display = 'none'
+    var missing = P.missing || 'top'
+    var options = [S].concat((P.others || []).map(function (id) { return makeSolid(SOLIDS[id], id) }))
+    var seenSet = {}, cands = []
+    options.forEach(function (s) {
+      var sig = JSON.stringify(round(viewLines(s, missing)))
+      if (seenSet[sig]) return
+      seenSet[sig] = 1; cands.push(s)
+    })
+    cands = shuffle(cands, S.id + missing)
+    var showTies = false, solved = false
+    function sheet() {
+      drawSheet({ views: givenViews(missing, solved ? 1 : null), slots: { [missing]: '؟' }, strong: missing, ties: showTies || solved ? 0.8 : false, tiesFor: TIES_FOR[missing] })
+    }
+    var Q = 0
+    cands.forEach(function (s) { var f = frame(s, missing); Q = Math.max(Q, f.w, f.h) })
+    var tray = $('tray'), px = Math.min(104, Math.floor(((tray.clientWidth || 320) - 8 * (cands.length - 1) - 24) / cands.length) - 12)
+    cands.forEach(function (s) {
+      var d = document.createElement('div'), cv = document.createElement('canvas')
+      d.className = 'card'; d.appendChild(cv); tray.appendChild(d)
+      drawCard(cv, s, missing, Q, px)
+      d.onclick = function () {
+        if (solved || d.classList.contains('wrong')) return
+        if (s === S) {
+          solved = true
+          tray.style.display = 'none'
+          $('tools').style.display = 'none'
+          sheet()
+          afterSolved('صحيح: هذا ' + NAMES[missing] + '، وكل خط فيه يحاذي نظيره في المسقطين الآخرين')
+        } else {
+          d.classList.add('shake', 'wrong')
+          setTimeout(function () { d.classList.remove('shake') }, 400)
+          setMsg('bad', 'لا يتفق مع المسقطين المعطيين. مدّ خطوط الإسقاط منهما وقارن.')
+        }
+      }
+    })
+    var tb = document.createElement('button')
+    tb.className = 'btn'; tb.textContent = 'خطوط الإسقاط'
+    tb.onclick = function () { showTies = !showTies; tb.classList.toggle('on', showTies); sheet() }
+    $('tools').appendChild(tb)
+    $('note').textContent = 'معطى مسقطان. أيّ الرسوم تحت هو ' + NAMES[missing] + '؟'
+    sheet()
+    window.addEventListener('resize', sheet)
+  }
+
+  // ── Derive ────────────────────────────────────────────────────────────────
+
+  function derive() {
+    var missing = P.missing || 'top', step = +(P.grid || 10)
+    var segs = [], pen = 'v', showTies = false, preview = null, checked = null, fails = 0, solved = false, reveal = false
+    // from3d: no views are given; the view is drawn from the turning solid, its squares counted
+    var solo = !!P.from3d, stage = null
+    var G = geom(S), f = frame(S, missing)
+    var box = solo ? { x: 8, y: 8, w: f.w, h: f.h } : G.box[missing]
+    if (solo) {
+      $('stage').style.height = '180px'; document.body.classList.add('solo')
+      stage = Stage($('c3'), S, { interactive: true })
+      stage.render()
+    } else $('stage').style.display = 'none'
+    var nx = Math.round(box.w / step), ny = Math.round(box.h / step)
+
+    // the answer, in grid units from the box's top-left
+    var A = viewLines(S, missing)
+    var toGrid = function (s) { return [Math.round((s[0] - f.minR) / step), Math.round((f.maxU - s[1]) / step), Math.round((s[2] - f.minR) / step), Math.round((f.maxU - s[3]) / step)] }
+    var answer = { v: A.visible.map(toGrid), h: A.hidden.map(toGrid) }
+
+    function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var t = a % b; a = b; b = t } return a }
+    function bits(s) {
+      var x1 = s[0], y1 = s[1], x2 = s[2], y2 = s[3]
+      var dx = x2 - x1, dy = y2 - y1, g = gcd(dx, dy)
+      if (!g) return []
+      var sx = dx / g, sy = dy / g
+      if (sx < 0 || (sx === 0 && sy < 0)) { x1 = x2; y1 = y2; sx = -sx; sy = -sy }
+      var out = []
+      for (var i = 0; i < g; i++) out.push((x1 + i * sx) + ',' + (y1 + i * sy) + ',' + sx + ',' + sy)
+      return out
+    }
+    function set(list) { var o = {}; list.forEach(function (s) { bits(s).forEach(function (b) { o[b] = 1 }) }); return o }
+
+    var cv = $('sheet'), st
+    function render() {
+      if (solo) {
+        var c = sizeCanvas(cv, box.w + 16, box.h + 16, 260)
+        st = { k: c.k }
+        if (solved) paintView(c.ctx, S, missing, box.x * c.k, box.y * c.k, c.k)
+        else paint(c.ctx, null, c.k)
+        return
+      }
+      st = drawSheet({
+        views: givenViews(missing, solved ? 1 : null), strong: null,
+        ties: showTies ? 0.8 : false, tiesFor: TIES_FOR[missing],
+        extra: paint,
+      })
+    }
+    function paint(ctx, G, k) {
+          if (solved) return
+          // the grid
+          ctx.save(); ctx.fillStyle = C.muted
+          for (var i = 0; i <= nx; i++) for (var j = 0; j <= ny; j++) {
+            ctx.beginPath(); ctx.arc((box.x + i * step) * k, (box.y + j * step) * k, 1.6, 0, Math.PI * 2); ctx.fill()
+          }
+          ctx.restore()
+          var P2 = function (gx, gy) { return [(box.x + gx * step) * k, (box.y + gy * step) * k] }
+          if (reveal) {
+            ctx.save(); ctx.globalAlpha = 0.35; ctx.strokeStyle = C.accent; ctx.lineWidth = 5; ctx.lineCap = 'round'
+            answer.v.concat(answer.h).forEach(function (s) { stroke(ctx, P2(s[0], s[1]), P2(s[2], s[3])) })
+            ctx.restore()
+          }
+          var wrong = checked ? checked.wrong : {}
+          segs.forEach(function (s, i) {
+            ctx.save(); ctx.lineCap = 'round'
+            ctx.strokeStyle = wrong[i] ? C.wrong : C.ink
+            if (s.t === 'h') { ctx.setLineDash([step * k * 0.22, step * k * 0.16]); ctx.lineWidth = 1.6 } else ctx.lineWidth = 2.4
+            stroke(ctx, P2(s.s[0], s.s[1]), P2(s.s[2], s.s[3]))
+            ctx.restore()
+          })
+          if (preview) {
+            ctx.save(); ctx.strokeStyle = C.accent; ctx.lineWidth = 3; ctx.lineCap = 'round'
+            if (pen === 'h') ctx.setLineDash([step * k * 0.22, step * k * 0.16])
+            stroke(ctx, P2(preview[0], preview[1]), P2(preview[2], preview[3]))
+            ctx.fillStyle = C.accent
+            ;[[preview[0], preview[1]], [preview[2], preview[3]]].forEach(function (p) { var q = P2(p[0], p[1]); ctx.beginPath(); ctx.arc(q[0], q[1], 5, 0, Math.PI * 2); ctx.fill() })
+            ctx.restore()
+          }
+    }
+    function snap(e) {
+      var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / st.k, y = (e.clientY - r.top) / st.k
+      var gx = Math.round((x - box.x) / step), gy = Math.round((y - box.y) / step)
+      var inside = x > box.x - step && x < box.x + box.w + step && y > box.y - step && y < box.y + box.h + step
+      return { gx: Math.max(0, Math.min(nx, gx)), gy: Math.max(0, Math.min(ny, gy)), inside: inside, x: x, y: y }
+    }
+    var down = null
+    cv.addEventListener('pointerdown', function (e) {
+      if (solved) return
+      var p = snap(e)
+      if (!p.inside) return
+      if (pen === 'e') {
+        var best = -1, bd = Infinity
+        segs.forEach(function (s, i) {
+          var ax = box.x + s.s[0] * step, ay = box.y + s.s[1] * step, bx = box.x + s.s[2] * step, by = box.y + s.s[3] * step
+          var dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / (dx * dx + dy * dy)))
+          var d = Math.hypot(p.x - ax - t * dx, p.y - ay - t * dy)
+          if (d < bd) { bd = d; best = i }
+        })
+        if (best >= 0 && bd < step * 0.6) { segs.splice(best, 1); checked = null; render() }
+        return
+      }
+      down = p
+      cv.setPointerCapture(e.pointerId)
+      preview = [p.gx, p.gy, p.gx, p.gy]
+      render()
+    })
+    cv.addEventListener('pointermove', function (e) {
+      if (!down) return
+      var p = snap(e)
+      preview = [down.gx, down.gy, p.gx, p.gy]
+      render()
+    })
+    var up = function () {
+      if (!down) return
+      if (preview && (preview[0] !== preview[2] || preview[1] !== preview[3])) { segs.push({ s: preview.slice(), t: pen }); checked = null }
+      down = null; preview = null
+      render()
+    }
+    cv.addEventListener('pointerup', up)
+    cv.addEventListener('pointercancel', up)
+
+    function check() {
+      var want = { v: set(answer.v), h: set(answer.h) }
+      var wrong = {}, nWrong = 0, swap = false
+      var have = { v: {}, h: {} }
+      segs.forEach(function (s, i) {
+        bits(s.s).forEach(function (b) {
+          have[s.t][b] = 1
+          if (!want[s.t][b]) { wrong[i] = true; if (want[s.t === 'v' ? 'h' : 'v'][b]) swap = true }
+        })
+      })
+      Object.keys(wrong).forEach(function () { nWrong++ })
+      var missingSegs = 0
+      ;['v', 'h'].forEach(function (t) {
+        answer[t].forEach(function (s) { if (bits(s).some(function (b) { return !have[t][b] })) missingSegs++ })
+      })
+      checked = { wrong: wrong }
+      if (!nWrong && !missingSegs) {
+        solved = true
+        $('tools').style.display = 'none'
+        render()
+        afterSolved('صحيح: رسمت ' + NAMES[missing] + ' كاملاً', solo)
+        return
+      }
+      fails++
+      var parts = []
+      if (missingSegs) parts.push('خطوط ناقصة: ' + num(missingSegs))
+      if (nWrong) parts.push('خطوط في غير مكانها (بالأحمر): ' + num(nWrong))
+      var tip = swap ? ' انتبه لنوع الخط: الحافة المخفية تُرسم متقطعة.' : (showTies ? '' : ' استعن بخطوط الإسقاط.')
+      setMsg('bad', parts.join('، ') + '.' + tip)
+      if (fails >= 2) solveBtn.style.display = ''
+      render()
+    }
+
+    var tools = $('tools'), pens = {}
+    function btn(text, fn, cls) { var b = document.createElement('button'); b.className = 'btn' + (cls ? ' ' + cls : ''); b.innerHTML = text; b.onclick = fn; tools.appendChild(b); return b }
+    pens.v = btn('━ ظاهر', function () { setPen('v') })
+    pens.h = btn('┅ مخفي', function () { setPen('h') })
+    pens.e = btn('ممحاة', function () { setPen('e') })
+    function setPen(p) { pen = p; Object.keys(pens).forEach(function (k) { pens[k].classList.toggle('on', k === p) }) }
+    setPen('v')
+    btn('تراجع', function () { segs.pop(); checked = null; render() })
+    var tb = btn('خطوط الإسقاط', function () { showTies = !showTies; tb.classList.toggle('on', showTies); render() })
+    if (solo) tb.style.display = 'none'
+    btn('تحقّق', check, 'main')
+    var solveBtn = btn('أرني الحل', function () { reveal = !reveal; solveBtn.classList.toggle('on', reveal); render() })
+    solveBtn.style.display = 'none'
+    $('note').textContent = solo
+      ? NAMES[missing] + ' ' + FROM[missing] + '. كل مربع ' + num(P.cells || step) + ' مم، وكل مسافة بين نقطتين ' + num(step) + ' مم.'
+      : 'ارسم ' + NAMES[missing] + ' على النقاط: اسحب من نقطة إلى نقطة. الحواف المخفية بالقلم المتقطع.'
+    render()
+    window.addEventListener('resize', function () { if (stage) stage.render(); render() })
+  }
+
+  // ── Layout ────────────────────────────────────────────────────────────────
+
+  function layout() {
+    $('stage').style.display = 'none'
+    var paper = P.paper || [420, 297], FR = 10, TB = [200, 20]
+    var sc = +(P.scale || 1)
+    var G = geom(S), L = G.L * sc, W = G.W * sc, H = G.H * sc
+    var areaW = paper[0] - 2 * FR, areaH = paper[1] - 2 * FR - TB[1]
+    var v = { a: 20, b: 10, c: 20, d: 10 }
+    var box = $('sliders')
+    var spec = [['a', 'الفراغ يسار الرأسي'], ['b', 'بين الرأسي والجانبي'], ['c', 'الفراغ فوق الرأسي'], ['d', 'بين الرأسي والأفقي']]
+    var inputs = {}
+    spec.forEach(function (s) {
+      var max = s[0] === 'a' || s[0] === 'b' ? areaW - L - W : areaH - H - W
+      var d = document.createElement('div')
+      d.className = 'control'
+      // left to right, as the sheet is drawn: a larger space moves the views right or down
+      // − and + move one millimetre: a finger on the slider is coarser than that
+      d.innerHTML = '<div class="head"><label>' + s[1] + '</label><span dir="ltr" class="stepper"><button class="step" data-d="-1">−</button> <span class="value" id="v_' + s[0] + '"></span> <span class="unit">مم</span> <button class="step" data-d="1">+</button></span></div><input type="range" dir="ltr" min="0" max="' + Math.floor(max) + '" step="1" value="' + v[s[0]] + '">'
+      box.appendChild(d)
+      var input = d.querySelector('input')
+      inputs[s[0]] = input
+      input.oninput = function () { v[s[0]] = +this.value; render() }
+      Array.prototype.forEach.call(d.querySelectorAll('button.step'), function (b) {
+        b.onclick = function () { v[s[0]] = Math.max(0, Math.min(Math.floor(max), v[s[0]] + +b.dataset.d)); input.value = v[s[0]]; render() }
+      })
+    })
+    // the spaces under the sheet, where they can be read while sliding
+    $('sheetWrap').parentNode.insertBefore($('spaces'), $('sheetWrap').nextSibling)
+    var done = false
+    function render() {
+      var right = areaW - L - W - v.a - v.b, bottom = areaH - H - W - v.c - v.d
+      ;['a', 'b', 'c', 'd'].forEach(function (k) { $('v_' + k).textContent = num(v[k]) })
+      var cv = $('sheet'), c = sizeCanvas(cv, paper[0], paper[1], 560), ctx = c.ctx, k = c.k
+      ctx.save()
+      ctx.fillStyle = C.paperSolid; ctx.fillRect(0, 0, paper[0] * k, paper[1] * k)
+      ctx.strokeStyle = C.rule; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, paper[0] * k - 1, paper[1] * k - 1)
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.strokeRect(FR * k, FR * k, (paper[0] - 2 * FR) * k, (paper[1] - 2 * FR) * k)
+      // the title block, bottom right
+      var tx = paper[0] - FR - TB[0], ty = paper[1] - FR - TB[1]
+      ctx.lineWidth = 1.2; ctx.strokeRect(tx * k, ty * k, TB[0] * k, TB[1] * k)
+      label(ctx, 'جدول البيانات ٢٠٠ × ٢٠', (tx + TB[0] / 2) * k, (ty + TB[1] / 2) * k - 7, k)
+      // the views
+      var y0 = FR + v.c
+      var boxes = { front: [FR + v.a, y0], side: [FR + v.a + L + v.b, y0], top: [FR + v.a, y0 + H + v.d] }
+      Object.keys(boxes).forEach(function (key) { paintView(ctx, S, key, boxes[key][0] * k, boxes[key][1] * k, k * sc, { thick: 1.6, thin: 1 }) })
+      // the spaces
+      var hs = [v.a, v.b, right], vs = [v.c, v.d, bottom]
+      // within 2 mm counts as equal: a third of the space is rarely a whole millimetre
+      var eqH = Math.max.apply(null, hs) - Math.min.apply(null, hs) <= 2 && right >= 0
+      var eqV = Math.max.apply(null, vs) - Math.min.apply(null, vs) <= 2 && bottom >= 0
+      ctx.strokeStyle = C.accent; ctx.fillStyle = C.accent; ctx.lineWidth = 2
+      var midY = (y0 + H / 2) * k, midX = (FR + v.a + L / 2) * k
+      var hx = [[FR, FR + v.a], [FR + v.a + L, FR + v.a + L + v.b], [FR + v.a + L + v.b + W, paper[0] - FR]]
+      hx.forEach(function (p) { if (p[1] - p[0] > 0.5) { stroke(ctx, [p[0] * k, midY], [p[1] * k, midY]); arrowHead(ctx, [p[0] * k, midY], [p[1] * k, midY], 5); arrowHead(ctx, [p[1] * k, midY], [p[0] * k, midY], 5) } })
+      var vy = [[FR, y0], [y0 + H, y0 + H + v.d], [y0 + H + v.d + W, paper[1] - FR - TB[1]]]
+      vy.forEach(function (p) { if (p[1] - p[0] > 0.5) { stroke(ctx, [midX, p[0] * k], [midX, p[1] * k]); arrowHead(ctx, [midX, p[0] * k], [midX, p[1] * k], 5); arrowHead(ctx, [midX, p[1] * k], [midX, p[0] * k], 5) } })
+      ctx.restore()
+      // each space named, so the reading does not depend on the line's direction
+      var row = function (xs, names) { return xs.map(function (x, i) { return names[i] + ' <b>' + num(x) + '</b>' }).join('<br>') }
+      $('spaces').innerHTML =
+        '<div class="' + (eqH ? 'eq' : '') + '">الفراغات أفقياً<br>' + row(hs, ['يسار', 'بين', 'يمين']) + '</div>' +
+        '<div class="' + (eqV ? 'eq' : '') + '">الفراغات رأسياً<br>' + row(vs, ['فوق', 'بين', 'تحت']) + '</div>'
+      if (eqH && eqV && !done) {
+        done = true
+        setMsg('good', 'الفراغات متساوية: ' + num((areaW - L - W) / 3, 1) + ' مم أفقياً، و' + num((areaH - H - W) / 3, 1) + ' مم رأسياً')
+        if (P.goal) basheer.reached()
+      } else if (!(eqH && eqV) && !done) setMsg('', '')
+    }
+    $('note').textContent = 'لوحة ' + num(paper[0]) + ' × ' + num(paper[1]) + ' مم، إطارها ' + num(FR) + ' مم، ومقياس الرسم ' + num(sc) + ':١. حرّك المسافات حتى تتساوى الفراغات حول المساقط وبينها.'
+    render()
+    window.addEventListener('resize', render)
+  }
+
+  // ── Still: a picture for the lesson ───────────────────────────────────────
+
+  function stillPicture() {
+    document.body.classList.add('still')
+    ;['bar', 'note', 'tools', 'tray', 'sliders', 'spaces', 'msg', 'hint3', 'vlabel'].forEach(function (id) { $(id).style.display = 'none' })
+    var fig = P.figure || 'both'
+    var row = $('row')
+    row.className = 'row'
+    var st = $('stage'), sw = $('sheetWrap')
+    if (fig === 'sheet') st.style.display = 'none'
+    if (fig === 'iso') sw.style.display = 'none'
+    st.style.width = fig === 'both' ? '460px' : '560px'
+    st.style.height = fig === 'both' ? '420px' : '480px'
+    sw.style.width = fig === 'both' ? '520px' : '620px'
+    if (fig !== 'sheet') Stage($('c3'), S, { interactive: false }).render()
+    ;(P.also || []).forEach(function (id) {
+      var d = document.createElement('div'), cv = document.createElement('canvas')
+      d.className = 'stage'; d.style.width = st.style.width; d.style.height = st.style.height
+      d.appendChild(cv); row.insertBefore(d, sw)
+      Stage(cv, makeSolid(SOLIDS[id], id), { interactive: false }).render()
+    })
+    if (fig !== 'iso') {
+      if (P.missing) drawSheet({ views: givenViews(P.missing, null), slots: { [P.missing]: '؟' }, strong: P.missing, ties: false })
+      else drawSheet({ views: { front: 1, side: 1, top: 1 }, ties: P.ties === false ? false : 0.85 })
+    }
+  }
+
+  // ── Start ─────────────────────────────────────────────────────────────────
+
+  /** Brings the finished sheet into view: on a phone it is often below the fold. */
+  function showSheet() {
+    setTimeout(function () { $('sheetWrap').scrollIntoView({ behavior: 'smooth', block: 'center' }) }, 150)
+  }
+
+  function setMsg(cls, text) { var m = $('msg'); m.className = 'msg' + (cls ? ' ' + cls : ''); m.textContent = text }
+
+  basheer.onStart = function (params) {
+    P = params || {}
+    still = !!P.still
+    C.ink = css('ink') || '#1C1917'; C.wrong = css('wrong') || '#EF4444'; C.onLight = css('on-light') || '#1C1917'; C.muted = css('muted') || '#6B6560'; C.rule = css('rule') || '#E7E0D8'; C.accent = css('accent') || '#F59E0B'
+    C.paperSolid = still ? '#FFFFFF' : (css('paper') || '#FFFDF5')
+    FACE = basheer.dark
+      ? { top: [134, 108, 30], front: [92, 74, 160], side: [46, 90, 150] }
+      : { top: [253, 230, 138], front: [196, 181, 253], side: [147, 197, 253] }
+    var id = P.solid || 'step'
+    S = makeSolid(P.pieces || SOLIDS[id] || SOLIDS.step, P.pieces ? 'custom' : id)
+    mode = P.mode || 'explore'
+    if (!still) $('stage').style.height = 'min(46vh, 330px)'
+    if (still) return stillPicture()
+    ;({ explore: explore, place: place, choose: choose, derive: derive, layout: layout }[mode] || explore)()
+  }
+})()
+</script>
+</body>
+</html>

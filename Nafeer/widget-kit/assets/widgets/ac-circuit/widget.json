@@ -1,0 +1,15 @@
+{
+  "kind": "tune",
+  "title": "دائرة التيار المتردد",
+  "engines": ["vectors", "ac"],
+  "params": {
+    "v": { "type": "number", "default": 220, "unit": "فولت", "about": "the supply, rms" },
+    "r": { "type": "number", "default": 50, "unit": "أوم" },
+    "l": { "type": "number", "default": 0.2, "unit": "هنري", "about": "the coil, fixed" },
+    "c": { "type": "number", "default": 20, "unit": "ميكروفاراد" },
+    "f": { "type": "number", "default": 50, "unit": "هيرتز" },
+    "fMax": { "type": "number", "default": 200 }
+  },
+  "values": { "resonance": "X_L and X_C within 3%", "I": "the current, A" },
+  "goals": { "resonance": { "is": "resonance" } }
+}

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+<rect width="640" height="360" fill="#FFFDF5"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M90,120 L170,120 M250,120 L330,120 M410,120 L550,120 L550,260 L360,260 M280,260 L250,260 M220,260 L90,260 L90,120" stroke="#F59E0B" stroke-width="6"/>
+  <line x1="170" y1="120" x2="246" y2="120" stroke="#F59E0B" stroke-width="8"/>
+  <line x1="330" y1="120" x2="406" y2="120" stroke="#F59E0B" stroke-width="8"/>
+</g>
+<g fill="#1C1917">
+  <circle cx="170" cy="120" r="8"/><circle cx="250" cy="120" r="8"/>
+  <circle cx="330" cy="120" r="8"/><circle cx="410" cy="120" r="8"/>
+</g>
+<line x1="245" y1="228" x2="245" y2="292" stroke="#1C1917" stroke-width="6"/>
+<line x1="225" y1="244" x2="225" y2="276" stroke="#1C1917" stroke-width="12"/>
+<circle cx="320" cy="260" r="70" fill="#F59E0B" fill-opacity="0.22"/>
+<circle cx="320" cy="260" r="36" fill="#F59E0B" stroke="#1C1917" stroke-width="5"/>
+<path d="M303,272 l7,-22 l10,18 l10,-18 l7,22" fill="none" stroke="#1C1917" stroke-width="4"/>
+<text x="210" y="84" font-family="sans-serif" font-size="34" font-weight="700" fill="#1C1917" text-anchor="middle">م١</text>
+<text x="370" y="84" font-family="sans-serif" font-size="34" font-weight="700" fill="#1C1917" text-anchor="middle">م٢</text>
+</svg>

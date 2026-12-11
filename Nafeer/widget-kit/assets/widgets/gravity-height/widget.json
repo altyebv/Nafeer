@@ -1,0 +1,16 @@
+{
+  "kind": "tune",
+  "title": "عجلة الجاذبية والارتفاع",
+  "params": {
+    "g0": { "type": "number", "default": 9.8, "unit": "م/ث²", "about": "surface gravity" },
+    "radiusKm": { "type": "number", "default": 6400, "unit": "كم" },
+    "maxKm": { "type": "number", "default": 10000, "unit": "كم", "about": "the slider's top" },
+    "stepKm": { "type": "number", "default": 50, "unit": "كم" },
+    "startKm": { "type": "number", "default": 1200, "unit": "كم" },
+    "goalRatio": { "type": "number", "about": "older form of goal: g / g0 to reach" },
+    "tolerance": { "type": "number", "default": 0.02, "about": "with goalRatio: how close counts, as a ratio" },
+    "symbol": { "type": "string", "default": "g", "about": "the quantity's symbol; \"د\" reads right to left" }
+  },
+  "values": { "ratio": "g over g0" },
+  "goals": {}
+}

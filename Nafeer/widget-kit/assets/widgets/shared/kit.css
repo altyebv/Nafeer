@@ -1,0 +1,187 @@
+/* The widget kit's look: the canvas page "Widget kit" (W1 controls, W2 frame and
+   feedback, W3 the scene) as CSS. Every widget built on kit.js uses these classes
+   and these colours only; a widget writes no colour of its own.
+
+   The app sets the theme on start (kit.js); the values here are both themes, so a
+   widget opened in a browser still looks right. They mirror core/ui/theme/Color.kt. */
+
+/* The app's own fonts, read from res/font: the app serves them at /res/font/, and a
+   preview server rooted at app/src/main finds them at the same path. */
+@font-face { font-family: 'Readex'; src: url('/res/font/readex_pro_regular.ttf'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Readex'; src: url('/res/font/readex_pro_medium.ttf'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Readex'; src: url('/res/font/readex_pro_semibold.ttf'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Readex'; src: url('/res/font/readex_pro_bold.ttf'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Naskh'; src: url('/res/font/noto_naskh_arabic_regular.ttf'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Naskh'; src: url('/res/font/noto_naskh_arabic_bold.ttf'); font-weight: 700; font-display: swap; }
+
+:root {
+  --paper: #FFFDF5; --surface: #FFFFFF; --sunken: #F5F0E8;
+  --ink: #1C1917; --ink-2: #6B6560; --rule: #E7E0D8; --rule-2: #CDC5BB;
+  --accent: #F59E0B; --accent-text: #B45309; --accent-tint: #FEF3C7; --on-tint: #78350F;
+  --right: #10B981; --right-text: #047857; --right-tint: #D1FAE5;
+  --wrong: #EF4444; --wrong-text: #B91C1C; --wrong-tint: #FFE4E6;
+  --first: #2563EB; --second: #C2410C; --off: #CDC5BB; --light: #FDE68A; --on-light: #1C1917;
+  --do: #0F766E; --do-tint: #CCFBF1;
+  --earth: #4D7C0F; --earth-fill: #DCEBD5;
+  --font-ui: 'Readex', sans-serif; --font-read: 'Naskh', serif;
+  /* Older names, for the projection widget (not yet rewritten on the kit). */
+  --muted: var(--ink-2); --line: var(--first);
+}
+:root.dark {
+  --paper: #16130E; --surface: #2A241B; --sunken: #1F1B14;
+  --ink: #F5F0E8; --ink-2: #B8B0A5; --rule: #362F23; --rule-2: #4A4133;
+  --accent: #FBBF24; --accent-text: #FBBF24; --accent-tint: #3A2E12; --on-tint: #FDE68A;
+  --right: #34D399; --right-text: #6EE7B7; --right-tint: #0F2E24;
+  --wrong: #F87171; --wrong-text: #FCA5A5; --wrong-tint: #3B1717;
+  --first: #60A5FA; --second: #FB923C; --off: #4A4133; --light: #FBBF24; --on-light: #1C1917;
+  --do: #2DD4BF; --do-tint: #0F2F2C;
+  --earth: #84CC16; --earth-fill: #1F2A14;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-ui);
+  display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto;
+  -webkit-user-select: none; user-select: none;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+svg text { font-family: var(--font-ui); }
+.k-read { font-family: var(--font-read); font-size: 15px; line-height: 26px; }
+.k-ltr { direction: ltr; unicode-bidi: isolate; }
+
+/* ── Bands: scene, readouts, dock ─────────────────────────────────────────── */
+
+.k-stage { position: relative; flex: 1 1 auto; min-height: max(220px, 42vh); display: flex; flex-direction: column; }
+.k-scene { flex: 1 1 auto; width: 100%; min-height: 0; display: block; direction: ltr; touch-action: manipulation; }
+.k-tap { cursor: pointer; }
+
+.k-steps { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 16px 0 16px; }
+.k-steps .bars { flex: 1; display: grid; gap: 4px; }
+.k-steps .bar { height: 6px; border-radius: 4px; background: var(--sunken); transition: background-color 240ms; }
+.k-steps .bar.done { background: var(--accent); }
+.k-steps .bar.now { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.k-steps .label { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+
+.k-readouts { flex: none; display: grid; margin: 0 16px 12px 16px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.k-readout { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; transition: background-color 240ms; min-width: 0; }
+.k-readout + .k-readout { border-right: 1px solid var(--rule); padding-right: 12px; }
+.k-readout .name { font-size: 12px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+.k-readout .val { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.k-readout .big { font-size: 22px; font-weight: 700; }
+.k-readout .unit { font-size: 12px; color: var(--ink-2); }
+.k-readout .check { display: none; width: 18px; height: 18px; }
+.k-readout.hit { background: var(--accent-tint); padding-left: 8px; padding-right: 8px; }
+.k-readout.hit .name, .k-readout.hit .big, .k-readout.hit .unit { color: var(--on-tint); }
+.k-readout.hit .check { display: block; }
+.k-readouts.one .k-readout { flex-direction: row; align-items: baseline; gap: 8px; }
+.k-readouts.one .big { font-size: 24px; }
+.k-readout sup { font-size: 0.55em; }
+
+.k-dock { flex: none; background: var(--surface); border-top: 1px solid var(--rule); padding: 12px 16px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.k-dock.has-reset { padding-top: 4px; }
+.k-dock-top { display: flex; justify-content: flex-end; margin-bottom: -6px; }
+.k-quiet { height: 40px; display: inline-flex; align-items: center; gap: 6px; border: none; background: transparent; padding: 0 4px; color: var(--accent-text); font-size: 14px; font-weight: 700; }
+.k-row { display: flex; align-items: center; gap: 10px; }
+.k-row > .k-btn { flex: 1; }
+
+/* ── Controls ─────────────────────────────────────────────────────────────── */
+
+.k-slider { display: flex; flex-direction: column; }
+.k-slider .head { display: flex; align-items: baseline; gap: 8px; height: 22px; }
+.k-slider label { flex: 1; font-size: 14px; font-weight: 600; }
+.k-slider .value { font-size: 15px; font-weight: 700; padding: 0 4px; border-radius: 4px; transition: background-color 120ms, color 120ms; }
+.k-slider .unit { font-size: 13px; color: var(--ink-2); }
+.k-slider.drag .value { background: var(--ink); color: var(--paper); }
+.k-track { position: relative; height: 44px; display: flex; align-items: center; --p: 0; }
+.k-track .rail, .k-track .fill { position: absolute; height: 4px; border-radius: 4px; }
+.k-track .rail { left: 0; right: 0; background: var(--rule); }
+.k-track .fill { right: 0; width: calc(var(--p) * 1%); background: var(--ink); }
+.k-track .thumb { position: absolute; right: calc(var(--p) * 1% - 12px); width: 24px; height: 24px; border-radius: 12px; background: var(--surface); border: 2px solid var(--ink); transition: transform 120ms; }
+.k-slider.drag .thumb { transform: scale(1.17); box-shadow: 0 0 0 8px color-mix(in srgb, var(--ink) 10%, transparent); }
+/* Where it began: a short tick under the rail, its word on a line of its own below,
+   so it never sits on the control's name (canvas "Widget kit", KitLabelRules). */
+.k-slider.has-start { padding-bottom: 14px; }
+.k-track .start { position: absolute; top: 28px; width: 2px; height: 8px; background: var(--ink-2); }
+.k-track .start-label { position: absolute; top: 40px; font-size: 11px; line-height: 14px; color: var(--ink-2); transform: translateX(50%); white-space: nowrap; }
+.k-track input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.k-swatch { width: 10px; height: 10px; border-radius: 10px; align-self: center; flex: none; }
+.k-swatch.first { background: var(--first); }
+.k-swatch.second { border: 2px solid var(--second); }
+.k-swatch.measure { height: 2px; border-radius: 0; background: var(--ink-2); }
+
+.k-choice { display: flex; align-items: center; gap: 10px; }
+.k-choice > .name { width: 52px; flex: none; font-size: 13px; color: var(--ink-2); }
+.k-seg { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 44px; border: 1px solid var(--rule-2); border-radius: 10px; overflow: hidden; }
+.k-seg button { border: none; background: transparent; color: var(--ink-2); font-size: 14px; font-weight: 500; padding: 0 6px; transition: background-color 160ms; }
+.k-seg button + button { border-right: 1px solid var(--rule-2); }
+.k-seg button[aria-pressed="true"] { background: var(--accent-tint); color: var(--on-tint); font-weight: 700; }
+.k-seg button:disabled { opacity: 0.45; }
+.k-row > .k-seg { flex: none; width: 116px; height: 48px; }
+
+.k-stepper { display: flex; align-items: center; height: 44px; border: 1px solid var(--rule-2); border-radius: 10px; overflow: hidden; }
+.k-stepper button { width: 48px; height: 44px; border: none; background: transparent; font-size: 20px; font-weight: 600; }
+.k-stepper .n { min-width: 56px; text-align: center; font-size: 16px; font-weight: 700; line-height: 44px; border-left: 1px solid var(--rule-2); border-right: 1px solid var(--rule-2); }
+
+.k-btn { height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: none; border-radius: 10px;
+         background: var(--accent); color: #1C1917; font-size: 16px; font-weight: 700; padding: 0 16px; transition: transform 80ms; }
+.k-btn:active { transform: scale(0.98); }
+.k-btn.secondary { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.k-btn:disabled { background: var(--sunken); color: var(--ink-2); box-shadow: none; }
+.k-btn svg, .k-quiet svg { width: 18px; height: 18px; flex: none; }
+
+.k-ask { font-size: 15px; font-weight: 700; }
+.k-answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.k-answer { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 8px; border-radius: 10px;
+            border: 1px solid var(--rule-2); background: var(--surface); color: var(--ink); font-size: 15px; font-weight: 600; transition: background-color 160ms, border-color 160ms; }
+.k-answer.picked { border: 2px solid var(--ink); background: var(--accent-tint); font-weight: 700; }
+.k-answer.right { border: 2px solid var(--right); background: var(--right-tint); color: var(--right-text); font-weight: 700; }
+.k-answer.wrong { border: 2px solid var(--wrong); background: var(--wrong-tint); color: var(--wrong-text); font-weight: 700; }
+.k-answer.off { border-color: var(--rule); opacity: 0.55; }
+.k-answer svg { width: 18px; height: 18px; display: none; }
+.k-answer.right svg.ok, .k-answer.wrong svg.no { display: block; }
+
+.k-verdict { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 2px solid var(--right); }
+.k-verdict.no { border-top-color: var(--wrong); }
+.k-verdict .title { font-size: 15px; font-weight: 700; color: var(--right-text); }
+.k-verdict.no .title { color: var(--wrong-text); }
+.k-verdict .big { font-size: 20px; font-weight: 700; }
+.k-verdict .why { margin: 0; color: var(--ink-2); }
+.k-verdict .k-btn { margin-top: 6px; }
+.k-note { font-size: 14px; color: var(--ink-2); line-height: 1.6; }
+
+.k-table-box { display: flex; flex-direction: column; gap: 8px; }
+.k-table-box .note { font-size: 12px; color: var(--ink-2); }
+.k-table { width: 100%; border-collapse: collapse; font-size: 15px; text-align: center; }
+.k-table th { height: 36px; color: var(--ink-2); font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--rule-2); }
+.k-table td { height: 44px; border-bottom: 1px solid var(--rule); }
+.k-table tbody tr { cursor: pointer; transition: background-color 160ms; }
+.k-table tbody tr:last-child td { border-bottom: none; }
+.k-table tr.now { background: var(--accent-tint); color: var(--on-tint); font-weight: 700; }
+.k-table td.hidden { color: var(--ink-2); }
+
+.k-code { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 13px; line-height: 22px; border: 1px solid var(--rule); border-radius: 10px; padding: 6px 0; max-height: 160px; overflow-y: auto; }
+.k-code .line { display: flex; gap: 10px; padding: 0 10px; white-space: pre; }
+.k-code .n { color: var(--ink-2); width: 16px; text-align: right; flex: none; }
+.k-code .line.now { background: var(--accent-tint); color: var(--on-tint); font-weight: 700; }
+.k-handle { cursor: grab; }
+
+/* ── The one-time hint ────────────────────────────────────────────────────── */
+
+.k-hint { position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: center; pointer-events: none; transition: opacity 240ms; }
+.k-hint .tip { width: 0; height: 0; border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 8px solid var(--ink); }
+.k-hint .text { background: var(--ink); color: var(--paper); border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.k-hint.gone { opacity: 0; }
+
+/* ── The scene ────────────────────────────────────────────────────────────── */
+
+.k-wire { fill: none; stroke: var(--off); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: stroke 160ms; }
+.k-wire.live { stroke: var(--first); stroke-width: 4; }
+/* Flow: paper dots running along a live path, from its start to its end. The one
+   motion that keeps going, and only while the loop is closed. */
+.k-flow { fill: none; stroke: var(--paper); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 0.1 16; opacity: 0; }
+.k-flow.live { opacity: 1; animation: k-flow 0.6s linear infinite; }
+@keyframes k-flow { to { stroke-dashoffset: -16; } }
+:root.still-motion .k-flow.live, :root.paused .k-flow.live { animation: none; }
+@media (prefers-reduced-motion: reduce) { .k-flow.live { animation: none; } }

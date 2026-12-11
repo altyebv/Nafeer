@@ -1,0 +1,15 @@
+{
+  "kind": "handle",
+  "title": "إفراد السطوح",
+  "engines": ["solids"],
+  "params": {
+    "solid": { "type": "enum", "options": ["cylinder", "cone", "prism", "pyramid"], "default": "cylinder" },
+    "r": { "type": "number", "default": 3, "unit": "سم", "about": "the base's radius (to the corners for a prism or pyramid)" },
+    "h": { "type": "number", "default": 6, "unit": "سم", "about": "the height" },
+    "n": { "type": "number", "default": 6, "about": "the base's sides, for a prism or pyramid" },
+    "view": { "type": "enum", "options": ["isometric", "oblique"], "default": "isometric" },
+    "choose": { "type": "boolean", "default": true, "about": "let the student switch solids" }
+  },
+  "values": { "unfolded": "the surface opened all the way" },
+  "goals": { "unfold": { "is": "unfolded" } }
+}

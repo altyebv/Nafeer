@@ -1,0 +1,14 @@
+{
+  "kind": "run",
+  "title": "الحركة التوافقية البسيطة",
+  "engines": ["motion"],
+  "params": {
+    "k": { "type": "number", "default": 40, "unit": "نيوتن/م", "about": "the spring constant at the start" },
+    "m": { "type": "number", "default": 1, "unit": "كجم", "about": "the mass at the start" },
+    "amp": { "type": "number", "default": 0.1, "unit": "م", "about": "how far the mass is pulled" },
+    "damping": { "type": "number", "default": 0, "about": "friction; 0 keeps it going" }
+  },
+  "values": { "T": "the period, s" },
+  "goals": {},
+  "example": { "goal": { "is": "T", "equals": 2, "within": 0.03 } }
+}

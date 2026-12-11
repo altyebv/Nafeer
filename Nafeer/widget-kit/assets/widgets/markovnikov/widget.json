@@ -1,0 +1,11 @@
+{
+  "kind": "decide",
+  "title": "إضافة هاليد الهيدروجين",
+  "params": {
+    "alkenes": { "type": "list", "about": "the alkenes offered, each {\"name\":\"بروبين\",\"groups\":[\"CH3\",\"CH\",\"CH2\"],\"double\":1} (double: the index of the double bond's first carbon)" },
+    "reagents": { "type": "list", "default": ["HCl", "HBr", "HI"] },
+    "reagent": { "type": "string", "default": "HI", "about": "the first one" }
+  },
+  "values": { "markovnikov": "an unsymmetrical alkene added by the rule" },
+  "goals": { "markovnikov": { "is": "markovnikov" } }
+}

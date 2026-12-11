@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+<rect width="640" height="360" fill="#FFFFFF"/>
+<line x1="158" y1="218" x2="202" y2="218" stroke="#1C1917" stroke-width="5"/>
+<line x1="298" y1="218" x2="342" y2="218" stroke="#1C1917" stroke-width="5"/>
+<line x1="438" y1="218" x2="482" y2="218" stroke="#1C1917" stroke-width="5"/>
+<line x1="250" y1="178" x2="250" y2="134" stroke="#1C1917" stroke-width="5"/>
+<circle cx="250" cy="94" r="38" fill="#F6E3D0"/>
+<text x="250" y="108" text-anchor="middle" font-family="sans-serif" font-size="38" font-weight="700" fill="#B45309"><tspan dy="0">Br</tspan></text>
+<line x1="390" y1="178" x2="390" y2="134" stroke="#1C1917" stroke-width="5"/>
+<circle cx="390" cy="94" r="38" fill="#D9F0DF"/>
+<text x="390" y="108" text-anchor="middle" font-family="sans-serif" font-size="38" font-weight="700" fill="#15803D"><tspan dy="0">Cl</tspan></text>
+<text x="110" y="230" text-anchor="middle" font-family="sans-serif" font-size="40" font-weight="700" fill="#1C1917"><tspan dy="0">CH</tspan><tspan font-size="27" dy="11">3</tspan></text>
+<text x="250" y="230" text-anchor="middle" font-family="sans-serif" font-size="40" font-weight="700" fill="#1C1917"><tspan dy="0">CH</tspan></text>
+<text x="390" y="230" text-anchor="middle" font-family="sans-serif" font-size="40" font-weight="700" fill="#1C1917"><tspan dy="0">CH</tspan></text>
+<text x="530" y="230" text-anchor="middle" font-family="sans-serif" font-size="40" font-weight="700" fill="#1C1917"><tspan dy="0">CH</tspan><tspan font-size="27" dy="11">3</tspan></text>
+<circle cx="64" cy="276" r="20" fill="#F59E0B"/>
+<text x="64" y="286" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="800" fill="#1C1917">1</text>
+<circle cx="204" cy="276" r="20" fill="#F59E0B"/>
+<text x="204" y="286" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="800" fill="#1C1917">2</text>
+<circle cx="344" cy="276" r="20" fill="#F59E0B"/>
+<text x="344" y="286" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="800" fill="#1C1917">3</text>
+<circle cx="484" cy="276" r="20" fill="#F59E0B"/>
+<text x="484" y="286" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="800" fill="#1C1917">4</text>
+</svg>

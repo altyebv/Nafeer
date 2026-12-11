@@ -1,0 +1,16 @@
+{
+  "kind": "run",
+  "title": "المولّد الكهربائي",
+  "engines": ["motion", "ac"],
+  "params": {
+    "turns": { "type": "number", "default": 100, "about": "the coil's turns" },
+    "area": { "type": "number", "default": 0.02, "unit": "م²" },
+    "b": { "type": "number", "default": 0.5, "unit": "تسلا" },
+    "rpm": { "type": "number", "default": 60, "unit": "لفة/د", "about": "speed at the start" },
+    "poles": { "type": "number", "default": 2, "about": "magnet poles, even" },
+    "dc": { "type": "boolean", "default": false, "about": "start with a commutator" }
+  },
+  "values": { "f": "the frequency, Hz", "peak": "the peak e.m.f., V" },
+  "goals": {},
+  "example": { "goal": { "is": "f", "equals": 10, "within": 0.01 } }
+}

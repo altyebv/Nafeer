@@ -1,0 +1,13 @@
+{
+  "kind": "decide",
+  "title": "دورة الحياة",
+  "engines": ["cycle"],
+  "params": {
+    "mode": { "type": "enum", "options": ["explore", "order"], "default": "explore", "about": "step round the ring, or put the stages in order" },
+    "flow": { "type": "boolean", "default": false, "about": "dots flow along the arrows (carbon and water cycles)" },
+    "stages": { "type": "list", "about": "the stages in order, each {\"name\":\"بيضة\",\"note\":\"…\"}; the first is drawn at the top" }
+  },
+  "values": { "all": "every stage seen (explore) or placed (order)" },
+  "goals": { "all": { "is": "all" } },
+  "example": { "mode": "order", "goal": "all" }
+}

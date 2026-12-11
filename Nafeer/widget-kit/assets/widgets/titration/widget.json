@@ -1,0 +1,14 @@
+{
+  "kind": "handle",
+  "title": "المعايرة",
+  "engines": ["lab", "motion"],
+  "params": {
+    "acid": { "type": "number", "default": 0.1, "unit": "مول/لتر", "about": "the strong acid's concentration" },
+    "acidMl": { "type": "number", "default": 25, "unit": "مل", "about": "the acid in the flask" },
+    "base": { "type": "number", "default": 0.1, "unit": "مول/لتر", "about": "the strong base's concentration" },
+    "indicator": { "type": "enum", "options": ["phenolphthalein", "methyl-orange", "litmus"], "default": "phenolphthalein" },
+    "cap": { "type": "number", "default": 50, "unit": "مل", "about": "the burette's size" }
+  },
+  "values": { "endpoint": "stopped within half a millilitre past equivalence, colour turned" },
+  "goals": { "endpoint": { "is": "endpoint" } }
+}

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+<rect width="640" height="360" fill="#FFFFFF"/>
+<line x1="420" y1="110" x2="342" y2="110" stroke="#F59E0B" stroke-width="8" stroke-linecap="round"/>
+<path d="M330 110 l20 -13 l0 26 z" fill="#F59E0B"/>
+<line x1="220" y1="110" x2="298" y2="110" stroke="#F59E0B" stroke-width="8" stroke-linecap="round"/>
+<path d="M310 110 l-20 -13 l0 26 z" fill="#F59E0B"/>
+<circle cx="420" cy="110" r="6" fill="#F59E0B"/><circle cx="220" cy="110" r="6" fill="#F59E0B"/>
+<circle cx="420" cy="190" r="46" fill="#2563EB"/>
+<circle cx="403.9" cy="173.9" r="15.180000000000001" fill="#FFFFFF" opacity="0.3"/>
+<circle cx="220" cy="190" r="36" fill="#7C3AED"/>
+<circle cx="207.4" cy="177.4" r="11.88" fill="#FFFFFF" opacity="0.3"/>
+<g stroke="#6B6560" stroke-width="2" stroke-dasharray="6 8"><line x1="220" y1="232" x2="220" y2="312"/><line x1="420" y1="242" x2="420" y2="312"/></g>
+<line x1="220" y1="300" x2="420" y2="300" stroke="#1C1917" stroke-width="3"/>
+<path d="M220 300 l16 -10 l0 20 z M420 300 l-16 -10 l0 20 z" fill="#1C1917"/>
+</svg>

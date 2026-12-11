@@ -1,0 +1,14 @@
+{
+  "kind": "run",
+  "title": "سرعة التفاعل",
+  "engines": ["particles", "motion"],
+  "params": {
+    "temp": { "type": "number", "default": 1, "about": "temperature at the start, as a multiple" },
+    "n": { "type": "number", "default": 24, "about": "molecules of A and of B at the start" },
+    "ea": { "type": "number", "default": 1.2, "about": "activation energy, in the box's units; a catalyst divides it by 3" },
+    "catalyst": { "type": "boolean", "default": false },
+    "seconds": { "type": "number", "default": 20, "about": "how long a run lasts" }
+  },
+  "values": { "speedup": "this run's rate over the first run's (at the starting settings)" },
+  "goals": { "faster": { "is": "speedup", "atLeast": 2 } }
+}

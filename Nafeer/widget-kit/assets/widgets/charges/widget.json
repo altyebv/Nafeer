@@ -1,0 +1,12 @@
+{
+  "kind": "handle",
+  "title": "المجال الكهربي",
+  "engines": ["fields"],
+  "params": {
+    "charges": { "type": "list", "default": [[-1, 1], [1, -1]], "about": "the charges, each [sign, unused]; two" },
+    "lines": { "type": "number", "default": 12, "about": "field lines from each source" }
+  },
+  "values": { "neutral": "the test charge stands where the force is almost zero, between like charges" },
+  "goals": { "neutral": { "is": "neutral" } },
+  "example": { "charges": [[1, 0], [1, 0]], "goal": "neutral" }
+}

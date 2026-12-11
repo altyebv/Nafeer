@@ -1,0 +1,14 @@
+{
+  "kind": "handle",
+  "title": "محصلة القوى",
+  "engines": ["vectors"],
+  "params": {
+    "forces": { "type": "list", "default": [[40, 0], [30, 90]], "about": "the forces at the start, each [newtons, degrees from the x axis]; two or three" },
+    "max": { "type": "number", "default": 80, "unit": "نيوتن", "about": "the largest force a handle reaches" },
+    "step": { "type": "number", "default": 5, "unit": "نيوتن", "about": "handles snap to this" },
+    "names": { "type": "list", "default": ["ق١", "ق٢", "ق٣"] }
+  },
+  "values": { "R": "the resultant's size, N" },
+  "goals": { "balance": { "is": "R", "atMost": 0.5 } },
+  "example": { "forces": [[40, 0], [30, 90], [20, 200]], "goal": "balance" }
+}

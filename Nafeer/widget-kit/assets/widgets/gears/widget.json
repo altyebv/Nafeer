@@ -1,0 +1,14 @@
+{
+  "kind": "tune",
+  "title": "نقل الحركة بالمسننات",
+  "engines": ["gears"],
+  "params": {
+    "t1": { "type": "number", "default": 12, "about": "the driver's teeth at the start" },
+    "t2": { "type": "number", "default": 24, "about": "the driven gear's teeth at the start" },
+    "rpm": { "type": "number", "default": 30, "unit": "لفة/د", "about": "the driver's speed" },
+    "belt": { "type": "boolean", "default": false, "about": "start with a belt instead of meshing" }
+  },
+  "values": { "ratio": "driver teeth / driven teeth", "n2": "the driven speed, rpm" },
+  "goals": {},
+  "example": { "goal": { "is": "n2", "equals": 60, "within": 0.01 } }
+}
