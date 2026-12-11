@@ -1,7 +1,8 @@
 # Together — contributors beyond their subject
 
-Status, 2026-12-11: C0 (colleagues' thanks), C1 (the shared picture) and C2
-(profile and honours) built, waiting for their review gate; C3–C7 not started. Phases C0–C7 with a review
+Status, 2026-12-11: C0 (colleagues' thanks), C1 (the shared picture), C2
+(profile and honours) and C3 (the board) built, waiting for their review
+gate; C4–C7 not started. Phases C0–C7 with a review
 gate after each. Checked against `docs/contract.md` as of
 `81f6d0e` (lesson credits, §4 WIDGET).
 
@@ -269,6 +270,39 @@ team.
 Data: `Need { kind, subjectId, lessonId, blockId?, text, skill, status,
 postedBy, takenBy, takenAt, deliveredAt, acceptedBy, at }`, `Concept.related[]`
 for accepted bridges, `CREDIT_KINDS` gains `helper`, `developer`.
+
+**Built (2026-12-11).** «اللوحة» at `/editor/board` (nav), `lib/needs.js`
+(`lib/board.js` was already the lessons list's states), `lib/models/Need.js`,
+`lib/models/Bridge.js`, `/api/board`, `components/together/BoardPage.jsx` and
+`AskHelpDialog.jsx`. How it works and where it differs:
+
+- A need is posted from the lesson editor's «المزيد» → «اطلب مساعدة», by a
+  member of the lesson's subject: a kind (`language` تدقيق لغوي, `check`
+  تدقيق علمي, `example` مثال من بيئتنا, `widget`, `other`) and 10–400
+  characters. Each kind carries the skill C4 will match on.
+- Anyone signed in but the poster takes it («آخذه»), one at a time; the taker
+  can give it back. Delivery is a few lines and an optional http(s) link, not
+  an edit: a helper from another subject cannot edit the lesson, so its owner
+  applies what was delivered. A helper of another subject reads the lesson in
+  a phone preview, allowed only while a need on it is live.
+- The subject's lead (`canReview`) or the lesson's owner accepts («اقبله
+  واذكره في الدرس»), which credits the helper (`helper`, or `developer` for a
+  widget) and is audited as `need.accept`; or sends it back with one line.
+  The poster or a decider can close an open or taken need.
+- Credits: `CREDIT_KINDS` and the Lesson enum gain `helper` and `developer`;
+  the app gets `HELPER`/`DEVELOPER`, shown as «مشاركة» by current builds. The
+  public profile lists those lessons under «شارك في» with «ساعد»/«برمج».
+- Image requests show on the board read-only («يرفعها فريق المنصة الآن»);
+  taking them waits for C4's upload rights.
+- Bridges are a `Bridge` model, not `Concept.related[]`: nothing of them
+  ships to the app until the contract carries related concepts. Proposed by
+  anyone (one per pair of concepts, either way round), accepted or declined by
+  the lead of the second subject; accepting gives the proposer the «جسر» mark
+  and is audited as `bridge.accept`.
+- «معي»: what I took, what I posted and what waits for my decision. No
+  notifications beyond that tab; the board is read when opened.
+- Not yet: thanks to a credited helper (C0's receivers), and a profile
+  revalidation when a credit lands (the profile refreshes within its hour).
 
 ### C4 — Contributors who aren't authors
 
