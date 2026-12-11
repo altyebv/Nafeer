@@ -1,7 +1,7 @@
 # Together — contributors beyond their subject
 
-Status, 2026-12-11: C0 (colleagues' thanks) and C1 (the shared picture) built,
-waiting for their review gate; C2–C7 not started. Phases C0–C7 with a review
+Status, 2026-12-11: C0 (colleagues' thanks), C1 (the shared picture) and C2
+(profile and honours) built, waiting for their review gate; C3–C7 not started. Phases C0–C7 with a review
 gate after each. Checked against `docs/contract.md` as of
 `81f6d0e` (lesson credits, §4 WIDGET).
 
@@ -214,6 +214,38 @@ hidden by its owner. The default needs the privacy policy's answer first.
 Data: `Seal { kind, toId, fromId|null, reason, ref, at }`, `Testimonial
 { fromId, toId, text, approvedAt|null }`, ijazah as a seal of kind `ijazah`
 with `subjectId`, `Contributor.certificateToken`, `Contributor.profileHidden`.
+
+**Built (2026-12-11).** Decisions 1 and 3 answered: the threshold badges are
+retired (`lib/contributorBadges.js` deleted, with the profile's streak, rank
+and founding-crown chips), and every part of a profile is public until its
+owner hides it. Pieces: `lib/models/Seal.js`, `lib/models/Testimonial.js`,
+`lib/honours.js`, `/api/honours`, `components/honours/` (Medallion, the shelf
+and its story dialog, the give dialogs, «ملفي»'s side), `/certificate/<token>`.
+How it works and where it differs:
+
+- Marks of the work and of service are awarded by the daily cron and by
+  «المسيرة»'s hourly rebuild (`awardWorkHonours`, idempotent): «أول درس»,
+  «أتمّ وحدة» (every author of a unit whose lessons are all approved),
+  «وصل للطلاب» (a lesson approved before its subject's last real publish:
+  `Subject.lastPublishedAt`, stamped by `publishSubject`), «من المؤسسين»
+  (everyone until `FOUNDING_UNTIL` in `lib/honours.js` is set at launch).
+  «درس الأسبوع», «جسر» and «مرافق» come with C7, C3 and C6; editions with
+  decision 5.
+- Seals from people: «وسام العون», «وسام الإتقان», «وسام الصبر», one picture
+  for all three with the giver's first name on the band; a reason of 10–140
+  characters; 3 a calendar month (UTC); audited as `seal.give`.
+- The ijazah: a lead with `canReview` in the member's subject, 20–280
+  characters, once per lead per member; audited as `ijazah.grant` and in the
+  owner's digest.
+- Testimonials: one sentence, 10–200 characters, shown once its subject
+  approves it on «ملفي».
+- «ملفي» shows pending testimonials, every honour with a hide switch, the four
+  parts' switches (honours, testimonials, thanks count, stats) and the
+  certificate link (make, copy, revoke). Hidden stats are not sent at all.
+- The certificate is read live, never indexed, and says nothing once its link
+  is revoked or the member is no longer approved. An owner's revoke for a
+  removed member is that status, not a separate button.
+- Not yet: the share card offered on earning an honour.
 
 ### C3 — The board
 
