@@ -7,6 +7,8 @@ import { PUBLIC_FILTER } from '@/lib/api/contributors';
 import { computeContributorScore } from '@/lib/contributorScore';
 import { bucketActivity, summarizeActivity, dayKey, shiftKey } from '@/lib/activity';
 import { subjectWeek } from '@/lib/subjectWeek';
+import { publicThanksCount, receivedThanks } from '@/lib/thanks';
+import { readCommunity } from '@/lib/community';
 
 const DAY_MS = 86_400_000;
 
@@ -61,9 +63,10 @@ export async function GET(request) {
       const longStreak = summarizeActivity(allDays, todayKey, 400).streak;
       const tenureDays = Math.floor((Date.now() - new Date(contributor.createdAt).getTime()) / DAY_MS);
 
-      const [joinRank, allStats] = await Promise.all([
+      const [joinRank, allStats, thanksCount] = await Promise.all([
         Contributor.countDocuments({ ...PUBLIC_FILTER, createdAt: { $lt: contributor.createdAt } }),
         Contributor.find(PUBLIC_FILTER, '_id stats').lean(),
+        publicThanksCount(contributor._id).catch(() => 0),
       ]);
 
       const scored = allStats
@@ -80,6 +83,7 @@ export async function GET(request) {
           joinRank:          joinRank + 1,
           rank:              rank || null,
           totalContributors: scored.length,
+          thanksCount,
           days:              trimDays(allDays, todayKey, 140),
           summary:           { ...summary, streak: longStreak },
         },
@@ -98,11 +102,15 @@ export async function GET(request) {
 
     const WINDOW = 112; // 16 weeks
     const since = new Date(Date.now() - (WINDOW + 1) * DAY_MS);
-    const [docs, contributor, team] = await Promise.all([
+    const [docs, contributor, team, thanks, community] = await Promise.all([
       ContributorActivity.find({ contributorId: user.id, createdAt: { $gte: since } }, 'createdAt type').lean(),
       Contributor.findById(user.id, 'stats').lean(),
       // The subject's week for «نبنيها معاً» (lib/subjectWeek.js): same request.
       subjectWeek(user.subject, user.id).catch(() => null),
+      // Thanks from colleagues and the shared picture (docs/together.md C0, C1):
+      // same request, one small read each.
+      receivedThanks(user.id).catch(() => null),
+      readCommunity().catch(() => null),
     ]);
 
     const days = trimDays(bucketActivity(docs), todayKey, WINDOW);
@@ -113,6 +121,8 @@ export async function GET(request) {
         summary: summarizeActivity(days, todayKey, WINDOW),
         stats:   contributor?.stats || null,
         team,
+        thanks,
+        community,
       },
     });
   } catch (err) {
