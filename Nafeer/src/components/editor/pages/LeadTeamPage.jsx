@@ -7,6 +7,7 @@ import { reviewCall } from '@/components/review/LessonReview';
 import { useDataStore } from '@/store/dataStore';
 import { arCount, formatDate, formatRelative } from '@/lib/format';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
+import InviteSpecialist from '@/components/together/InviteSpecialist';
 
 // ─── The lead's team page (docs/team-leads.md L2) ─────────────────────────────
 // Who is on the subject and how they are doing, from one request
@@ -93,6 +94,9 @@ export default function LeadTeamPage({ subjectId, viewerId }) {
       </Card>
 
       <Announcements items={team.announcements} viewerId={viewerId} post={post} onChange={load} />
+
+      {/* A specialist for every team (docs/together.md C4). */}
+      <InviteSpecialist />
 
       {dialog?.kind === 'pause'  && <PauseDialog post={post} member={dialog.member} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'assign' && <AssignDialog post={post} member={dialog.member} onClose={() => setDialog(null)} onDone={done} />}

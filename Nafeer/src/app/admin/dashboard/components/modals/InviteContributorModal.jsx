@@ -6,11 +6,12 @@ import { SUBJECTS_CATALOG_REF } from '../../constants';
 import { MessageEditor, PreviewPane, useTemplatePreview } from '../../mail/mailKit';
 import { absoluteUrl } from '@/lib/seo';
 import { ONBOARDING_PERIOD } from '@/lib/applicationWindows';
+import { SkillChecks } from '@/components/together/SkillsCard';
 
 const PREVIEW_LINK = absoluteUrl('/onboard?token=preview');
 
 export function InviteContributorModal({ onClose, onInvited }) {
-  const [form, setForm] = useState({ name: '', email: '', subject: '' });
+  const [form, setForm] = useState({ name: '', email: '', subject: '', skills: [] });
   const [edits, setEdits] = useState({ subject: null, body: null });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -159,6 +160,11 @@ export function InviteContributorModal({ onClose, onInvited }) {
               ))}
             </Select>
           </Field>
+          {/* Without a subject and with skills: a specialist who works from the board (docs/together.md C4). */}
+          <fieldset>
+            <legend className="t-label text-fg mb-2">المهارات <span className="t-caption text-fg-subtle">اختيارية — بلا مادة يصبح متخصصاً يعمل من اللوحة</span></legend>
+            <SkillChecks value={form.skills} onChange={(skills) => setForm({ ...form, skills })} idBase="admin-invite-skill" />
+          </fieldset>
 
           <section className="flex flex-col gap-3 border-t border-line pt-4">
             <div>

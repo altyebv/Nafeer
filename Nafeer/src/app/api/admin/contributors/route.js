@@ -1,3 +1,4 @@
+import { ROLE_CATEGORY_SKILL, cleanSkills } from '@/shared/skills';
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Contributor } from '@/lib/models/Contributor';
@@ -122,7 +123,7 @@ export async function PATCH(request) {
   const admin = await verifyAdminToken();
   if (!admin) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
 
-  const { id, action, password, subject, role, roleId, username, kind, rejectionEmail, note, tags } = await request.json();
+  const { id, action, password, subject, role, roleId, username, kind, rejectionEmail, note, tags, skills } = await request.json();
   if (!id || !action) return NextResponse.json({ message: 'Missing id or action' }, { status: 400 });
 
   // Client-side refresh trigger — no server action needed
@@ -179,6 +180,13 @@ export async function PATCH(request) {
     interviewLink = getInterviewLink(token);
   } else if (action === 'approve') {
     contributor.status = 'approved';
+    // A non-subject role on /join is the light application by skill
+    // (docs/together.md C4): approved without a subject, with its skill.
+    if (contributor.roleId && !(contributor.skills || []).length) {
+      const role = await ContributorRole.findById(contributor.roleId).select('category').lean();
+      const skill = ROLE_CATEGORY_SKILL[role?.category];
+      if (skill) contributor.skills = [skill];
+    }
     // Auto-generate an onboarding token if not yet onboarded
     if (!contributor.onboarded) {
       const token = generateOnboardingToken();
@@ -224,6 +232,8 @@ export async function PATCH(request) {
   } else if (action === 'assign_subject') {
     // Admin assigns (or clears) the subject for an approved contributor
     contributor.subject = subject || '';
+  } else if (action === 'set_skills') {
+    contributor.skills = cleanSkills(skills);
   } else if (action === 'assign_role_id') {
     // Admin assigns (or clears) the ContributorRole reference
     contributor.roleId = roleId || null;
