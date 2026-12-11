@@ -59,7 +59,7 @@ const EXPORTS_BUCKET = process.env.SUPABASE_EXPORTS_BUCKET || 'content-exports';
 //
 //   A full publish always resets patch to 0: "MAJOR.0".
 //
-export async function publishSubject({ subjectId, mode = 'delta', bump = null, dryRun = false } = {}) {
+async function runPublish({ subjectId, mode = 'delta', bump = null, dryRun = false } = {}) {
   // The dev database is not the content students get: publishing it would
   // upload its export to the live storage bucket and point the app's manifest
   // at it. Previews still work (docs/dev-database.md).
@@ -749,4 +749,22 @@ function coerceMixedToString(value) {
   if (value == null) return null;
   if (typeof value === 'string') return value;
   return JSON.stringify(value);
+}
+
+// ─── publishSubject ───────────────────────────────────────────────────────────
+// The pipeline above, plus the subject's `lastPublishedAt` once a real publish
+// succeeds: an approved lesson older than it has reached students, which the
+// «وصل للطلاب» honour reads (lib/honours.js, docs/together.md C2).
+export async function publishSubject(opts = {}) {
+  const res = await runPublish(opts);
+  if (opts.dryRun || !opts.subjectId || !res?.ok) return res;
+  try {
+    const json = await res.clone().json();
+    if (json.ok && !json.noChange) {
+      await Subject.updateOne({ subjectId: opts.subjectId }, { $set: { lastPublishedAt: new Date() } }, { timestamps: false });
+    }
+  } catch (e) {
+    console.warn('[publish stamp]', e.message);
+  }
+  return res;
 }
