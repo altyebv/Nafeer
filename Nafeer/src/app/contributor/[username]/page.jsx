@@ -5,6 +5,7 @@ import { SUBJECTS_CATALOG }      from '@/shared/curriculum';
 import ProfileView               from './ProfileView';
 import JsonLd                    from '@/components/JsonLd';
 import { profileHonours }        from '@/lib/honours';
+import { confirmedWork }         from '@/lib/needs';
 import { contributorProfilePage } from '@/lib/jsonld';
 
 // ── Contributor profile ───────────────────────────────────────────────────────
@@ -95,7 +96,8 @@ export default async function ContributorProfilePage({ params }) {
           index has no business emitting Person structured data either. */}
       {isIndexableContributor(contributor) && <JsonLd data={jsonLd} />}
       <ProfileView profile={contributor.profileHidden?.stats ? { ...contributor, stats: {} } : contributor} lessons={await getProfileLessons(contributor._id)}
-        honours={await profileHonours(contributor).catch(() => null)} />
+        honours={await profileHonours(contributor).catch(() => null)}
+        work={await confirmedWork(contributor._id).catch(() => [])} />
     </>
   );
 }

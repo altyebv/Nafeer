@@ -5,6 +5,7 @@ import { Lesson }          from '@/lib/models/Lesson';
 import { getCurrentUser }  from '@/lib/auth';
 import { getAdminAsUser }  from '@/lib/adminAuth';
 import { requireContributor } from '@/lib/api/guard';
+import { Need } from '@/lib/models/Need';
 import { storeImage, UploadError } from '@/lib/mediaUpload';
 import { mediaUsage }      from '@/lib/mediaUsage';
 import { SUBJECT_IDS }     from '@/shared/curriculum';
@@ -94,17 +95,25 @@ export async function POST(request) {
       return fail('معرّف المادة غير صالح');
     }
   } else {
-    subjectId = user.subject;
-    if (!subjectId) return fail('لا مادة لحسابك', 403);
     if (!alt) return fail('النص البديل مطلوب: يقرؤه قارئ الشاشة للطالب');
-
     await connectDB();
+    // An illustrator's upload for an image need they took on the board
+    // (docs/together.md C4): it goes to that need's subject and lesson, which
+    // may not be theirs.
+    const needId = text('needId', 40);
+    const need = needId && /^[a-f0-9]{24}$/i.test(needId)
+      ? await Need.findOne({ _id: needId, kind: 'image', status: 'taken', takenBy: user.id }).select('subjectId lessonId').lean()
+      : null;
+    if (needId && !need) return fail('لم تأخذ طلب الصورة هذا', 403);
+    subjectId = need ? need.subjectId : user.subject;
+    if (!subjectId) return fail('لا مادة لحسابك', 403);
+
     const open = await Media.countDocuments({ uploadedBy: user.id, status: 'pending' });
     if (open >= MAX_OPEN_REQUESTS) {
       return fail(`لديك ${open} طلبات بانتظار القائد. انتظر ردّه قبل طلبات جديدة.`, 429);
     }
 
-    const lessonContentId = text('lessonContentId', 80) || null;
+    const lessonContentId = need ? need.lessonId : text('lessonContentId', 80) || null;
     if (lessonContentId && !(await Lesson.exists({ contentId: lessonContentId, subjectId }))) {
       return fail('الدرس ليس من مادتك');
     }

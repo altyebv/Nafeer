@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeftRight, Check, ExternalLink, Eye, Hand, Image as ImageIcon, Send, Undo2, X } from 'lucide-react';
+import { ArrowLeftRight, Check, ClipboardList, ExternalLink, Eye, Hand, Image as ImageIcon, Send, Sparkles, Undo2, X } from 'lucide-react';
 import EditorPage from '@/components/editor/layout/EditorPage';
 import { ContributorContext } from '@/components/editor/layout/ContributorContext';
 import { lessonHref } from '@/components/editor/layout/nav';
@@ -10,6 +10,7 @@ import { Badge, Button, Card, ConfirmButton, Dialog, EmptyState, Field, Input, P
 import { fromServerBlock, fromServerSection } from '@/lib/editorSync';
 import { formatRelative } from '@/lib/format';
 import { SUBJECTS_CATALOG } from '@/shared/curriculum';
+import LogWorkDialog from './LogWorkDialog';
 
 // ─── «اللوحة» (docs/together.md C3) ───────────────────────────────────────────
 // Small, specific asks between teams, and bridges between subjects. Read once
@@ -38,12 +39,13 @@ function NeedCard({ need, mySubject, onAct, onRead }) {
       <span className="flex items-center gap-2 flex-wrap">
         <Badge size="sm" tone="accent">{need.label}</Badge>
         <span className="t-caption text-fg-muted">{need.subject}</span>
+        {need.forMe && need.status === 'open' && <Badge size="sm" tone="special" icon={Sparkles}>يناسب مهاراتك</Badge>}
         <span className="flex-1" />
         <Badge size="sm" tone={s.tone}>{s.label}</Badge>
       </span>
       <p className="read t-body text-fg-strong whitespace-pre-line">{need.text}</p>
       <span className="t-caption text-fg-subtle">
-        في درس «{need.lessonTitle}» · طلبه {need.mine ? 'أنت' : need.postedBy} · {formatRelative(need.at)}
+        في درس «{need.lessonTitle}»{need.postedBy ? ` · طلبه ${need.mine ? 'أنت' : need.postedBy}` : ''} · {formatRelative(need.at)}
         {need.takenBy && need.status !== 'open' ? ` · ${need.taker ? 'معك' : `مع ${need.takenBy}`}` : ''}
       </span>
 
@@ -94,15 +96,49 @@ function NeedCard({ need, mySubject, onAct, onRead }) {
   );
 }
 
-function ImageCard({ r }) {
+function ImageCard({ r, onAct }) {
   return (
     <li className="flex flex-col gap-2 p-4 rounded-card border border-line bg-surface">
       <span className="flex items-center gap-2">
         <Badge size="sm" tone="accent" icon={ImageIcon}>صورة</Badge>
         <span className="t-caption text-fg-muted">{r.subject}</span>
+        {r.canTake && <Badge size="sm" tone="special" icon={Sparkles}>يناسب مهاراتك</Badge>}
       </span>
       <p className="read t-body text-fg-strong whitespace-pre-line">{r.note}</p>
-      <span className="t-caption text-fg-subtle">في درس «{r.lessonTitle}» · {formatRelative(r.at)} · يرفعها فريق المنصة الآن</span>
+      <span className="flex items-center gap-2 flex-wrap">
+        <span className="t-caption text-fg-subtle flex-1">
+          في درس «{r.lessonTitle}» · {formatRelative(r.at)}{r.canTake ? '' : ' · يأخذها من مهارته الرسم والتصميم'}
+        </span>
+        {r.canTake && (
+          <Button size="sm" variant="primary" icon={Hand} onClick={() => onAct({ action: 'take-image', blockId: r.blockId })}>آخذها</Button>
+        )}
+      </span>
+    </li>
+  );
+}
+
+function WorkRow({ w, onDecide }) {
+  const tone = { pending: 'neutral', confirmed: 'success', declined: 'warn' }[w.status];
+  const label = { pending: 'ينتظر التأكيد', confirmed: 'مؤكَّد', declined: 'لم يؤكَّد' }[w.status];
+  return (
+    <li className="flex flex-col gap-1.5 p-3 rounded-control bg-sunken">
+      <span className="flex items-center gap-2">
+        <Badge size="sm" tone="accent">{w.label}</Badge>
+        {onDecide && <span className="t-caption text-fg-muted">{w.who}</span>}
+        <span className="flex-1" />
+        {!onDecide && <Badge size="sm" tone={tone}>{label}</Badge>}
+      </span>
+      <p className="read t-body text-fg">{w.text}</p>
+      {w.link && <a href={w.link} target="_blank" rel="noreferrer" dir="ltr" className="t-caption text-fg-accent underline underline-offset-2 break-all">{w.link}</a>}
+      <span className="flex items-center gap-2 flex-wrap">
+        <span className="t-caption text-fg-subtle flex-1">{formatRelative(w.at)}{w.by ? ` · ${w.by}` : ''}</span>
+        {onDecide && (
+          <>
+            <Button size="sm" variant="ghost" icon={X} onClick={() => onDecide(w.id, 'declined')}>لا أؤكده</Button>
+            <Button size="sm" variant="primary" icon={Check} onClick={() => onDecide(w.id, 'confirmed')}>أؤكده</Button>
+          </>
+        )}
+      </span>
     </li>
   );
 }
@@ -130,27 +166,57 @@ function BridgeRow({ b, onDecide }) {
 }
 
 function DeliverDialog({ need, onClose, onDone }) {
+  const image = need.kind === 'image';
   const [delivery, setDelivery] = useState('');
   const [link, setLink] = useState('');
+  const [file, setFile] = useState(null);
+  const [alt, setAlt] = useState('');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  // An image goes up first, to the need's subject (POST /api/media, needId);
+  // the delivery then names it.
+  const upload = async () => {
+    const form = new FormData();
+    form.append('file', file); form.append('alt', alt); form.append('title', need.lessonTitle); form.append('needId', need.id);
+    const res = await fetch('/api/media', { method: 'POST', body: form });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.ok) throw new Error(json.error || 'تعذّر رفع الصورة');
+    return json.data.contentId;
+  };
   const send = async () => {
     setBusy(true); setError(null);
-    try { await call({ action: 'deliver', id: need.id, delivery, link }); onDone(); } catch (e) { setError(e.message); } finally { setBusy(false); }
+    try {
+      const mediaId = image ? await upload() : undefined;
+      await call({ action: 'deliver', id: need.id, delivery, link, mediaId });
+      onDone();
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
+  const ready = delivery.trim().length >= 10 && (!image || (file && alt.trim()));
   return (
     <Dialog open onClose={onClose} title="سلّم ما أنجزته" description={`في درس «${need.lessonTitle}». يقبله قائد المادة أو صاحب الدرس، فيُذكر اسمك على الدرس.`}
       footer={<>
         <Button variant="ghost" onClick={onClose}>إلغاء</Button>
-        <Button variant="primary" icon={Send} loading={busy} disabled={delivery.trim().length < 10} onClick={send}>سلّم</Button>
+        <Button variant="primary" icon={Send} loading={busy} disabled={!ready} onClick={send}>سلّم</Button>
       </>}>
       <div className="flex flex-col gap-4">
+        {image && (
+          <>
+            <Field label="الصورة" hint="تصل إلى مكتبة المادة، ويضعها صاحب الدرس في مكانها.">
+              <Input type="file" accept="image/*" className="pt-2" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+            </Field>
+            <Field label="النص البديل" hint="ما في الصورة في سطر: يقرؤه قارئ الشاشة للطالب.">
+              <Input value={alt} maxLength={500} onChange={(e) => setAlt(e.target.value)} />
+            </Field>
+          </>
+        )}
         <Field label="ما سلّمته" hint={`${delivery.length} / 1000 — النص المصحّح، أو المثال، أو وصف ما فعلته.`} error={error}>
           <Textarea rows={5} maxLength={1000} value={delivery} onChange={(e) => setDelivery(e.target.value)} />
         </Field>
-        <Field label="رابط (اختياري)" hint="ملف أو مستند أو تغيير في مستودع بشير.">
-          <Input dir="ltr" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://" />
-        </Field>
+        {!image && (
+          <Field label="رابط (اختياري)" hint="ملف أو مستند أو تغيير في مستودع بشير.">
+            <Input dir="ltr" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://" />
+          </Field>
+        )}
       </div>
     </Dialog>
   );
@@ -268,6 +334,7 @@ export default function BoardPage() {
     try { await call(body); load(); } catch (e) { setError(e.message); }
   };
   const decideBridge = (id, decision) => act({ action: 'bridge-decide', id, decision });
+  const decideWork = (id, decision) => act({ action: 'work-decide', id, decision });
   const done = () => { setDialog(null); load(); };
 
   const needs = board?.needs || [];
@@ -276,6 +343,7 @@ export default function BoardPage() {
   const images = kind === 'all' ? board?.images || [] : [];
   const waiting = needs.filter((n) => n.can.decide).length;
   const pending = board?.bridges.pending || [];
+  const work = board?.work || { mine: [], queue: [], canConfirm: false };
 
   return (
     <EditorPage width="content" className="flex flex-col gap-5 font-ui">
@@ -284,7 +352,7 @@ export default function BoardPage() {
         actions={<Button size="sm" icon={ArrowLeftRight} onClick={() => setDialog({ kind: 'bridge' })}>اقترح جسراً</Button>}>
         <Tabs label="اللوحة" value={tab} onChange={setTab} items={[
           { id: 'open', label: 'نحتاج', count: open.length + images.length },
-          { id: 'mine', label: 'معي', count: mine.length || null },
+          { id: 'mine', label: 'معي', count: (mine.length + work.queue.length) || null },
           { id: 'bridges', label: 'جسور', count: pending.length || null },
         ]} />
       </PageHeader>
@@ -293,7 +361,7 @@ export default function BoardPage() {
       {!board ? null : tab === 'open' ? (
         <>
           <div className="flex items-center gap-3 flex-wrap">
-            <span className="t-caption text-fg-subtle flex-1">لطلب مساعدة: افتح الدرس، ثم «اطلب مساعدة» من قائمته.</span>
+            <span className="t-caption text-fg-subtle flex-1">{mySubject ? 'لطلب مساعدة: افتح الدرس، ثم «اطلب مساعدة» من قائمته.' : ''}</span>
             <div className="w-48">
               <Select aria-label="النوع" value={kind} onChange={(e) => setKind(e.target.value)}>
                 <option value="all">كل الأنواع</option>
@@ -310,21 +378,36 @@ export default function BoardPage() {
           ) : (
             <ul className="grid grid-cols-1 lg:grid-cols-2 gap-3">
               {open.map((n) => <NeedCard key={n.id} need={n} mySubject={mySubject} onAct={act} onRead={setReading} />)}
-              {images.map((r) => <ImageCard key={r.blockId} r={r} />)}
+              {images.map((r) => <ImageCard key={r.blockId} r={r} onAct={act} />)}
             </ul>
           )}
         </>
       ) : tab === 'mine' ? (
-        mine.length ? (
-          <>
-            {waiting > 0 && <p className="t-label text-fg-accent">{waiting === 1 ? 'تسليم واحد ينتظر قبولك' : `${waiting} تسليمات تنتظر قبولك`}</p>}
-            <ul className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-              {mine.map((n) => <NeedCard key={n.id} need={n} mySubject={mySubject} onAct={act} onRead={setReading} />)}
-            </ul>
-          </>
-        ) : (
-          <EmptyState title="لا شيء معك" description="ما تأخذه من اللوحة، وما تطلبه، وما ينتظر قبولك، يظهر هنا." />
-        )
+        <>
+          {mine.length ? (
+            <>
+              {waiting > 0 && <p className="t-label text-fg-accent">{waiting === 1 ? 'تسليم واحد ينتظر قبولك' : `${waiting} تسليمات تنتظر قبولك`}</p>}
+              <ul className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                {mine.map((n) => <NeedCard key={n.id} need={n} mySubject={mySubject} onAct={act} onRead={setReading} />)}
+              </ul>
+            </>
+          ) : (
+            <EmptyState title="لا شيء معك" description="ما تأخذه من اللوحة، وما تطلبه، وما ينتظر قبولك، يظهر هنا." />
+          )}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+            {work.canConfirm && work.queue.length > 0 && (
+              <Card padding="lg" title="عمل ينتظر تأكيدك">
+                <ul className="flex flex-col gap-2">{work.queue.map((w) => <WorkRow key={w.id} w={w} onDecide={decideWork} />)}</ul>
+              </Card>
+            )}
+            <Card padding="lg" title="عملك خارج الدروس"
+              actions={<Button size="sm" variant="ghost" icon={ClipboardList} onClick={() => setDialog({ kind: 'work' })}>سجّل عملاً</Button>}>
+              {work.mine.length
+                ? <ul className="flex flex-col gap-2">{work.mine.map((w) => <WorkRow key={w.id} w={w} />)}</ul>
+                : <p className="t-body text-fg-muted">نشر الفكرة، تجربة التطبيق، أي عمل ساعد خارج الدروس: سجّله فيؤكده قائد، ويظهر في ملفك وشهادتك.</p>}
+            </Card>
+          </div>
+        </>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
           {pending.length > 0 && (
@@ -342,6 +425,7 @@ export default function BoardPage() {
 
       {dialog?.kind === 'deliver' && <DeliverDialog need={dialog.need} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'return' && <ReturnDialog need={dialog.need} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === 'work' && <LogWorkDialog onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'bridge' && <BridgeDialog mySubject={mySubject} onClose={() => setDialog(null)} onDone={() => { done(); setTab('bridges'); }} />}
       {reading && <LessonReader need={reading} onClose={() => setReading(null)} />}
     </EditorPage>

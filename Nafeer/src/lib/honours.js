@@ -385,7 +385,7 @@ export async function certificateFor(token) {
   ]);
   const dates = lessons.map((l) => l.reviewedAt).filter(Boolean).map((d) => new Date(d).getTime());
   return {
-    name: c.name, username: c.username,
+    id: String(c._id), name: c.name, username: c.username,
     subjects: [...new Set([c.subject, ...lessons.map((l) => l.subjectId)].filter(Boolean))].map(subjectName).filter(Boolean),
     from: c.createdAt, to: dates.length ? new Date(Math.max(...dates)) : null,
     lessons: lessons.map((l) => ({ title: l.title, subject: subjectName(l.subjectId) })),

@@ -9,6 +9,7 @@ import {
 import { SUBJECTS_CATALOG }              from '@/shared/curriculum';
 import { ActivityGraph, Badge, Button, Card, EmptyState, Stat, cx } from '@/components/ui';
 import { ShareCardDialog }           from '@/components/profile/ShareCardDialog';
+import { SKILL_LABEL } from '@/shared/skills';
 import { HonoursShelf, Testimonials } from '@/components/honours/HonoursShelf';
 import { GiveHonours }               from '@/components/honours/GiveHonours';
 
@@ -164,7 +165,7 @@ function ShareBtn() {
 // ─────────────────────────────────────────────────────────────────────────────
 // The old threshold badges (counts, hours, streaks, rank) were retired for
 // honours (docs/together.md C2): recognition, not a game.
-export default function ProfileView({ profile, lessons = { wrote: [], contributed: [] }, honours = null }) {
+export default function ProfileView({ profile, lessons = { wrote: [], contributed: [] }, honours = null, work = [] }) {
   const [activity, setActivity] = useState(null); // rich payload from /activity?username=
   const [teams,    setTeams]    = useState([]);
   // The owner, recognised from the editor's localStorage note (no request),
@@ -235,6 +236,7 @@ export default function ProfileView({ profile, lessons = { wrote: [], contribute
                 <div className="flex flex-wrap gap-2">
                   <Badge tone="accent">{roleLabel.ar}</Badge>
                   {subject && <Badge>{subject.nameAr}</Badge>}
+                  {(profile.skills || []).map((s) => <Badge key={s}>{SKILL_LABEL[s] || s}</Badge>)}
                   {joinYear && <Badge>منذ {joinYear}</Badge>}
                   {activity?.thanksCount > 0 && (
                     // Colleagues' «شكراً على هذا» (docs/together.md C0); hidden ones aren't counted.
@@ -271,6 +273,21 @@ export default function ProfileView({ profile, lessons = { wrote: [], contribute
           {(shelf.length > 0 || ijazahs.length > 0) && (
             <Section title="الأوسمة" count={shelf.length + ijazahs.length}>
               <HonoursShelf ijazahs={ijazahs} shelf={shelf} />
+            </Section>
+          )}
+
+          {/* Work outside the lessons, confirmed by a lead (docs/together.md C4). */}
+          {work.length > 0 && (
+            <Section title="عمل خارج الدروس" count={work.length}>
+              <ul className="flex flex-col gap-2">
+                {work.map((w) => (
+                  <li key={w.id} className="flex flex-col gap-1 p-3 rounded-control bg-sunken">
+                    <span className="t-caption text-fg-accent">{w.label}</span>
+                    <p className="read t-body text-fg">{w.text}</p>
+                    <span className="t-caption text-fg-subtle">أكّده {w.by}</span>
+                  </li>
+                ))}
+              </ul>
             </Section>
           )}
 

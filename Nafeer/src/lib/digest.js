@@ -33,6 +33,8 @@ const LABEL = {
   'ijazah.grant':      'منح إجازة',
   'need.accept':       'قبول مساعدة من اللوحة',
   'bridge.accept':     'قبول جسر بين مادتين',
+  'specialist.invite': 'دعوة متخصص',
+  'work.confirm':      'تأكيد عمل خارج الدروس',
 };
 
 // The ones worth reading in full, with their reason.

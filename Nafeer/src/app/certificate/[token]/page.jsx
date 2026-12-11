@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { certificateFor } from '@/lib/honours';
+import { confirmedWork } from '@/lib/needs';
 import { formatDate } from '@/lib/format';
 import { Medallion } from '@/components/honours/Medallion';
 import PrintButton from './PrintButton';
@@ -18,6 +19,8 @@ export default async function CertificatePage({ params }) {
   const { token } = await params;
   const c = await certificateFor(token);
   if (!c) notFound();
+  // Work outside the lessons a lead confirmed (docs/together.md C4).
+  const work = await confirmedWork(c.id).catch(() => []);
 
   const period = c.to ? `${formatDate(c.from)} — ${formatDate(c.to)}` : `منذ ${formatDate(c.from)}`;
 
@@ -64,6 +67,15 @@ export default async function CertificatePage({ params }) {
             <ol className="flex flex-col gap-1 list-decimal ps-5 t-body text-fg">
               {c.lessons.map((l, i) => <li key={i}>{l.title} <span className="t-caption text-fg-subtle">· {l.subject}</span></li>)}
             </ol>
+          </section>
+        )}
+
+        {work.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <h2 className="t-label text-fg-muted">عمل خارج الدروس ({work.length})</h2>
+            <ul className="flex flex-col gap-1 list-disc ps-5 t-body text-fg">
+              {work.map((w) => <li key={w.id}>{w.text} <span className="t-caption text-fg-subtle">· {w.label}، أكّده {w.by}</span></li>)}
+            </ul>
           </section>
         )}
 

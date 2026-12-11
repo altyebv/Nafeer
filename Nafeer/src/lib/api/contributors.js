@@ -14,6 +14,7 @@ export const PUBLIC_FIELDS = {
   subject: 1, role: 1, stats: 1, createdAt: 1, updatedAt: 1,
   // What its owner hid (docs/together.md C2).
   profileHidden: 1,
+  skills: 1,
 };
 
 // The system seed actor and the dev autologin account are approved and

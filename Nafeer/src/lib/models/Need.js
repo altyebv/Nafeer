@@ -6,10 +6,12 @@ import mongoose from 'mongoose';
 // link, then accepted by the subject's lead or the lesson's owner, who credits
 // the helper on the lesson. Open → taken → delivered → accepted, or closed.
 //
-// Image requests are not stored here: the empty image block stays their
-// source (lib/imageRequests.js) and the board shows them beside these.
+// An image request is not stored here until an illustrator takes it: the
+// empty image block stays its source (lib/imageRequests.js).
 
-export const NEED_KINDS = ['language', 'check', 'example', 'widget', 'other'];
+// `image` is not posted: it is made when an illustrator takes an image request
+// from the board (C4), and is delivered as an upload to the subject's library.
+export const NEED_KINDS = ['language', 'check', 'example', 'widget', 'other', 'image'];
 export const NEED_STATUSES = ['open', 'taken', 'delivered', 'accepted', 'closed'];
 
 const NeedSchema = new mongoose.Schema(
@@ -32,6 +34,8 @@ const NeedSchema = new mongoose.Schema(
     // What was delivered: a few lines and, if any, a link to the work.
     delivery:    { type: String, default: '', maxlength: 1000 },
     link:        { type: String, default: '' },
+    // An image need's upload (Media.contentId), waiting in the subject's library.
+    mediaId:     { type: String, default: null },
     deliveredAt: { type: Date, default: null },
     // Why it went back from delivered to taken, for the helper to read.
     returnNote:  { type: String, default: '', maxlength: 280 },

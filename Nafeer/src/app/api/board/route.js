@@ -7,7 +7,7 @@ import { getLessonWithContent } from '@/lib/api/lessons';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 import {
   readBoard, postNeed, takeNeed, releaseNeed, deliverNeed, decideNeed, closeNeed,
-  proposeBridge, decideBridge,
+  proposeBridge, decideBridge, takeImage, logWork, decideWork,
 } from '@/lib/needs';
 
 // ─── /api/board (docs/together.md C3) ─────────────────────────────────────────
@@ -22,6 +22,9 @@ import {
 //   decide    { id, decision: 'accept'|'return', note? }
 //   bridge    { from, to, note }
 //   bridge-decide { id, decision: 'accepted'|'declined' }
+//   take-image    { blockId }   an illustrator takes an image request (C4)
+//   work          { kind, text, link? }   log work not tied to a lesson
+//   work-decide   { id, decision: 'confirmed'|'declined' }   a lead or the owner
 
 function refuse(r) {
   return Response.json({ ok: false, error: r.error, code: r.code || null }, { status: r.status || 400 });
@@ -62,7 +65,7 @@ export async function POST(request) {
     const body = await readBody(request, 8_000);
     // Posting, taking and delivering change who works on what: a paused
     // member may not. Deciding and closing are a lead's or owner's own call.
-    const write = ['need', 'take', 'deliver', 'bridge'].includes(body.action);
+    const write = ['need', 'take', 'deliver', 'bridge', 'take-image', 'work'].includes(body.action);
     const user = await requireContributor({ write });
     let r;
     switch (body.action) {
@@ -74,6 +77,9 @@ export async function POST(request) {
       case 'close':         r = await closeNeed(user, body.id); break;
       case 'bridge':        r = await proposeBridge(user, body); break;
       case 'bridge-decide': r = await decideBridge(user, body.id, body.decision); break;
+      case 'take-image':    r = await takeImage(user, body.blockId); break;
+      case 'work':          r = await logWork(user, body); break;
+      case 'work-decide':   r = await decideWork(user, body.id, body.decision); break;
       default:              return err('إجراء غير معروف', 400);
     }
     return r.ok ? ok({ id: r.id || null }) : refuse(r);

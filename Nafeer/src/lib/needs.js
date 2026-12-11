@@ -3,6 +3,8 @@ import { Need, NEED_KINDS } from '@/lib/models/Need';
 import { Bridge } from '@/lib/models/Bridge';
 import { Lesson } from '@/lib/models/Lesson';
 import { Concept } from '@/lib/models/Concept';
+import { Media } from '@/lib/models/Media';
+import { Contribution, WORK_KINDS } from '@/lib/models/Contribution';
 import { leadCan } from '@/lib/leads';
 import { lessonOwnerId, creditLesson } from '@/lib/credits';
 import { openImageRequests } from '@/lib/imageRequests';
@@ -24,6 +26,12 @@ import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 //            standing only once the other subject's lead accepts; the one who
 //            proposed it gets the «جسر» mark.
 //
+// Specialists (C4) have skills and maybe no subject. Needs whose skill they
+// have come first and say so; an image request is taken only with the
+// `illustration` skill, and its delivery is an upload to the subject's
+// library. Work not tied to a lesson is logged here and confirmed by a lead or
+// the owner.
+//
 // No chat: a need carries its text, the delivery and, when sent back, one
 // line on why. Talk stays in WhatsApp. Read when the board opens; no polling.
 
@@ -41,7 +49,15 @@ export const NEED_KIND_INFO = {
   example:  { label: 'مثال من بيئتنا', skill: null },
   widget:   { label: 'تجربة تفاعلية', skill: 'development' },
   other:    { label: 'شيء آخر', skill: null },
+  image:    { label: 'صورة', skill: 'illustration' },
 };
+
+/** Kinds a member posts; `image` comes from an image request taken. */
+export const POSTED_KINDS = ['language', 'check', 'example', 'widget', 'other'];
+
+export const WORK_TEXT_MIN = 10;
+export const WORK_TEXT_MAX = 400;
+export const WORK_LABEL = { outreach: 'نشر الفكرة', testing: 'تجربة التطبيق', other: 'عمل آخر' };
 
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const fail = (error, status = 400, code = null) => ({ ok: false, status, error, code });
@@ -95,7 +111,7 @@ async function needFor(id) {
 }
 
 export async function postNeed(user, { lessonId, blockId = null, kind, text }) {
-  if (!NEED_KINDS.includes(kind)) return fail('نوع الطلب غير معروف');
+  if (!POSTED_KINDS.includes(kind) || !NEED_KINDS.includes(kind)) return fail('نوع الطلب غير معروف');
   const body = clean(text, NEED_TEXT_MAX);
   if (body.length < NEED_TEXT_MIN) return fail(`صف ما تحتاجه (${NEED_TEXT_MIN} أحرف على الأقل)`);
   await connectDB();
@@ -126,6 +142,31 @@ export async function takeNeed(user, id) {
   return r.modifiedCount ? { ok: true } : fail('أخذه غيرك', 409, 'taken');
 }
 
+const hasSkill = (user, skill) => !!skill && (user?.skills || []).includes(skill);
+
+/**
+ * An illustrator takes an image request: it becomes a need of kind `image`,
+ * taken by them, so they may upload for it (POST /api/media with needId).
+ */
+export async function takeImage(user, blockId) {
+  if (isAdmin(user)) return fail('سجّل الدخول كعضو', 403);
+  if (!hasSkill(user, 'illustration')) return fail('تأخذ الصور من مهارتها الرسم والتصميم', 403);
+  await connectDB();
+  const request = (await openImageRequests()).find((r) => r.blockId === blockId);
+  if (!request) return fail('الطلب لم يعد مفتوحاً', 404);
+  if (await Need.exists({ kind: 'image', blockId, status: { $in: ['open', 'taken', 'delivered'] } })) {
+    return fail('أخذه غيرك', 409, 'taken');
+  }
+  const lesson = await lessonFor(request.lessonId);
+  const need = await Need.create({
+    kind: 'image', subjectId: request.subjectId, lessonId: request.lessonId, blockId,
+    lessonTitle: request.title || '', text: clean(request.note, NEED_TEXT_MAX) || 'صورة للدرس', skill: 'illustration',
+    status: 'taken', takenBy: user.id, takenName: user.name || '', takenAt: new Date(),
+    postedBy: lesson ? lessonOwnerId(lesson) : user.id, postedName: '',
+  });
+  return { ok: true, id: String(need._id) };
+}
+
 /** The one who took it gives it back to the board. */
 export async function releaseNeed(user, id) {
   await connectDB();
@@ -136,15 +177,26 @@ export async function releaseNeed(user, id) {
   return r.modifiedCount ? { ok: true } : fail('لم تأخذ هذا الطلب', 409);
 }
 
-export async function deliverNeed(user, id, { delivery, link }) {
+export async function deliverNeed(user, id, { delivery, link, mediaId }) {
   const words = clean(delivery, DELIVERY_MAX);
   if (words.length < NEED_TEXT_MIN) return fail('اكتب ما سلّمته في سطرين');
-  const href = cleanLink(link);
+  let href = cleanLink(link);
   if (href === null) return fail('الرابط غير صالح');
   await connectDB();
+  const need = await needFor(String(id));
+  if (!need || need.status !== 'taken' || idOf(need.takenBy) !== idOf(user.id)) return fail('لم تأخذ هذا الطلب', 409);
+  // An image is delivered as the upload made for it.
+  let media = null;
+  if (need.kind === 'image') {
+    media = typeof mediaId === 'string'
+      ? await Media.findOne({ contentId: mediaId, uploadedBy: idOf(user.id), subjectId: need.subjectId }).select('contentId url').lean()
+      : null;
+    if (!media) return fail('ارفع الصورة أولاً');
+    href = media.url;
+  }
   const r = await Need.updateOne(
-    { _id: OBJECT_ID.test(String(id)) ? id : null, status: 'taken', takenBy: user.id },
-    { $set: { status: 'delivered', delivery: words, link: href, deliveredAt: new Date() } },
+    { _id: need._id, status: 'taken', takenBy: user.id },
+    { $set: { status: 'delivered', delivery: words, link: href, mediaId: media?.contentId || null, deliveredAt: new Date() } },
   );
   return r.modifiedCount ? { ok: true } : fail('لم تأخذ هذا الطلب', 409);
 }
@@ -172,6 +224,13 @@ export async function decideNeed(user, id, { decision, note }) {
   );
   if (!r.modifiedCount) return fail('قُرّر من قبل', 409);
   if (lesson) await creditLesson(lesson.contentId, { contributorId: need.takenBy, name: need.takenName, kind: creditKindOf(need) });
+  // An accepted image goes into the subject's library, ready for the block.
+  if (need.kind === 'image' && need.mediaId) {
+    await Media.updateOne(
+      { contentId: need.mediaId, status: 'pending' },
+      { $set: { status: 'approved', review: { by: idOf(user.id), byName: user.name || 'المشرف', at: new Date(), reason: '' } } },
+    );
+  }
   await recordAudit({ id: user.id, name: user.name, kind: isAdmin(user) ? 'admin' : leadCan(user, 'canReview', need.subjectId) ? 'lead' : 'member' }, {
     action: 'need.accept', subjectId: need.subjectId,
     target: { kind: 'lesson', id: need.lessonId, label: need.lessonTitle },
@@ -248,6 +307,7 @@ export async function decideBridge(user, id, decision) {
 export function shapeNeed(n, user, { ownLessons = new Set() } = {}) {
   const me = idOf(user?.id);
   const decides = leadCan(user, 'canReview', n.subjectId) || ownLessons.has(n.lessonId);
+  const forMe = hasSkill(user, n.skill);
   return {
     id: idOf(n._id), kind: n.kind, label: NEED_KIND_INFO[n.kind]?.label || n.kind,
     subjectId: n.subjectId, subject: subjectName(n.subjectId),
@@ -255,24 +315,81 @@ export function shapeNeed(n, user, { ownLessons = new Set() } = {}) {
     text: n.text, status: n.status, at: n.at,
     postedBy: n.postedName, takenBy: n.takenName || null,
     delivery: n.delivery || '', link: n.link || '', returnNote: n.returnNote || '',
-    mine: idOf(n.postedBy) === me, taker: idOf(n.takenBy) === me,
+    mine: n.kind !== 'image' && idOf(n.postedBy) === me, taker: idOf(n.takenBy) === me, forMe,
     can: {
-      take: n.status === 'open' && idOf(n.postedBy) !== me && !isAdmin(user),
+      take: n.status === 'open' && idOf(n.postedBy) !== me && !isAdmin(user) && (n.kind !== 'image' || forMe),
       decide: n.status === 'delivered' && decides,
       close: ['open', 'taken'].includes(n.status) && (idOf(n.postedBy) === me || decides),
     },
   };
 }
 
+// ─── Work not tied to a lesson ────────────────────────────────────────────────
+
+/** A member logs work outside the lessons; a lead or the owner confirms it. */
+export async function logWork(user, { kind, text, link }) {
+  if (isAdmin(user)) return fail('سجّل الدخول كعضو', 403);
+  if (!WORK_KINDS.includes(kind)) return fail('نوع العمل غير معروف');
+  const words = clean(text, WORK_TEXT_MAX);
+  if (words.length < WORK_TEXT_MIN) return fail('اكتب ما فعلته في سطرين');
+  const href = cleanLink(link);
+  if (href === null) return fail('الرابط غير صالح');
+  await connectDB();
+  if ((await Contribution.countDocuments({ who: user.id, status: 'pending' })) >= 5) {
+    return fail('لك خمسة أعمال تنتظر التأكيد. انتظر قبل أن تضيف غيرها.', 429);
+  }
+  const w = await Contribution.create({ who: user.id, whoName: user.name || '', kind, text: words, link: href });
+  return { ok: true, id: String(w._id) };
+}
+
+/** Any active lead, or the owner, confirms or declines logged work. */
+export const canConfirmWork = (user) => isAdmin(user) || !!user?.lead?.active;
+
+export async function decideWork(user, id, decision) {
+  if (!['confirmed', 'declined'].includes(decision)) return fail('قرار غير معروف');
+  if (!canConfirmWork(user)) return fail('يؤكده قائد أو المشرف', 403);
+  if (typeof id !== 'string' || !OBJECT_ID.test(id)) return fail('العمل غير موجود', 404);
+  await connectDB();
+  const work = await Contribution.findById(id).lean();
+  if (!work) return fail('العمل غير موجود', 404);
+  if (idOf(work.who) === idOf(user.id)) return fail('عملك يؤكده غيرك', 403);
+  const r = await Contribution.updateOne(
+    { _id: work._id, status: 'pending' },
+    { $set: { status: decision, decidedBy: idOf(user.id), decidedByName: user.name || 'المشرف', decidedAt: new Date() } },
+  );
+  if (!r.modifiedCount) return fail('قُرّر من قبل', 409);
+  if (decision === 'confirmed') {
+    await recordAudit({ id: user.id, name: user.name, kind: isAdmin(user) ? 'admin' : 'lead' }, {
+      action: 'work.confirm', subjectId: user.subject || '',
+      target: { kind: 'contributor', id: work.who, label: work.whoName },
+      meta: { kind: work.kind, text: work.text },
+    });
+  }
+  return { ok: true };
+}
+
+const shapeWork = (w) => ({
+  id: idOf(w._id), kind: w.kind, label: WORK_LABEL[w.kind] || w.kind, text: w.text, link: w.link || '',
+  status: w.status, who: w.whoName, at: w.at, by: w.decidedByName || null,
+});
+
+/** A person's confirmed work, for the profile and the certificate. */
+export async function confirmedWork(contributorId, limit = 30) {
+  await connectDB();
+  const rows = await Contribution.find({ who: contributorId, status: 'confirmed' }).sort({ at: -1 }).limit(limit).lean();
+  return rows.map(shapeWork);
+}
+
 /**
- * Everything the board shows, in one read: the open and moving needs (own
- * subject first), what this viewer took, image requests, and bridges waiting
- * for this lead plus the latest accepted.
+ * Everything the board shows, in one read: the open and moving needs (those
+ * matching my skills first, then my subject's), what this viewer took, image
+ * requests not yet taken, bridges waiting for this lead plus the latest
+ * accepted, my logged work, and the work waiting for a lead's confirmation.
  */
 export async function readBoard(user) {
   await connectDB();
   const leadSubject = user?.lead?.active && user.lead.canReview ? user.subject : null;
-  const [needs, images, pending, accepted, owned] = await Promise.all([
+  const [needs, images, pending, accepted, owned, myWork, workQueue] = await Promise.all([
     Need.find({ status: { $in: ['open', 'taken', 'delivered'] } }).sort({ at: -1 }).limit(200).lean(),
     openImageRequests(),
     isAdmin(user) || leadSubject
@@ -280,11 +397,15 @@ export async function readBoard(user) {
       : [],
     Bridge.find({ status: 'accepted' }).sort({ decidedAt: -1 }).limit(20).lean(),
     isAdmin(user) ? [] : Lesson.find({ $or: [{ ownerId: user.id }, { ownerId: null, createdBy: user.id }] }).select('contentId').lean(),
+    isAdmin(user) ? [] : Contribution.find({ who: user.id }).sort({ at: -1 }).limit(20).lean(),
+    canConfirmWork(user) ? Contribution.find({ status: 'pending', who: { $ne: user.id } }).sort({ at: 1 }).limit(50).lean() : [],
   ]);
   const ownLessons = new Set(owned.map((l) => l.contentId));
   const mySubject = user?.subject || null;
-  const shaped = needs.map((n) => shapeNeed(n, user, { ownLessons }))
-    .sort((a, b) => (b.subjectId === mySubject) - (a.subjectId === mySubject));
+  const rank = (n) => (n.forMe ? 0 : n.subjectId === mySubject ? 1 : 2);
+  const shaped = needs.map((n) => shapeNeed(n, user, { ownLessons })).sort((a, b) => rank(a) - rank(b));
+  const takenBlocks = new Set(needs.filter((n) => n.kind === 'image').map((n) => n.blockId));
+  const illustrator = hasSkill(user, 'illustration') && !isAdmin(user);
   const bridge = (b) => ({
     id: idOf(b._id), note: b.note, by: b.proposedName, at: b.at,
     from: { id: b.fromConcept, title: b.fromTitle, subject: subjectName(b.fromSubject) },
@@ -292,10 +413,12 @@ export async function readBoard(user) {
   });
   return {
     needs: shaped,
-    images: images.map((r) => ({
+    images: images.filter((r) => !takenBlocks.has(r.blockId)).map((r) => ({
       blockId: r.blockId, lessonId: r.lessonId, lessonTitle: r.title, note: r.note,
-      subjectId: r.subjectId, subject: subjectName(r.subjectId), at: r.at,
+      subjectId: r.subjectId, subject: subjectName(r.subjectId), at: r.at, canTake: illustrator,
     })),
     bridges: { pending: pending.map(bridge), accepted: accepted.map(bridge) },
+    work: { mine: myWork.map(shapeWork), queue: workQueue.map(shapeWork), canConfirm: canConfirmWork(user) },
+    skills: user?.skills || [],
   };
 }

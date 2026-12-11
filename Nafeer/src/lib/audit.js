@@ -23,6 +23,8 @@ export const AUDIT_ACTIONS = [
   'seal.give', 'ijazah.grant',
   // The board (docs/together.md C3): a delivery accepted, a bridge accepted.
   'need.accept', 'bridge.accept',
+  // Contributors who aren't authors (C4): a lead's invitation, logged work confirmed.
+  'specialist.invite', 'work.confirm',
 ];
 
 // Actions that affect someone else carry a written reason.
