@@ -505,9 +505,11 @@ restored from a published file), shows it read-only, and edits only its
 | `params` | no | `{}` | Passed to the widget as is. Each widget lists its params in its `widget.json` / the top of its `index.html`. A non-object is replaced by `{}`. |
 | `task.text`, `task.done` | no | none | Optional challenge and what is shown once it is reached. |
 
-What Nafeer would need to make it editable: a picker from the app's widget
-list, a settings form per widget read from its `widget.json`, the challenge
-texts, and the still. See `docs/features/widgets.md` in Basheer.
+The app shows an empty widget for a name of the right shape that its build
+does not have. The widget engine Nafeer now holds (`Nafeer/widget-kit/`, with
+its catalogue), the full rules for writing this block, which builds have which
+widget, previewing, and what authoring must check are in
+[widgets.md](widgets.md).
 
 ## 5. Gaps
 
