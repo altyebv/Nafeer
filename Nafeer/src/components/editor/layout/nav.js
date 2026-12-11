@@ -1,4 +1,4 @@
-import { BookMarked, BookOpen, CircleHelp, ClipboardCheck, Image, ImagePlus, LayoutDashboard, Rocket, Sparkles, Smartphone, UserPlus, UserRound, Users } from 'lucide-react';
+import { BookMarked, BookOpen, CircleHelp, ClipboardCheck, Handshake, Image, ImagePlus, LayoutDashboard, Rocket, Sparkles, Smartphone, UserPlus, UserRound, Users } from 'lucide-react';
 
 /**
  * EDITOR NAVIGATION
@@ -18,6 +18,7 @@ export const NAV = [
   { id: 'concepts',  href: '/editor/concepts', icon: Sparkles,        label: 'المفاهيم', sub: 'Concepts'  },
   { id: 'media',     href: '/editor/media',    icon: Image,           label: 'الوسائط',  sub: 'Media'     },
   { id: 'guide',     href: '/editor/guide',    icon: BookMarked,      label: 'دليل المادة', sub: 'Handbook' },
+  { id: 'board',     href: '/editor/board',    icon: Handshake,       label: 'اللوحة',   sub: 'Board'     },
   { id: 'profile',   href: '/editor/profile',  icon: UserRound,       label: 'ملفي',     sub: 'Profile'   },
 ];
 
