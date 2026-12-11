@@ -25,16 +25,34 @@ const GROUPS = [
   { id: 'done', label: 'انتهت هذا الأسبوع' },
 ];
 
+/** The author left the subject or is paused (R5): what a return means now. */
+function AuthorAway({ row, endpoints }) {
+  if (!row.ownerState || row.mine) return null;
+  const who = row.owner || 'صاحب الدرس';
+  const gone = row.ownerState === 'gone';
+  return (
+    <p role="note" className={cx('t-label font-normal p-3 rounded-card border',
+      gone ? 'bg-warn-surface border-warn-border text-warn' : 'bg-info-surface border-info-border text-info')}>
+      {gone
+        ? `${who} لم يعد في فريق المادة، فلن يصله ما تُرجعه. اعتمده إن كان جاهزاً، أو أسنده لعضو آخر يكمله.`
+        : `${who} موقوف الآن: يقرأ ولا يعدّل. ما تُرجعه ينتظره حتى يُرفع الإيقاف، أو أسنده لغيره.`}
+      {endpoints.teamHref && <> <a href={endpoints.teamHref} className="underline">أسنده من صفحة الفريق</a></>}
+    </p>
+  );
+}
+
 /** One line under a conversation's title: why it is where it is. */
 function whyLine(row) {
   const ago = formatRelative(row.at);
   switch (row.why) {
     case 'review':
       if (row.mine) return 'عملك · يراجعه غيرك';
+      if (row.ownerState === 'gone') return `غادر ${row.owner || 'صاحبه'} الفريق · أُرسل ${ago}`;
       return row.round > 1 ? `عاد إليك ${ago} · الجولة ${formatNumber(row.round)}` : `أُرسل ${ago}`;
     case 'answered':
       return `ردّ ${row.owner || 'صاحبه'} على ملاحظة · ${ago}`;
     case 'returned':
+      if (!row.mine && row.ownerState) return `${row.ownerState === 'gone' ? 'غادر' : 'أُوقف'} ${row.owner || 'صاحبه'} · أُعيد ${ago}`;
       return row.mine ? `درسك · أُعيد إليك ${ago}` : `عند ${row.owner || 'صاحبه'} · أُعيد ${ago}`;
     case 'stale':
       return `مسودة ساكنة · آخر تعديل ${ago}`;
@@ -68,7 +86,7 @@ export function ConversationList({ rows, selected, onSelect, doneDays = 7 }) {
                   g.id !== 'me' && !on && 'opacity-90')}>
                 <span className="flex items-start justify-between gap-2">
                   <strong className="t-ui text-fg-strong min-w-0">{r.title}</strong>
-                  {r.type !== 'lesson' && <Badge size="sm">{TYPE[r.type]}</Badge>}
+                  {r.type === 'items' && <Badge size="sm">{arCount(r.items.length, { one: 'عنصر واحد', two: 'عنصران', few: 'عناصر', many: 'عنصراً' })}</Badge>}
                 </span>
                 <span className="t-caption text-fg-subtle">
                   {r.owner && r.why !== 'returned' && r.why !== 'answered' ? `${r.owner} · ` : ''}{whyLine(r)}
@@ -96,10 +114,11 @@ export function ConversationList({ rows, selected, onSelect, doneDays = 7 }) {
 /**
  * `row` is the conversation as the list has it: { contentId, type, title,
  * owner, mine, status, why }. Lessons get the thread; concepts, cards and
- * questions sent alone get a simple decision until R5 groups them.
+ * questions sent alone come grouped per lesson (`type: 'items'`, R5).
  */
 export function ReviewThread({ row, endpoints, onDone, onActivity }) {
-  if (row.type !== 'lesson') return <SingleItem row={row} endpoints={endpoints} onDone={onDone} />;
+  if (row.type === 'items') return <ItemsGroup key={row.contentId} row={row} endpoints={endpoints} onDone={onDone} />;
+  if (row.type !== 'lesson') return null;
   return <LessonThread key={row.contentId} row={row} endpoints={endpoints} onDone={onDone} onActivity={onActivity} />;
 }
 
@@ -177,6 +196,8 @@ function LessonThread({ row, endpoints, onDone, onActivity }) {
       onDone={decided} onStale={load} />
   );
 
+  // Notes of the current round and the questions asked: what the tab counts.
+  const noteCount = (thread.tally?.total || 0) + thread.events.filter((e) => e.question).length;
   const header = (
     <header className="flex items-start justify-between gap-3 flex-wrap">
       <div className="flex flex-col gap-1">
@@ -189,7 +210,7 @@ function LessonThread({ row, endpoints, onDone, onActivity }) {
       <span className="flex items-center gap-2">
         {deciding && (
           <span role="tablist" aria-label="طريقة المراجعة" className="inline-flex p-0.5 rounded-control bg-sunken border border-line">
-            {[['walk', 'امشِ في الدرس'], ['thread', `المحادثة${thread.events.some((e) => e.kind === 'note') ? ` · ${formatNumber(thread.tally.total)}` : ''}`]].map(([id, label]) => (
+            {[['walk', 'امشِ في الدرس'], ['thread', `المحادثة${noteCount ? ` · ${formatNumber(noteCount)}` : ''}`]].map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
                 className={cx('px-3 h-8 rounded-control t-label transition-colors', tab === id ? 'bg-selected text-fg-strong' : 'text-fg-muted hover:text-fg')}>
                 {label}
@@ -207,7 +228,13 @@ function LessonThread({ row, endpoints, onDone, onActivity }) {
     return (
       <div className="flex flex-col gap-4 min-w-0">
         {header}
-        <ReviewWalk lesson={lesson} steps={steps} walk={walk} setWalk={setWalk} decision={decision} onSkip={skip} />
+        <AuthorAway row={row} endpoints={endpoints} />
+        <ReviewWalk lesson={lesson} steps={steps} walk={walk} setWalk={setWalk} decision={decision} onSkip={skip}
+          onAsk={async (anchor, text) => {
+            // «اسأله عنها»: sent now, not a draft; the thread shows it.
+            await call(endpoints.notes(row.contentId), { method: 'POST', body: { text, anchor } });
+            changed();
+          }} />
       </div>
     );
   }
@@ -216,6 +243,7 @@ function LessonThread({ row, endpoints, onDone, onActivity }) {
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,400px)] items-start">
       <section aria-label={`المحادثة: ${thread.title}`} className="flex flex-col gap-4 min-w-0">
         {header}
+        <AuthorAway row={row} endpoints={endpoints} />
 
         <ol className="flex flex-col gap-3" aria-label="ما جرى في المراجعة">
           {thread.events.map((e, i) => (
@@ -326,7 +354,7 @@ function NoteEvent({ e, thread, mine, endpoints, call, onChanged }) {
   const [error, setError] = useState(null);
 
   const side = endpoints.side;
-  const note = { noteType: 'review_feedback', round: e.round, state: e.state, escalated: e.escalated };
+  const note = { noteType: e.question ? 'message' : 'review_feedback', round: e.round, state: e.state, escalated: e.escalated };
   const lessonRound = { reviewState: { round: thread.round } };
   const can = (action) => !mine && !noteActionError(action, note, side, lessonRound);
 
@@ -348,7 +376,9 @@ function NoteEvent({ e, thread, mine, endpoints, call, onChanged }) {
           <span className="t-caption text-fg-accent">{e.anchor?.label || 'الدرس كله'}</span>
           <span className="flex items-center gap-1.5">
             {e.escalated && <Badge size="sm" tone="info">عند المالك</Badge>}
-            <Badge size="sm" tone={st.tone}>{st.label}</Badge>
+            {e.question
+              ? <Badge size="sm" tone="info">{e.replies.some((r) => r.role === 'contributor') ? 'أجاب' : 'سؤال'}</Badge>
+              : <Badge size="sm" tone={st.tone}>{st.label}</Badge>}
           </span>
         </span>
         <p className="read t-body text-fg">{e.text}</p>
@@ -371,7 +401,7 @@ function NoteEvent({ e, thread, mine, endpoints, call, onChanged }) {
 
       {!mine && (
         <div className="self-end flex flex-wrap items-center gap-1.5">
-          {can('reply') && !replying && (
+          {can('reply') && !replying && (e.question ? e.replies.length > 0 : true) && (
             <Button size="sm" variant="ghost" icon={CornerDownLeft} onClick={() => setReplying(true)}>ردّ</Button>
           )}
           {can('drop') && (
@@ -537,31 +567,72 @@ function Decision({ lesson, row, endpoints, call, anchor, setAnchor, pending, se
   );
 }
 
-// ─── Concepts, cards and questions sent alone (until R5) ──────────────────────
+// ─── Concepts, cards and questions sent alone (R5) ────────────────────────────
+// One conversation per lesson (or «عناصر منفردة»): each item approved or sent
+// back on its own, or every one of them approved at once.
 
-function SingleItem({ row, endpoints, onDone }) {
+function ItemsGroup({ row, endpoints, onDone }) {
   const [busy, setBusy] = useState(null);
+  const [done, setDone] = useState({});
   const [error, setError] = useState(null);
-  const act = async (status) => {
-    setBusy(status); setError(null);
-    try {
-      await reviewCall(endpoints.decide, { method: 'PATCH', body: { contentId: row.contentId, type: row.type, status } }, endpoints.loginHref);
-      onDone();
-    } catch (e) { setError(e.message); setBusy(null); }
+  const decide = (item, status) => reviewCall(endpoints.decide,
+    { method: 'PATCH', body: { contentId: item.contentId, type: item.type, status } }, endpoints.loginHref);
+
+  const one = async (item, status) => {
+    setBusy(item.contentId); setError(null);
+    try { await decide(item, status); setDone((d) => ({ ...d, [item.contentId]: status })); }
+    catch (e) { setError(e.message); }
+    finally { setBusy(null); }
   };
+  const open = row.items.filter((i) => !i.mine && !done[i.contentId]);
+  const all = async () => {
+    setBusy('all'); setError(null);
+    const failed = [];
+    for (const item of open) {
+      // One at a time: a refusal (stale, say) leaves the rest decided.
+      try { await decide(item, 'approved'); setDone((d) => ({ ...d, [item.contentId]: 'approved' })); }
+      catch (e) { failed.push(`${item.label.slice(0, 40)}: ${e.message}`); }
+    }
+    setBusy(null);
+    if (failed.length) setError(failed.join(' · ')); else onDone();
+  };
+  const left = row.items.filter((i) => !done[i.contentId]).length;
+
   return (
-    <Card title={`${TYPE[row.type]} · ${row.title}`}>
+    <Card title={row.title}>
       <div className="flex flex-col gap-3">
         <p className="t-label font-normal text-fg-muted">
-          {row.mine ? 'هذا من عملك، يراجعه غيرك.' : 'يُعتمد أو يعود مسودة لصاحبه. الملاحظات على العناصر المنفردة تأتي لاحقاً.'}
+          {row.lessonId ? 'أُرسلت وحدها، والدرس ليس في المراجعة الآن.' : 'عناصر لا تتبع درساً.'} يُعتمد كل منها أو يعود مسودة لصاحبه.
         </p>
+        <ul className="flex flex-col divide-y divide-line">
+          {row.items.map((i) => {
+            const d = done[i.contentId];
+            return (
+              <li key={i.contentId} className="flex items-center gap-3 flex-wrap py-2.5">
+                <Badge size="sm">{TYPE[i.type]}</Badge>
+                <span className={cx('read t-label flex-1 min-w-0', d ? 'text-fg-subtle' : 'text-fg')}>{i.label}</span>
+                {d ? <Badge size="sm" tone={d === 'approved' ? 'success' : 'neutral'}>{d === 'approved' ? 'اعتُمد' : 'أُعيد'}</Badge>
+                  : i.mine ? <Badge size="sm" tone="neutral">عملك — يراجعه غيرك</Badge> : (
+                    <span className="flex gap-1.5">
+                      <Button size="sm" variant="primary" loading={busy === i.contentId} disabled={!!busy} onClick={() => one(i, 'approved')}>اعتمده</Button>
+                      <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => one(i, 'draft')}>أعِده</Button>
+                    </span>
+                  )}
+              </li>
+            );
+          })}
+        </ul>
         {error && <p role="alert" className="t-label text-danger">{error}</p>}
-        {!row.mine && (
-          <span className="flex gap-2">
-            <Button variant="primary" loading={busy === 'approved'} disabled={!!busy} onClick={() => act('approved')}>اعتمده</Button>
-            <Button variant="ghost" loading={busy === 'draft'} disabled={!!busy} onClick={() => act('draft')}>أعِده مسودة</Button>
-          </span>
-        )}
+        <span className="flex flex-wrap items-center gap-2">
+          {open.length > 1 && (
+            <ConfirmButton variant="primary" size="md" tone="accent" confirmLabel="اعتمدها كلها" align="start"
+              title={`اعتماد ${formatNumber(open.length)} عنصراً؟`} disabled={!!busy} onConfirm={all}
+              description="يُعتمد كل ما لم تقرّر فيه بعد. ما يرفضه الخادم (تغيّر بعد فتحه مثلاً) يبقى لتراه.">
+              {busy === 'all' ? 'جارٍ…' : `اعتمد الكل (${formatNumber(open.length)})`}
+            </ConfirmButton>
+          )}
+          {!left && <Button variant="secondary" onClick={onDone}>تم</Button>}
+        </span>
       </div>
     </Card>
   );
