@@ -2,8 +2,8 @@
 
 ## بشير (Basheer)
 
-**تاريخ السريان:** 9 ديسمبر 2026
-**الإصدار:** 1.1
+**تاريخ السريان:** 11 ديسمبر 2026
+**الإصدار:** 1.2
 **النطاق:** تطبيق بشير للأندرويد، جميع الإصدارات.
 
 ---
@@ -79,6 +79,7 @@
 * الوقت المستغرق في الدروس والأنشطة، بما في ذلك مدة قراءة كل جزء من الدرس.
 * الأسئلة التي أُجيب عنها، وهل كانت الإجابات صحيحة.
 * التفاعل مع خصائص التطبيق والجولات التعريفية.
+* فتح كل درس لأول مرة على جهازك، وضغطك «شكراً» لمن أعدّوا الدرس.
 * مدة الجلسات وتكرار الاستخدام، ومجاميع مثل النقاط والأيام المتتالية والدروس المكتملة.
 * التذكيرات: هل ظهر التذكير أو تم تجاوزه، وهل ضغطت عليه، ووقته.
 * طراز الجهاز وإصدار أندرويد وإصدار التطبيق ونوع الشبكة.
@@ -171,6 +172,7 @@
 * فهم أنماط التفاعل والاستخدام.
 * تحسين التغذية الراجعة التعليمية.
 * اكتشاف المشكلات التقنية ومعالجتها.
+* إطلاع من يكتبون الدروس على أعداد مجمّعة عن دروسهم (القسم 8).
 
 ### 6.4 آلية المزامنة
 
@@ -214,6 +216,8 @@
 * يحصل أعضاء فريق التطوير وإدارة المحتوى على المعلومات اللازمة لأداء مسؤولياتهم فقط.
 * تتم مشاركة البيانات الداخلية بعد تصفيتها وتحديد نطاقها وفقاً لطبيعة المهمة.
 * لا يُمنح أعضاء الفريق وصولاً عاماً ومفتوحاً إلى جميع بيانات المستخدمين.
+
+**من يكتبون الدروس.** يكتب دروس بشير متطوعون عبر منصة نفير، ويظهر في كل درس اسم من أعدّه. وقد نعرض على كلٍّ منهم أعداداً مجمّعة عن دروسه هو فقط: كم طالباً فتح الدرس، وكم طالباً أكمله، وكم طالباً ضغط «شكراً». لا تشمل هذه الأعداد إلا من اختاروا مشاركة استعمالهم (القسم 6)، ولا تتضمن أسماء أو معرّفات أو إجابات أو أي شيء عن طالب بعينه. ولا تُعرض أعداد أي درس قبل أن يفتحه عدد كافٍ من الطلاب بحيث لا يمكن تمييز أحد منهم.
 
 لا نبيع بيانات المستخدمين، ولا نشاركها مع شبكات إعلانية أو وسطاء بيانات.
 
@@ -353,8 +357,8 @@
 
 ## Basheer (بشير)
 
-**Effective Date:** December 9, 2026
-**Version:** 1.1
+**Effective Date:** December 11, 2026
+**Version:** 1.2
 **Scope:** The Basheer Android application, all releases.
 
 ---
@@ -429,6 +433,7 @@ Unless you chose to share nothing (Section 6), Basheer collects signals about ho
 * Time spent on lessons and activities, including how long each part of a lesson was read.
 * Questions answered, and whether the answers were correct.
 * Interactions with application features and tours.
+* Opening each lesson for the first time on your device, and tapping «شكراً» (thank you) for the people who made a lesson.
 * Session duration and usage frequency, and totals such as points, streak and lessons completed.
 * Reminders: whether one was shown or skipped, whether you tapped it, and its time.
 * Device model, Android version, application version and network type.
@@ -521,6 +526,7 @@ Analytics data is used for:
 * Understanding interaction and usage patterns.
 * Improving educational feedback.
 * Identifying and resolving technical issues.
+* Showing the people who write lessons combined counts about their own lessons (Section 8).
 
 ### 6.4 Synchronization
 
@@ -564,6 +570,8 @@ Currently:
 * Development and content management team members receive only the information necessary to perform their responsibilities.
 * Internal information is filtered and scoped according to the nature of each task.
 * Team members are not granted unrestricted access to all user information.
+
+**People who write lessons.** Basheer's lessons are written by volunteers through the Nafeer platform, and each lesson shows the names of the people who made it. We may show each of them combined counts about their own lessons only: how many students opened a lesson, how many finished it, and how many tapped «شكراً». These counts include only students who chose to share their usage (Section 6), and contain no names, identifiers, answers or anything about an individual student. A lesson's counts are not shown until enough students have opened it that no one among them can be singled out.
 
 We do not sell user information or share it with advertising networks or data brokers.
 
