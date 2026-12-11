@@ -15,7 +15,7 @@ Sources in the Basheer repo (`D:/Repos/Basheer`):
 | Widgets | `docs/features/widgets.md` |
 | Basheer's own content generator | `scripts/content/kit.mjs` |
 
-Last checked against Basheer on 2026-12-10. What changed since 2026-11-27: §6.
+Last checked against Basheer on 2026-12-11. What changed since 2026-11-27: §6.
 
 ---
 
@@ -557,7 +557,7 @@ Found while writing this file. All but G3 were fixed or closed on 2026-11-27.
   raise `minVersionCode` in the same publish (§6). Making the app skip such a
   question, as it skips blocks, is proposed on Basheer's side.
 
-## 6. Changes on Basheer's side, 2026-11-27 to 2026-12-10
+## 6. Changes on Basheer's side, 2026-11-27 to 2026-12-11
 
 ### The manifest (`content_config/manifest`)
 
@@ -596,3 +596,39 @@ The app's formula page (`katex_host.html`) now keeps a symbol such as ∀ on the
 right side of an Arabic letter written next to it (`\forall ر`). Nafeer's
 preview pipeline (`src/lib/math/ArabicMath.js`) should do the same, or write
 `\forall {ر}`, which renders right in both.
+
+### Lesson credits (2026-12-11)
+
+A lesson carries `credits`, the people who made it. Once a student finishes the
+lesson, Basheer names them at the foot of its last page, one line per role
+(«كتابة سارة»، «مراجعة خالد»). On that first finish it also offers «شكراً»,
+counted per lesson as `thanksCount` in `aggregates_lessons`, beside
+`firstViewCount` (Basheer `docs/features/analytics.md`). Those counters are
+what «أثرك» can show contributors later.
+
+| Field | Shape | What Basheer does |
+|---|---|---|
+| lesson `credits` | `[{ "name": string, "role": "AUTHOR" \| "EDITOR" \| "REVIEWER" }]`, or null | One line per role, in this order. An unknown role still credits the person, as «مشاركة». An entry without a name, or anything that is not a list of objects, is dropped and never fails the subject. Null or absent: no credits line, so no thank-you. |
+
+Nafeer builds it on publish (`src/lib/credits.js`, `appCredits`), in the flat
+lesson of a delta bundle, the nested lesson of the full export, and
+`/api/export`:
+
+- authors are `createdBy`, then any `author` credit (whoever claimed a
+  scaffold); then editors and reviewers from `Lesson.credits`, each in the
+  order credited; a person appears once, in their first role;
+- names are the people's names at publish time; the seed actor and the dev
+  login (`REAL_PEOPLE`) are left out, and so is an account that no longer
+  exists;
+- display names only: no contributor id leaves Nafeer;
+- read from the live lesson, so a lesson being revised keeps its credits while
+  it ships its approved copy.
+
+The credits are part of the lesson's version token (`publishSubject.js`,
+`indexedLessons`), as a piece's lesson is part of its token. A phone keeps a
+lesson until its token moves, and who is credited can change while
+`updatedAt` does not. So the first publish after this change re-sends every
+credited lesson once; a lesson credited to no one keeps its token.
+
+Basheer reads the field from database version 14 (`lessons.credits`). An older
+build ignores it, so `minVersionCode` need not move.
