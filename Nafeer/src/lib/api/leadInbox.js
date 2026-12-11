@@ -57,6 +57,39 @@ function forViewer({ createdBy, ownerId, ...item }, viewerId) {
   return { ...item, mine: isOwnWork({ createdBy, ownerId }, viewerId) };
 }
 
+/**
+ * Single items as conversations: one per lesson, «عناصر منفردة» for the rest.
+ * Each row carries its items, decided one by one or all at once.
+ */
+export function itemGroups(items, titles = {}) {
+  const groups = new Map();
+  for (const i of items) {
+    const key = i.lessonId && titles[i.lessonId] ? i.lessonId : '';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(i);
+  }
+  return [...groups.entries()].map(([lessonId, list]) => {
+    const mine = list.every((i) => i.mine);
+    const at = list.reduce((min, i) => (new Date(i.submittedAt) < new Date(min) ? i.submittedAt : min), list[0].submittedAt);
+    return {
+      contentId: `items:${lessonId || 'alone'}`, type: 'items', lessonId: lessonId || null,
+      title: lessonId ? `${titles[lessonId]} · عناصره` : 'عناصر منفردة', status: 'review',
+      owner: null, mine, round: null, turn: turnOf({ status: 'review', mine }), why: 'review',
+      at, tally: null, last: null,
+      items: list.map((i) => ({ contentId: i.contentId, type: i.type, itemType: i.itemType, label: i.label, mine: i.mine, at: i.submittedAt })),
+    };
+  });
+}
+
+/** 'gone' when the author is no longer an approved member of the subject,
+ * 'paused' while a lead has paused them, else null. */
+export function authorState(person, subjectId, now = new Date()) {
+  if (!person || person.status !== 'approved' || String(person.subject) !== String(subjectId)) return 'gone';
+  const p = person.paused;
+  if (p?.active && (!p.until || new Date(p.until) > now)) return 'paused';
+  return null;
+}
+
 export async function getLeadInbox(subjectId, viewerId, now = new Date()) {
   await connectDB();
   const cutoff = new Date(now.getTime() - STALE_DAYS * DAY_MS);
@@ -86,9 +119,13 @@ export async function getLeadInbox(subjectId, viewerId, now = new Date()) {
 
   const ownerIds = [...new Set([...drafts, ...waitingDocs, ...done].map(lessonOwnerId).filter(Boolean))];
   const people = ownerIds.length
-    ? await Contributor.find({ _id: { $in: ownerIds }, ...REAL_PEOPLE }).select('name').lean()
+    ? await Contributor.find({ _id: { $in: ownerIds }, ...REAL_PEOPLE }).select('name subject status paused').lean()
     : [];
   const nameOf = Object.fromEntries(people.map((p) => [String(p._id), p.name]));
+  // An author who left the subject (or the platform) can't answer; a paused
+  // one can't edit. The lead reassigns from the conversation (R5).
+  const stateOf = Object.fromEntries(people.map((p) => [String(p._id), authorState(p, subjectId, now)]));
+  const ownerState = (d) => stateOf[lessonOwnerId(d)] || null;
 
   const quiet = drafts.filter((d) => !d.reviewState?.returned && lessonOwnerId(d) in nameOf);
   const worked = await lastWorked(quiet);
@@ -115,6 +152,14 @@ export async function getLeadInbox(subjectId, viewerId, now = new Date()) {
     ...queue.questions.map((i) => ({ ...i, type: 'question' })),
   ].map((i) => forViewer(i, viewerId));
 
+  // Cards and questions sent alone, one conversation per lesson; concepts and
+  // the rest under «عناصر منفردة» (R5). Thirty cards are one conversation.
+  const groupLessonIds = [...new Set(others.map((i) => i.lessonId).filter(Boolean))];
+  const groupTitles = groupLessonIds.length
+    ? Object.fromEntries((await Lesson.find({ contentId: { $in: groupLessonIds } }).select('contentId title').lean())
+      .map((l) => [l.contentId, l.title]))
+    : {};
+
   const conversations = [
     ...lessons.map((l) => {
       const doc = waitingById.get(l.contentId) || {};
@@ -122,24 +167,20 @@ export async function getLeadInbox(subjectId, viewerId, now = new Date()) {
       const tally = reviewTally(doc.notes, doc.reviewState?.round || 0);
       return {
         contentId: l.contentId, type: 'lesson', title: l.label, status: 'review',
-        owner: nameOf[lessonOwnerId(doc)] || null, mine: l.mine, round: l.round,
+        owner: nameOf[lessonOwnerId(doc)] || null, ownerState: ownerState(doc), mine: l.mine, round: l.round,
         turn: turnOf({ status: 'review', mine: l.mine }), why: 'review',
         at: l.submittedAt, tally: tally.total ? tally : null,
         last: lastEvent({ notes: doc.notes, reviewState: doc.reviewState, status: 'review' }),
       };
     }),
-    ...others.map((i) => ({
-      contentId: i.contentId, type: i.type, itemType: i.itemType, title: i.label, status: 'review',
-      owner: null, mine: i.mine, round: null, turn: turnOf({ status: 'review', mine: i.mine }), why: 'review',
-      at: i.submittedAt, tally: null, last: null,
-    })),
+    ...itemGroups(others, groupTitles),
     ...drafts.filter((d) => d.reviewState?.returned).map((d) => {
       const mine = isOwnWork(d, viewerId);
       const tally = reviewTally(d.notes, d.reviewState.round || 0);
       const turn = turnOf({ status: 'draft', returned: true, mine, tally });
       return {
         contentId: d.contentId, type: 'lesson', title: d.title, status: 'draft',
-        owner: nameOf[lessonOwnerId(d)] || null, mine, round: d.reviewState.round || 0,
+        owner: nameOf[lessonOwnerId(d)] || null, ownerState: ownerState(d), mine, round: d.reviewState.round || 0,
         turn, why: turn === 'me' ? 'answered' : 'returned',
         at: d.reviewState.returnedAt || d.updatedAt, tally,
         last: lastEvent({ notes: d.notes, reviewState: d.reviewState, status: 'draft' }),
