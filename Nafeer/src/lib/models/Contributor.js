@@ -165,6 +165,8 @@ const ContributorSchema = new mongoose.Schema(
 
     // ── Onboarding ────────────────────────────────────────────────────────────
     onboarded:           { type: Boolean, default: false },
+    // When they finished onboarding: «انضم 3 أعضاء» in «المسيرة» (docs/together.md C1).
+    onboardedAt:         { type: Date,    default: null },
     onboardingToken:     { type: String,  select: false, default: null },
     onboardingExpiresAt: { type: Date,    default: null },
     // Counted from delivery, like the interview (lib/linkClock.js).
