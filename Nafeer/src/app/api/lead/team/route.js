@@ -5,6 +5,7 @@ import { Contributor }  from '@/lib/models/Contributor';
 import { Lesson }       from '@/lib/models/Lesson';
 import { Announcement } from '@/lib/models/announcement';
 import { getTeam } from '@/lib/api/leadTeam';
+import { markCommunityStale } from '@/lib/community';
 import { buildPause, MAX_AWAY_DAYS, normaliseLead } from '@/lib/leads';
 import { AuditError, recordAudit, validateAudit } from '@/lib/audit';
 
@@ -157,12 +158,17 @@ const ACTIONS = {
       if (String(to._id) === String(user.id)) return fail('لا يمكنك الترحيب بنفسك');
     }
 
+    // «اعرضه في المسيرة»: the line also goes to every member's shared picture.
+    const community = !to && body.community === true;
+    if (community && text.length > 200) return fail('سطر المسيرة 200 حرف على الأكثر');
     const a = await Announcement.create({
       title, body: text, type: to ? 'welcome' : 'update', pinned: !to && body.pinned === true,
+      community,
       authorName: actor.name,
       ...(to ? { targetContributorIds: [to._id] } : { targetSubjects: [subjectId] }),
       leadAuthorId: String(user.id),
     });
+    if (community) after(() => markCommunityStale());
     after(() => recordAudit(actor, {
       action: to ? 'team.welcome' : 'team.announce', subjectId,
       target: to ? { kind: 'contributor', id: to._id, label: to.name } : { kind: 'announcement', id: a._id, label: title },
