@@ -69,6 +69,7 @@ export const fromServerSection = (s) => ({
   kind:         s.kind         || 'GENERAL',
   conceptIds:   s.conceptIds   || [],
   partIndex:    s.partIndex    ?? 0,
+  by:           s.createdBy ? String(s.createdBy) : null,
   _v:           s.version      ?? 1,
 });
 
@@ -83,6 +84,8 @@ export const fromServerBlock = (b) => ({
   // Restored before the restore parsed it, metadata may still be a JSON string.
   metadata:   metadataObject(b.metadata),
   mediaPath:  b.mediaPath  || null,
+  // Who made it: a colleague's «شكراً على هذا» reaches them (docs/together.md C0).
+  by:         b.createdBy ? String(b.createdBy) : null,
   _v:         b.version    ?? 1,
 });
 
