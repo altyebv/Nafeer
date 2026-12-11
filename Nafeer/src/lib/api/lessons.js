@@ -9,7 +9,7 @@ import { applyVersionBump, initialChangelog } from '@/lib/models/versioning';
 import { VersionConflict, updateAtVersion, hasBaseVersion } from '@/lib/api/versionCheck';
 import { savePublishedCopy, dropPublishedCopy } from '@/lib/publishedCopy';
 import { trackStat } from '@/lib/trackStat';
-import { assertCanSubmit, ReviewError, noteActionError, noteActionChanges, validateReply } from '@/lib/review';
+import { assertCanSubmit, ReviewError, noteActionError, noteActionChanges, validateReply, validateQuestion, cleanAnchor } from '@/lib/review';
 import { hasMissingImage, MISSING_IMAGE } from '@/lib/imageRequests';
 import { approveLessonItems } from '@/lib/lessonItems';
 
@@ -247,7 +247,7 @@ export async function getLessonHistory(contentId, limit = 50) {
 
 // ─── Note helpers ─────────────────────────────────────────────────────────────
 
-export async function addLessonNote(contentId, { text, authorId, authorName, authorRole, noteType }) {
+export async function addLessonNote(contentId, { text, authorId, authorName, authorRole, noteType, anchor = null, round = null }) {
   await connectDB();
 
   const note = {
@@ -257,6 +257,8 @@ export async function addLessonNote(contentId, { text, authorId, authorName, aut
     authorRole: authorRole || 'contributor',
     noteType:   noteType || 'comment',
     state:      'open',
+    ...(anchor && { anchor }),
+    ...(round != null && { round }),
     createdAt:  new Date(),
   };
 
@@ -271,6 +273,19 @@ export async function addLessonNote(contentId, { text, authorId, authorName, aut
 
   if (!lesson) return null;
   return lesson.notes[lesson.notes.length - 1];
+}
+
+// «اسأله عنها» (docs/review-conversation.md R5): the reviewer asks the author
+// about one part, at once, without returning the lesson. A message note of
+// the current round; it never blocks the resend.
+export async function askAboutLesson(contentId, { text, anchor, actor }) {
+  await connectDB();
+  const lesson = await Lesson.findOne({ contentId }).select('reviewState').lean();
+  if (!lesson) return null;
+  return addLessonNote(contentId, {
+    text: validateQuestion(text), anchor: cleanAnchor(anchor), round: lesson.reviewState?.round || 0,
+    authorId: actor.id, authorName: actor.name, authorRole: actor.role, noteType: 'message',
+  });
 }
 
 // Only the note's author edits its text.
