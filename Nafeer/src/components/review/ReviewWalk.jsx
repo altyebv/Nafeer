@@ -123,13 +123,13 @@ function SectionScreen({ lesson, step, onNote }) {
   const s = step.section;
   const edits = sectionEdits(lesson.edits, s.id);
   const checkpoints = (lesson.checkpoints || []).filter((q) => q.sectionId === s.id);
-  const sections = [{ id: s.id, title: s.title, order: s.order, partIndex: 0, learningType: s.learningType, kind: s.kind }];
+  const sections = [{ id: s.id, title: s.title, order: s.order, partIndex: 0, learningType: s.learningType, kind: s.kind, by: s.by }];
   return (
     <div className="flex flex-col gap-4">
     {edits.length > 0 && <Changes edits={edits} />}
     <div className="flex flex-wrap gap-5 items-start justify-center">
       <div className="shrink-0">
-        <LessonPhone lesson={lesson} sections={sections} blocks={s.blocks} questions={checkpoints} height="min(640px, 72dvh)" />
+        <LessonPhone lesson={lesson} sections={sections} blocks={s.blocks} questions={checkpoints} height="min(640px, 72dvh)" thanks />
       </div>
       {checkpoints.length > 0 && (
         <section aria-label="نقاط التحقق" className="flex flex-col gap-3 flex-1 min-w-[18rem]">
