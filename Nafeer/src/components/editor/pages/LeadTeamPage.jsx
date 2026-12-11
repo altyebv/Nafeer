@@ -228,6 +228,8 @@ function Announcements({ items, viewerId, post, onChange }) {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [pinned, setPinned] = useState(false);
+  // «اعرضه في المسيرة»: every member sees it in the shared picture (docs/together.md C1).
+  const [community, setCommunity] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const canSend = useMemo(() => title.trim() && body.trim(), [title, body]);
@@ -235,8 +237,8 @@ function Announcements({ items, viewerId, post, onChange }) {
   const send = async () => {
     setBusy(true); setError(null);
     try {
-      await post({ action: 'announce', title: title.trim(), body: body.trim(), pinned });
-      setTitle(''); setBody(''); setPinned(false);
+      await post({ action: 'announce', title: title.trim(), body: body.trim(), pinned, community });
+      setTitle(''); setBody(''); setPinned(false); setCommunity(false);
       onChange();
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
@@ -253,6 +255,11 @@ function Announcements({ items, viewerId, post, onChange }) {
             <input type="checkbox" className="accent-accent" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />
             ثبّته في الأعلى
           </label>
+          <label className="flex items-center gap-2 t-label text-fg">
+            <input type="checkbox" className="accent-accent" checked={community} onChange={(e) => setCommunity(e.target.checked)} />
+            اعرضه في المسيرة لكل الفرق
+          </label>
+          {community && <span className="t-caption text-fg-subtle">يظهر النص وحده، 200 حرف على الأكثر.</span>}
           <Button variant="primary" size="sm" onClick={send} loading={busy} disabled={!canSend}>انشر للفريق</Button>
         </div>
 
