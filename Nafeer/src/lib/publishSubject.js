@@ -12,6 +12,7 @@ import { Question }               from '@/lib/models/Question';
 import { Exam }                   from '@/lib/models/Exam';
 import { Piece }                  from '@/lib/models/Piece';
 import { revisingCopies, mergePublished } from '@/lib/publishedCopy';
+import { appCredits } from '@/lib/credits';
 import { closeReferences } from '@/lib/releaseLinks';
 import { describeOmissions } from '@/lib/omissions';
 import { blockMetadataForApp, pieceLessons, pieceForApp, blockGoesToApp, blockTypeForApp, blockContentForApp, questionGoesToApp, questionForApp } from '@/lib/appExport';
@@ -154,6 +155,9 @@ export async function publishSubject({ subjectId, mode = 'delta', bump = null, d
 
     // ── 3. Build export DTOs (shared by both paths) ───────────────────────────
     const approvedLessonIds = new Set(lessons.map((l) => l.contentId));
+    // Who made each lesson, named under it in the app (lib/credits.js).
+    const creditsByLesson   = await appCredits([...approvedLessonIds]);
+    const creditsOf         = (lessonId) => creditsByLesson.get(lessonId) || null;
     const blocksBySection   = indexBy(blocks,   'sectionContentId');
     const sectionsByLesson  = indexBy(sections, 'lessonContentId');
     const lessonsByUnit     = indexBy(lessons,  'unitContentId');
@@ -219,6 +223,7 @@ export async function publishSubject({ subjectId, mode = 'delta', bump = null, d
       groupId:          lesson.groupId          || null,
       groupTitle:       lesson.groupTitle       || null,
       groupMetadata:    lesson.groupMetadata    || null,
+      credits:          creditsOf(lesson.contentId),
     }));
 
     // ── Sections (flat — carry lessonId FK)
@@ -344,6 +349,17 @@ export async function publishSubject({ subjectId, mode = 'delta', bump = null, d
       updatedAt: `${new Date(p.updatedAt || p.createdAt || 0).toISOString()}|${lessonOfPiece.get(p.contentId) || ''}`,
     }));
 
+    // ── Lessons: the credits go into the version token the same way. Who is
+    // credited can change while updatedAt does not (a contributor renamed, a
+    // revising lesson shipping its copy, lessons published before credits
+    // were), and a phone keeps a lesson until its token moves. A lesson
+    // credited to no one keeps its token.
+    const indexedLessons = lessons.map((l) => {
+      const credits = creditsOf(l.contentId);
+      if (!credits) return l;
+      return { ...l, updatedAt: `${new Date(l.updatedAt || l.createdAt || 0).toISOString()}|${JSON.stringify(credits)}` };
+    });
+
     // ── Full export (lazy — built only when a path needs it) ──────────────────
     const buildFullExport = () => assembleFullExport({
       subjectExport, tagsExport, conceptsExport,
@@ -351,7 +367,7 @@ export async function publishSubject({ subjectId, mode = 'delta', bump = null, d
       sectionsExport: sections, blocksExport: blocks,
       questionsExport, examsExport, feedItemsExport, piecesExport,
       lessonsByUnit, sectionsByLesson, blocksBySection,
-      approvedLessonIds,
+      approvedLessonIds, creditsOf,
     });
 
     // ── Stat counters (shared by both paths) ──────────────────────────────────
@@ -363,7 +379,7 @@ export async function publishSubject({ subjectId, mode = 'delta', bump = null, d
       const delta = previewDelta({
         subjectId,
         snapshot: {
-          subject, tags, concepts, units, lessons,
+          subject, tags, concepts, units, lessons: indexedLessons,
           sections: indexedSections, blocks: indexedBlocks,
           questions: scopedQuestions, exams, feedItems, pieces: indexedPieces,
         },
@@ -400,7 +416,7 @@ export async function publishSubject({ subjectId, mode = 'delta', bump = null, d
           tags,       tagsExport,
           concepts,   conceptsExport,
           units,      unitsExport,
-          lessons,    lessonsExport,
+          lessons:  indexedLessons,  lessonsExport,
           sections: indexedSections, sectionsExport,
           blocks:   indexedBlocks,   blocksExport,
           questions: scopedQuestions,  questionsExport,
@@ -641,7 +657,7 @@ function assembleFullExport({
   unitsExport, lessonsExport, sectionsExport, blocksExport,
   questionsExport, examsExport, feedItemsExport, piecesExport = [],
   lessonsByUnit, sectionsByLesson, blocksBySection,
-  approvedLessonIds,
+  approvedLessonIds, creditsOf = () => null,
 }) {
   return {
     version:    '1.0',
@@ -664,6 +680,7 @@ function assembleFullExport({
         groupId:          lesson.groupId          || null,
         groupTitle:       lesson.groupTitle       || null,
         groupMetadata:    lesson.groupMetadata    || null,
+        credits:          creditsOf(lesson.contentId),
         sections: (sectionsByLesson[lesson.contentId] || [])
           .filter(() => approvedLessonIds.has(lesson.contentId))
           .map((section) => ({
