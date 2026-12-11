@@ -1,16 +1,16 @@
 'use client';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import {
-  Sparkles, BookOpen, Layers, Trophy, Rocket, GraduationCap, Landmark,
-  MessageCircle, Eye, ShieldCheck, Clock, Hourglass, Flame, Crown, Star,
-  Users, Award, CircleHelp, Globe2, Blocks, Pencil, FileText, Share2, Check, HandHeart,
+  Sparkles, BookOpen, Rocket, MessageCircle, ShieldCheck, Clock,
+  Users, CircleHelp, Globe2, Blocks, Pencil, FileText, Share2, Check, HandHeart,
 } from 'lucide-react';
 import { SUBJECTS_CATALOG }              from '@/shared/curriculum';
-import { getEarnedBadges, TIERS }        from '@/lib/contributorBadges';
 import { ActivityGraph, Badge, Button, Card, EmptyState, Stat, cx } from '@/components/ui';
 import { ShareCardDialog }           from '@/components/profile/ShareCardDialog';
+import { HonoursShelf, Testimonials } from '@/components/honours/HonoursShelf';
+import { GiveHonours }               from '@/components/honours/GiveHonours';
 
 // ─── /contributor/[username] ─────────────────────────────────────────────────
 // DS3: the public profile on role tokens and the shared Card/Stat/Badge. It
@@ -19,24 +19,12 @@ import { ShareCardDialog }           from '@/components/profile/ShareCardDialog'
 
 const SUBJECT_MAP = Object.fromEntries(SUBJECTS_CATALOG.map((s) => [s.id, s]));
 
-const ICONS = {
-  Sparkles, BookOpen, Layers, Trophy, Rocket, GraduationCap, Landmark,
-  MessageCircle, Eye, ShieldCheck, Clock, Hourglass, Flame, Crown, Star,
-  Users, Award, CircleHelp, Globe2, Blocks, Pencil, FileText,
-};
 
 const ROLE_LABELS = {
   contributor: { ar: 'مساهم', en: 'Contributor' },
   admin:       { ar: 'مساهم', en: 'Contributor' }, // an admin-flagged Contributor still shows as a peer here
 };
 
-// Badge tiers onto status tones — each tier still says its name in words.
-const TIER_TONE = {
-  bronze:  { card: 'bg-accent-wash border-line-accent',          icon: 'text-fg-accent' },
-  silver:  { card: 'bg-sunken border-line-strong',               icon: 'text-fg-muted' },
-  gold:    { card: 'bg-warn-surface border-warn-border',         icon: 'text-warn' },
-  special: { card: 'bg-special-surface border-special-border',   icon: 'text-special' },
-};
 
 // ── Content stat definitions ──────────────────────────────────────────────────
 const CONTENT_STATS = [
@@ -135,25 +123,6 @@ function LessonList({ rows }) {
   );
 }
 
-// ── Badge card ────────────────────────────────────────────────────────────────
-function BadgeCard({ badge, step }) {
-  const Icon = ICONS[badge.icon] || Award;
-  const tier = TIERS[badge.tier] || TIERS.bronze;
-  const tone = TIER_TONE[badge.tier] || TIER_TONE.bronze;
-  return (
-    <Reveal as="li" step={step}>
-      <div title={badge.descAr}
-        className={cx('w-28 h-full flex flex-col items-center gap-2 px-2.5 py-4 rounded-card border text-center transition-transform duration-200 hover:-translate-y-0.5 motion-reduce:transform-none', tone.card)}>
-        <span className="w-10 h-10 rounded-full bg-raised border border-line flex items-center justify-center">
-          <Icon size={18} strokeWidth={1.8} className={tone.icon} aria-hidden="true" />
-        </span>
-        <p className="t-label text-fg-strong leading-snug">{badge.nameAr}</p>
-        <span className={cx('t-caption', tone.icon)}>{tier.labelAr}</span>
-      </div>
-    </Reveal>
-  );
-}
-
 // ── Team row ──────────────────────────────────────────────────────────────────
 function TeamRow({ team, teamRole, step }) {
   const isLeader = teamRole === 'leader';
@@ -193,7 +162,9 @@ function ShareBtn() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-export default function ProfileView({ profile, lessons = { wrote: [], contributed: [] } }) {
+// The old threshold badges (counts, hours, streaks, rank) were retired for
+// honours (docs/together.md C2): recognition, not a game.
+export default function ProfileView({ profile, lessons = { wrote: [], contributed: [] }, honours = null }) {
   const [activity, setActivity] = useState(null); // rich payload from /activity?username=
   const [teams,    setTeams]    = useState([]);
   // The owner, recognised from the editor's localStorage note (no request),
@@ -226,14 +197,6 @@ export default function ProfileView({ profile, lessons = { wrote: [], contribute
   // the page never shows blank cards while the client fetch is in flight.
   const stats = activity?.stats || profile.stats || {};
 
-  const isTeamLeader = teams.some((m) => m.teamRole === 'leader');
-  const badges = useMemo(() => getEarnedBadges(stats, {
-    streakDays:   activity?.streakDays,
-    tenureDays:   activity?.tenureDays ?? (profile.createdAt ? Math.floor((Date.now() - new Date(profile.createdAt).getTime()) / 86400000) : 0),
-    joinRank:     activity?.joinRank,
-    isTeamLeader,
-  }), [stats, activity, isTeamLeader, profile.createdAt]);
-
   const subject   = SUBJECT_MAP[profile.subject];
   const roleLabel = ROLE_LABELS[profile.role] || ROLE_LABELS.contributor;
   const joinYear  = profile.createdAt ? new Date(profile.createdAt).getFullYear() : null;
@@ -241,8 +204,11 @@ export default function ProfileView({ profile, lessons = { wrote: [], contribute
   const totalContent = CONTENT_STATS.reduce((sum, s) => sum + (stats[s.key] || 0), 0);
   const hasAnyStats  = totalContent > 0 || IMPACT_STATS.some((s) => stats[s.key] > 0) || (stats.totalTimeMs || 0) > 0;
 
-  const showRank = activity?.rank && activity.totalContributors >= 5;
-  const percentile = showRank ? Math.max(1, Math.round((activity.rank / activity.totalContributors) * 100)) : null;
+  // What the owner chose to hide (Contributor.profileHidden).
+  const hideStats = !!honours?.hidden?.stats;
+  const shelf = honours?.shelf || [];
+  const ijazahs = honours?.ijazahs || [];
+  const testimonials = honours?.testimonials || [];
 
   return (
     <div dir="rtl" className="min-h-screen bg-page text-fg font-ui overflow-x-hidden">
@@ -260,9 +226,6 @@ export default function ProfileView({ profile, lessons = { wrote: [], contribute
                 <div>
                   <h1 className="t-h1 text-fg-strong flex items-center gap-2 flex-wrap">
                     {profile.name}
-                    {badges.some((b) => b.id === 'founding') && (
-                      <Crown size={18} strokeWidth={2} className="text-special" aria-label="مساهم مؤسس" />
-                    )}
                   </h1>
                   {profile.username && (
                     <p dir="ltr" className="t-label font-normal text-fg-accent text-right">@{profile.username}</p>
@@ -273,16 +236,6 @@ export default function ProfileView({ profile, lessons = { wrote: [], contribute
                   <Badge tone="accent">{roleLabel.ar}</Badge>
                   {subject && <Badge>{subject.nameAr}</Badge>}
                   {joinYear && <Badge>منذ {joinYear}</Badge>}
-                  {isTeamLeader && <Badge tone="special">قائد فريق</Badge>}
-                  {activity?.streakDays > 0 && (
-                    <Badge tone="warn" icon={Flame}>{activity.streakDays} يوم متواصل</Badge>
-                  )}
-                  {showRank && (
-                    <Badge tone="warn" icon={Trophy}>
-                      #{activity.rank} من {activity.totalContributors}
-                      {percentile <= 20 ? ` · أفضل ${percentile}%` : ''}
-                    </Badge>
-                  )}
                   {activity?.thanksCount > 0 && (
                     // Colleagues' «شكراً على هذا» (docs/together.md C0); hidden ones aren't counted.
                     <Badge tone="accent" icon={HandHeart}>شكره زملاؤه {activity.thanksCount} مرة</Badge>
@@ -308,21 +261,27 @@ export default function ProfileView({ profile, lessons = { wrote: [], contribute
                 {profile.bio}
               </p>
             )}
+
+            {!isOwner && <GiveHonours username={username} name={profile.name} />}
           </div>
 
           <div aria-hidden="true" className="h-px bg-line" />
 
-          {hasAnyStats ? (
-            <>
-              {/* ── Badge shelf ── */}
-              {badges.length > 0 && (
-                <Section title="الأوسمة" count={badges.length}>
-                  <ul className="flex flex-wrap gap-2.5">
-                    {badges.map((b, i) => <BadgeCard key={b.id} badge={b} step={1 + i} />)}
-                  </ul>
-                </Section>
-              )}
+          {/* ── Honours: ijazahs, then medallions (docs/together.md C2) ── */}
+          {(shelf.length > 0 || ijazahs.length > 0) && (
+            <Section title="الأوسمة" count={shelf.length + ijazahs.length}>
+              <HonoursShelf ijazahs={ijazahs} shelf={shelf} />
+            </Section>
+          )}
 
+          {testimonials.length > 0 && (
+            <Section title="كلمات الزملاء" count={testimonials.length}>
+              <Testimonials items={testimonials} />
+            </Section>
+          )}
+
+          {hideStats ? null : hasAnyStats ? (
+            <>
               {/* ── Content stats ── */}
               <Section title="المحتوى">
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
