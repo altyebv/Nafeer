@@ -45,7 +45,7 @@ export async function GET(request) {
     // ── Public profile mode ────────────────────────────────────────────────
     if (username) {
       const contributor = await Contributor
-        .findOne({ ...PUBLIC_FILTER, username }, '_id stats createdAt')
+        .findOne({ ...PUBLIC_FILTER, username }, '_id stats createdAt profileHidden')
         .lean();
 
       if (!contributor) {
@@ -66,7 +66,7 @@ export async function GET(request) {
       const [joinRank, allStats, thanksCount] = await Promise.all([
         Contributor.countDocuments({ ...PUBLIC_FILTER, createdAt: { $lt: contributor.createdAt } }),
         Contributor.find(PUBLIC_FILTER, '_id stats').lean(),
-        publicThanksCount(contributor._id).catch(() => 0),
+        contributor.profileHidden?.thanks ? 0 : publicThanksCount(contributor._id).catch(() => 0),
       ]);
 
       const scored = allStats
@@ -74,6 +74,10 @@ export async function GET(request) {
         .sort((a, b) => b.score - a.score);
       const rank = scored.findIndex((c) => c.id === contributor._id.toString()) + 1;
 
+      // Its owner hid the numbers (docs/together.md C2): none are sent.
+      if (contributor.profileHidden?.stats) {
+        return NextResponse.json({ ok: true, activity: { stats: {}, days: {}, summary: null, tenureDays, thanksCount } });
+      }
       return NextResponse.json({
         ok: true,
         activity: {
