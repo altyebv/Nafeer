@@ -36,10 +36,12 @@ export const SUBJECT_CONTENT_MODELS = {
 export const SUBJECT_KEPT_MODELS = {
   Appeal:          'a member\'s appeal and the owner\'s answer',
   AuditEvent:      'append-only record of lead actions',
+  CommunitySnapshot: 'one document for every subject, rebuilt from the lessons (lib/community.js)',
   ContributorRole: 'recruiting configuration, not content',
   Media:           'files live in storage; removing them is a separate step',
   Release:         'history of what was shipped to the app',
   SubjectGuide:    'the lead\'s handbook, written by a person',
+  Thanks:          'between people; outlives the piece it was for (docs/together.md C0)',
 };
 
 /**
