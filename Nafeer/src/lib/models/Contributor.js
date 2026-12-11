@@ -167,6 +167,18 @@ const ContributorSchema = new mongoose.Schema(
     onboarded:           { type: Boolean, default: false },
     // When they finished onboarding: «انضم 3 أعضاء» in «المسيرة» (docs/together.md C1).
     onboardedAt:         { type: Date,    default: null },
+
+    // ── The public profile (docs/together.md C2) ─────────────────────────────
+    // Each part can be hidden by its owner; all show by default.
+    profileHidden: {
+      stats:        { type: Boolean, default: false },
+      thanks:       { type: Boolean, default: false },
+      honours:      { type: Boolean, default: false },
+      testimonials: { type: Boolean, default: false },
+    },
+    // The verifiable certificate's link (/certificate/<token>); null when
+    // none was made or it was revoked.
+    certificateToken: { type: String, default: null, index: { unique: true, sparse: true } },
     onboardingToken:     { type: String,  select: false, default: null },
     onboardingExpiresAt: { type: Date,    default: null },
     // Counted from delivery, like the interview (lib/linkClock.js).
