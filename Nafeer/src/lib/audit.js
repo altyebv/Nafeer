@@ -19,6 +19,8 @@ export const AUDIT_ACTIONS = [
   'release.request', 'release.cancel', 'release.publish', 'release.rollback',
   'lead.appoint', 'lead.update', 'lead.remove',
   'appeal.open', 'appeal.resolve',
+  // Honours (docs/together.md C2): a member's seal, a lead's ijazah.
+  'seal.give', 'ijazah.grant',
 ];
 
 // Actions that affect someone else carry a written reason.
