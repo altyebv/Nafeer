@@ -102,7 +102,7 @@ export async function GET(request) {
   // Needed when the admin has not assigned a subject AND the contributor picked
   // more than one at join time. If exactly one exists, POST will auto-resolve it.
   const interests          = contributor.subjectsOfInterest || [];
-  const needsSubjectChoice = !contributor.subject && interests.length > 1;
+  const needsSubjectChoice = !contributor.subject && !(contributor.skills || []).length && interests.length > 1;
 
   return NextResponse.json({
     ok:   true,
@@ -175,7 +175,8 @@ export async function POST(request) {
     // ── Subject resolution ────────────────────────────────────────────────────
     const interests = contributor.subjectsOfInterest || [];
 
-    if (!contributor.subject) {
+    // A specialist (skills, no subject — docs/together.md C4) stays without one.
+    if (!contributor.subject && !(contributor.skills || []).length) {
       if (chosenSubject) {
         // Validate: must be a real subject ID and must be from the contributor's
         // interest list (fall back to allowing any valid ID if list is empty).

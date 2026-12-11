@@ -12,6 +12,7 @@ import { TeamCard } from '@/components/editor/dashboard/TeamCard';
 import { ThanksCard } from '@/components/editor/dashboard/ThanksCard';
 import { CommunityStrip } from '@/components/together/CommunityStrip';
 import { waitingOwner } from './DashboardWaiting';
+import SpecialistHome from '@/components/together/SpecialistHome';
 
 // ─── /editor: the dashboard (canvas «Dashboard: now → us → me») ───────────────
 //
@@ -28,6 +29,14 @@ import { waitingOwner } from './DashboardWaiting';
 // queue and roster add their own two.
 
 export default function DashboardPage({ contributor }) {
+  const me = useContext(ContributorContext);
+  // A specialist (skills, no subject — docs/together.md C4) has no subject to
+  // show: their home is the board's work for them.
+  if (me && me.role !== 'admin' && !me.subject) return <SpecialistHome />;
+  return <MemberDashboard contributor={contributor} />;
+}
+
+function MemberDashboard({ contributor }) {
   const lead = useContext(ContributorContext)?.lead;
   // { days, summary, stats, team, thanks, community } — null until loaded.
   const [activity, setActivity] = useState(null);

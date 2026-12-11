@@ -145,7 +145,7 @@ function Onboard() {
                 </Field>
 
                 {fieldErr.form && <p role="alert" className="t-label text-danger">{fieldErr.form}</p>}
-                <Button type="submit" variant="primary" size="lg" loading={busy} className="w-fit">أنشئ حسابي وافتح الدرس ←</Button>
+                <Button type="submit" variant="primary" size="lg" loading={busy} className="w-fit">{subjectId ? 'أنشئ حسابي وافتح الدرس ←' : 'أنشئ حسابي ←'}</Button>
               </form>
 
               <aside className="flex flex-col gap-3">

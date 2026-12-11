@@ -35,8 +35,16 @@ export const LEAD_NAV = [
   { id: 'release',    href: '/editor/lead/release',    icon: Rocket,         label: 'النشر',     sub: 'Release',    group: 'الإشراف', perms: ['canPublish'] },
 ];
 
+/** What a specialist sees: home, the board, their profile. */
+export const SPECIALIST_NAV = ['dashboard', 'board', 'profile'];
+
 /** The nav a contributor sees: everyone's items, then the lead's they may use. */
 export const navFor = (contributor) => {
+  // A specialist has skills and no subject (docs/together.md C4): their work
+  // is on the board, so the subject's pages would be empty.
+  if (contributor && contributor.role !== 'admin' && !contributor.subject && !contributor.lead?.active) {
+    return NAV.filter((n) => SPECIALIST_NAV.includes(n.id));
+  }
   const lead = contributor?.lead;
   if (!lead?.active) return NAV;
   return [...NAV, ...LEAD_NAV.filter((n) => n.perms.some((p) => lead[p]))];

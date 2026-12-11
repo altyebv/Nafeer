@@ -46,6 +46,9 @@ const ContributorSchema = new mongoose.Schema(
     },
 
     subject: { type: String, enum: [...SUBJECT_IDS, ''], default: '' },
+    // What they can do for any team (shared/skills.js, docs/together.md C4).
+    // Approved with no subject: a specialist, who works from the board.
+    skills: { type: [String], default: [] },
 
     // ── Application / demographic fields ─────────────────────────────────────
     background:         { type: String, default: '', trim: true },

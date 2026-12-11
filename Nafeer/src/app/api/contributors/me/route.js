@@ -1,3 +1,4 @@
+import { cleanSkills } from '@/shared/skills';
 import { NextResponse } from 'next/server';
 import { getCurrentUser, signToken, setAuthCookie, buildTokenPayload } from '@/lib/auth';
 import { connectDB } from '@/lib/db';
@@ -72,6 +73,11 @@ export async function PATCH(request) {
     update.bio = body.bio.trim().slice(0, 280);
   }
 
+  // Skills are the member's own to name (docs/together.md C4).
+  if (Array.isArray(body.skills)) {
+    update.skills = cleanSkills(body.skills);
+  }
+
   if (typeof body.username === 'string') {
     const USERNAME_RE = /^[\w\u0600-\u06FF._-]{3,20}$/;
     const u = body.username.trim();
@@ -103,7 +109,7 @@ export async function PATCH(request) {
     const token = await signToken(buildTokenPayload(contributor));
     await setAuthCookie(token);
 
-    return NextResponse.json({ ok: true, data: { username: contributor.username, bio: contributor.bio } });
+    return NextResponse.json({ ok: true, data: { username: contributor.username, bio: contributor.bio, skills: contributor.skills || [] } });
   } catch (err) {
     if (err.code === 11000) {
       return NextResponse.json({ ok: false, error: 'اسم المستخدم مستخدم بالفعل' }, { status: 409 });

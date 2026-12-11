@@ -53,7 +53,7 @@ export async function requireContributor({ write = false } = {}) {
   if (!user?.id) throw unauthorized();
 
   await connectDB();
-  const contributor = await Contributor.findById(user.id).select('status subject lead paused sessionVersion').lean();
+  const contributor = await Contributor.findById(user.id).select('status subject skills lead paused sessionVersion').lean();
   if (
     !contributor
     || contributor.status !== 'approved'
@@ -63,7 +63,7 @@ export async function requireContributor({ write = false } = {}) {
 
   // `lead` comes from the same read, so lead checks cost no extra query and a
   // lead removed by the owner loses the powers on their next request.
-  return { ...user, subject: contributor.subject || null, lead: normaliseLead(contributor.lead, contributor.subject) };
+  return { ...user, subject: contributor.subject || null, skills: contributor.skills || [], lead: normaliseLead(contributor.lead, contributor.subject) };
 }
 
 // For lead-only routes on a subject (docs/team-leads.md). Passes the owner,

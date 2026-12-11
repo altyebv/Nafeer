@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ExternalLink, Share2 } from 'lucide-react';
@@ -7,6 +7,8 @@ import EditorPage from '@/components/editor/layout/EditorPage';
 import { AvatarPicker } from '@/components/profile/AvatarPicker';
 import { ShareCardDialog } from '@/components/profile/ShareCardDialog';
 import { MyHonours } from '@/components/honours/MyHonours';
+import SkillsCard from '@/components/together/SkillsCard';
+import { ContributorContext } from '@/components/editor/layout/ContributorContext';
 import { Button, Card, Field, PageHeader, SaveStatus, Textarea } from '@/components/ui';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 
@@ -19,6 +21,8 @@ import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 // the editor chrome (sidebar avatar) pick it up without a reload.
 
 export default function ProfilePage({ contributor }) {
+  // Skills come from the editor's own read of the database (app/editor/layout.jsx).
+  const skills = useContext(ContributorContext)?.skills || [];
   const router = useRouter();
   const [avatar, setAvatar] = useState(contributor?.avatarUrl || null);
   const [photoState, setPhotoState] = useState('idle');
@@ -101,6 +105,9 @@ export default function ProfilePage({ contributor }) {
         <ShareCardDialog open={cardOpen} onClose={() => setCardOpen(false)}
           contributor={{ ...contributor, avatarUrl: avatar }} />
       </Card>
+
+      {/* What they can do for any team (docs/together.md C4). */}
+      <SkillsCard initial={skills} />
 
       {/* Honours, testimonials, what shows, the certificate (docs/together.md C2). */}
       <MyHonours />
