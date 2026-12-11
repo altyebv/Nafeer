@@ -338,8 +338,7 @@ LogWorkDialog. How it works and where it differs:
   comes by email, and onboarding never gives a specialist a subject.
 - A specialist (approved, no subject, not a lead) sees three pages: their home
   (what matches their skills, what they took and delivered, their logged
-  work), the board, «ملفي». They read a lesson through a live need on it, not
-  every lesson.
+  work), the board, «ملفي».
 - The board puts needs matching your skills first, marked «يناسب مهاراتك».
 - Image requests: someone with `illustration` takes one («آخذها»), which makes
   a need of kind `image`; they upload through `/api/media` with the need's id,
@@ -350,9 +349,11 @@ LogWorkDialog. How it works and where it differs:
   waiting at most); any active lead or the owner confirms it, never their
   own; audited as `work.confirm`. Confirmed work shows on the profile and the
   certificate.
-- Not yet: the owner setting skills on an existing contributor from the admin
-  card (the API has `set_skills`; there is no button), and a specialist
-  reading any lesson without a need.
+- The owner sets anyone's skills from their admin card: toggle chips that
+  save on each click (`set_skills`).
+- A specialist reads any lesson read-only: «اقرأ درساً» on the board picks a
+  subject, then a lesson (`GET /api/board?lessons=<subject>`). Members still
+  read another subject's lesson only while a need on it is live.
 
 ### C5 — Widgets
 

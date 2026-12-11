@@ -144,6 +144,26 @@ export async function takeNeed(user, id) {
 
 const hasSkill = (user, skill) => !!skill && (user?.skills || []).includes(skill);
 
+/** A specialist works for every team: approved, no subject, not a lead (C4). */
+export const isSpecialist = (user) => !!user && user.role !== 'admin' && !user.subject && !user.lead?.active;
+
+/**
+ * May this person read a lesson read-only from the board? Anyone while a need
+ * on it is live; a specialist or the owner always, to see where they can help.
+ */
+export async function canReadLesson(user, lessonId) {
+  if (user?.role === 'admin' || isSpecialist(user)) return true;
+  return !!(await Need.exists({ lessonId, status: { $in: ['open', 'taken', 'delivered'] } }));
+}
+
+/** A subject's lessons by unit and order, for a specialist to pick one to read. */
+export async function lessonsToRead(subjectId) {
+  const lessons = await Lesson.find({ subjectId }).select('contentId title unitContentId order').lean();
+  return lessons
+    .sort((a, b) => String(a.unitContentId).localeCompare(String(b.unitContentId), 'en', { numeric: true }) || (a.order ?? 0) - (b.order ?? 0))
+    .map((l) => ({ id: l.contentId, title: l.title }));
+}
+
 /**
  * An illustrator takes an image request: it becomes a need of kind `image`,
  * taken by them, so they may upload for it (POST /api/media with needId).

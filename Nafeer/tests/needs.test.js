@@ -28,7 +28,7 @@ vi.mock('@/lib/models/Bridge', () => ({
     create: vi.fn(async (d) => { db.created.push(d); return { _id: 'b1', ...d }; }),
   },
 }));
-vi.mock('@/lib/models/Lesson', () => ({ Lesson: { findOne: () => lean(db.lesson) } }));
+vi.mock('@/lib/models/Lesson', () => ({ Lesson: { findOne: () => lean(db.lesson), find: () => lean(db.lessons || []) } }));
 vi.mock('@/lib/models/Concept', () => ({ Concept: { find: () => lean(db.concepts) } }));
 vi.mock('@/lib/models/Contributor', () => ({ Contributor: {} }));
 vi.mock('@/lib/models/Media', () => ({ Media: { findOne: () => lean(null), updateOne: vi.fn() } }));
@@ -43,6 +43,7 @@ vi.mock('@/lib/models/Contribution', () => ({
 const {
   postNeed, takeNeed, decideNeed, closeNeed, proposeBridge, decideBridge,
   canPost, canDecide, creditKindOf, cleanLink, shapeNeed, takeImage, logWork, decideWork,
+  isSpecialist, canReadLesson, lessonsToRead,
 } = await import('@/lib/needs');
 const { cleanInvite } = await import('@/lib/invite');
 const { ROLE_CATEGORY_SKILL, cleanSkills } = await import('@/shared/skills');
@@ -194,6 +195,23 @@ describe('specialists (C4)', () => {
     db.exists = true;
     expect(await takeImage(lina, 'B1')).toMatchObject({ code: 'taken' });
     expect(await takeImage(lina, 'B9')).toMatchObject({ status: 404 });
+  });
+
+  it('a specialist reads any lesson; a member only while a need is live', async () => {
+    expect(isSpecialist(lina)).toBe(true);
+    expect(isSpecialist(mona)).toBe(false);
+    expect(isSpecialist({ ...lina, lead: { active: true } })).toBe(false);
+    db.exists = false;
+    expect(await canReadLesson(lina, 'P1')).toBe(true);
+    expect(await canReadLesson(omar, 'G1')).toBe(false);
+    db.exists = true;
+    expect(await canReadLesson(omar, 'G1')).toBe(true);
+    db.lessons = [
+      { contentId: 'G_U2_L1', title: 'ج', unitContentId: 'G_U2', order: 1 },
+      { contentId: 'G_U1_L2', title: 'ب', unitContentId: 'G_U1', order: 2 },
+      { contentId: 'G_U1_L1', title: 'أ', unitContentId: 'G_U1', order: 1 },
+    ];
+    expect((await lessonsToRead('GEOGRAPHY')).map((l) => l.title)).toEqual(['أ', 'ب', 'ج']);
   });
 
   it('work outside the lessons: logged by anyone, confirmed by a lead, never your own', async () => {

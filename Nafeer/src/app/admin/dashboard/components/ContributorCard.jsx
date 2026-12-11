@@ -5,6 +5,7 @@ import {
   SUBJECTS_CATALOG_REF, getPipelineStage,
 } from '../constants';
 import { Btn } from './ui/Btn';
+import { SKILLS } from '@/shared/skills';
 import { emailStatus } from './ui/emailStatus';
 import { formatDate } from '@/lib/format';
 import { RejectDialog } from '../mail/RejectDialog';
@@ -256,6 +257,37 @@ function TeamChip({ teamName, teamRole }) {
 }
 
 // ─── Subject Picker ───────────────────────────────────────────────────────────
+// Skills as toggle chips (docs/together.md C4): each click saves at once.
+function SkillsPicker({ contributorId, current = [], onSaved }) {
+  const [skills, setSkills] = useState(current);
+  const [saving, setSaving] = useState(false);
+  const toggle = async (id) => {
+    const next = skills.includes(id) ? skills.filter((s) => s !== id) : [...skills, id];
+    setSkills(next); setSaving(true);
+    try {
+      const res = await fetch('/api/admin/contributors', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: contributorId, action: 'set_skills', skills: next }),
+      });
+      if (!res.ok) setSkills(skills); else onSaved?.();
+    } finally { setSaving(false); }
+  };
+  return (
+    <div className="flex items-center gap-1.5 flex-wrap" aria-busy={saving}>
+      <span className="text-2xs text-fg-subtle font-arabic">المهارات:</span>
+      {SKILLS.map((k) => {
+        const on = skills.includes(k.id);
+        return (
+          <button key={k.id} type="button" aria-pressed={on} disabled={saving} onClick={() => toggle(k.id)} title={k.about}
+            className={`text-2xs px-2 py-0.5 rounded-full border font-arabic transition-colors ${on ? 'border-accent text-fg-accent' : 'border-line text-fg-subtle hover:text-fg'}`}>
+            {k.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function SubjectPicker({ current, hint = [], onAssign, loading }) {
   const [open, setOpen] = useState(false);
   const grouped     = TRACK_ORDER.map((track) => ({
@@ -1192,6 +1224,11 @@ export function ActiveCard({ c, actionLoading, onAct, onDelete, onSetPassword, r
           <span className="text-2xs font-mono text-ink-700">جارٍ الحفظ…</span>
         )}
       </div>
+      {c.status === 'approved' && (
+        <div className="px-4 pb-2.5">
+          <SkillsPicker contributorId={c._id} current={c.skills || []} />
+        </div>
+      )}
 
       {/* ── Announce compose panel (mode === 'announce') ── */}
       {mode === 'announce' && (

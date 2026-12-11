@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeftRight, Check, ClipboardList, ExternalLink, Eye, Hand, Image as ImageIcon, Send, Sparkles, Undo2, X } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, Check, ClipboardList, ExternalLink, Eye, Hand, Image as ImageIcon, Send, Sparkles, Undo2, X } from 'lucide-react';
 import EditorPage from '@/components/editor/layout/EditorPage';
 import { ContributorContext } from '@/components/editor/layout/ContributorContext';
 import { lessonHref } from '@/components/editor/layout/nav';
@@ -296,6 +296,40 @@ function BridgeDialog({ mySubject, onClose, onDone }) {
   );
 }
 
+// «اقرأ درساً»: a specialist picks any lesson to read (docs/together.md C4).
+function PickLessonDialog({ onClose, onPick }) {
+  const [subject, setSubject] = useState('');
+  const [lessons, setLessons] = useState(null);
+  const [lesson, setLesson] = useState('');
+  useEffect(() => {
+    if (!subject) return;
+    setLessons(null); setLesson('');
+    fetch(`/api/board?lessons=${encodeURIComponent(subject)}`).then((r) => r.json())
+      .then((d) => setLessons(d.ok ? d.data.lessons : [])).catch(() => setLessons([]));
+  }, [subject]);
+  const chosen = (lessons || []).find((l) => l.id === lesson);
+  return (
+    <Dialog open onClose={onClose} title="اقرأ درساً" description="اطّلع على أي درس لترى أين تساعد. القراءة فقط."
+      footer={<>
+        <Button variant="ghost" onClick={onClose}>إلغاء</Button>
+        <Button variant="primary" icon={Eye} disabled={!chosen} onClick={() => onPick({ lessonId: chosen.id, lessonTitle: chosen.title })}>اقرأ</Button>
+      </>}>
+      <div className="flex flex-col gap-3">
+        <Select aria-label="المادة" value={subject} onChange={(e) => setSubject(e.target.value)}>
+          <option value="">اختر مادة</option>
+          {SUBJECTS_CATALOG.map((s) => <option key={s.id} value={s.id}>{s.nameAr}</option>)}
+        </Select>
+        {subject && (
+          <Select aria-label="الدرس" value={lesson} onChange={(e) => setLesson(e.target.value)} disabled={!lessons?.length}>
+            <option value="">{lessons == null ? 'جارٍ التحميل…' : lessons.length ? 'اختر درساً' : 'لا دروس في هذه المادة بعد'}</option>
+            {(lessons || []).map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
+          </Select>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
 function LessonReader({ need, onClose }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -315,6 +349,8 @@ function LessonReader({ need, onClose }) {
 export default function BoardPage() {
   const me = useContext(ContributorContext);
   const mySubject = me?.subject || null;
+  // A specialist reads any lesson (C4); the owner already does in the editor.
+  const specialist = !!me && me.role !== 'admin' && !mySubject && !me.lead?.active;
   const [board, setBoard] = useState(null);
   const [error, setError] = useState(null);
   const [tab, setTab] = useState('open');
@@ -349,7 +385,10 @@ export default function BoardPage() {
     <EditorPage width="content" className="flex flex-col gap-5 font-ui">
       <PageHeader title="اللوحة"
         description="طلبات صغيرة بين الفرق، وجسور بين المواد. خذ ما تقدر عليه، ويُذكر اسمك على الدرس."
-        actions={<Button size="sm" icon={ArrowLeftRight} onClick={() => setDialog({ kind: 'bridge' })}>اقترح جسراً</Button>}>
+        actions={<>
+          {specialist && <Button size="sm" variant="ghost" icon={BookOpen} onClick={() => setDialog({ kind: 'read' })}>اقرأ درساً</Button>}
+          <Button size="sm" icon={ArrowLeftRight} onClick={() => setDialog({ kind: 'bridge' })}>اقترح جسراً</Button>
+        </>}>
         <Tabs label="اللوحة" value={tab} onChange={setTab} items={[
           { id: 'open', label: 'نحتاج', count: open.length + images.length },
           { id: 'mine', label: 'معي', count: (mine.length + work.queue.length) || null },
@@ -427,6 +466,7 @@ export default function BoardPage() {
       {dialog?.kind === 'return' && <ReturnDialog need={dialog.need} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'work' && <LogWorkDialog onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'bridge' && <BridgeDialog mySubject={mySubject} onClose={() => setDialog(null)} onDone={() => { done(); setTab('bridges'); }} />}
+      {dialog?.kind === 'read' && <PickLessonDialog onClose={() => setDialog(null)} onPick={(n) => { setDialog(null); setReading(n); }} />}
       {reading && <LessonReader need={reading} onClose={() => setReading(null)} />}
     </EditorPage>
   );

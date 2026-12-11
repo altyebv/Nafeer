@@ -2,19 +2,21 @@ import { requireContributor, ok, err } from '@/lib/api/guard';
 import { readBody } from '@/lib/limits';
 import { connectDB } from '@/lib/db';
 import { Concept } from '@/lib/models/Concept';
-import { Need } from '@/lib/models/Need';
 import { getLessonWithContent } from '@/lib/api/lessons';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 import {
   readBoard, postNeed, takeNeed, releaseNeed, deliverNeed, decideNeed, closeNeed,
   proposeBridge, decideBridge, takeImage, logWork, decideWork,
+  isSpecialist, canReadLesson, lessonsToRead,
 } from '@/lib/needs';
 
 // ─── /api/board (docs/together.md C3) ─────────────────────────────────────────
 // GET                       the board, read once when it opens
 // GET ?concepts=<subject>   a subject's concepts by title, for a bridge
 // GET ?lesson=<lessonId>    a lesson to read, while a need on it is live:
-//                           the helper may be of another subject
+//                           the helper may be of another subject; a specialist
+//                           reads any lesson (C4)
+// GET ?lessons=<subject>    a subject's lessons, for a specialist to pick one
 // POST { action, … }
 //   need      { lessonId, blockId?, kind, text }
 //   take | release | close   { id }
@@ -41,10 +43,17 @@ export async function GET(request) {
         .select('contentId titleAr').sort({ titleAr: 1 }).limit(1000).lean();
       return ok({ concepts: concepts.map((c) => ({ id: c.contentId, title: c.titleAr })) });
     }
+    const lessonsOf = new URL(request.url).searchParams.get('lessons');
+    if (lessonsOf) {
+      if (!SUBJECTS_BY_ID[lessonsOf]) return err('مادة غير معروفة', 400);
+      if (!isSpecialist(user) && user.role !== 'admin') return err('غير مسموح', 403);
+      await connectDB();
+      return ok({ lessons: await lessonsToRead(lessonsOf) });
+    }
     const lessonId = new URL(request.url).searchParams.get('lesson');
     if (lessonId) {
       await connectDB();
-      if (!(await Need.exists({ lessonId, status: { $in: ['open', 'taken', 'delivered'] } }))) {
+      if (!(await canReadLesson(user, lessonId))) {
         return err('لا طلب مفتوح على هذا الدرس', 404);
       }
       const lesson = await getLessonWithContent(lessonId);
