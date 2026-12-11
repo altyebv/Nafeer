@@ -1,5 +1,5 @@
 'use client';
-import { ArrowRight, Check, Clock3, Eye, Link2, NotebookPen, Send, Settings2, Upload } from 'lucide-react';
+import { ArrowRight, Check, Clock3, Eye, Handshake, Link2, NotebookPen, Send, Settings2, Upload } from 'lucide-react';
 import { Badge, Button, ConfirmButton, IconButton, Menu, SaveStatus, Tabs } from '@/components/ui';
 import { arCount, formatNumber } from '@/lib/format';
 
@@ -122,7 +122,7 @@ export default function LessonHeader({
   saveState, savedAt, unsavedCount, syncError, isSyncing,
   reviewSuccess, approveSuccess, notesCount,
   tabs, activeTab, onTabChange,
-  onBack, onSave, onPreview, onHistory, onNotes, onSettings, onVariations, variationsCount = 0,
+  onBack, onSave, onPreview, onHistory, onNotes, onSettings, onVariations, variationsCount = 0, onAskHelp,
   onSubmitForReview, onApprove,
   missing = [], openComments = 0, awaitingReviewer = 0, reviewerName, onJump, onShowComments,
 }) {
@@ -169,6 +169,8 @@ export default function LessonHeader({
               { id: 'notes', label: 'الملاحظات', icon: NotebookPen, count: notesCount, onSelect: onNotes },
               { id: 'variations', label: 'التنويعات', icon: Link2, count: variationsCount, onSelect: onVariations },
               { id: 'preview', label: 'معاينة كاملة', icon: Eye, onSelect: onPreview },
+              // A need on the board (docs/together.md C3); members of the subject only.
+              ...(onAskHelp ? [{ id: 'help', label: 'اطلب مساعدة', icon: Handshake, onSelect: onAskHelp }] : []),
             ]}
           />
           <PrimaryAction
