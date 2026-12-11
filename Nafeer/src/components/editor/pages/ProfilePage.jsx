@@ -6,6 +6,7 @@ import { ExternalLink, Share2 } from 'lucide-react';
 import EditorPage from '@/components/editor/layout/EditorPage';
 import { AvatarPicker } from '@/components/profile/AvatarPicker';
 import { ShareCardDialog } from '@/components/profile/ShareCardDialog';
+import { MyHonours } from '@/components/honours/MyHonours';
 import { Button, Card, Field, PageHeader, SaveStatus, Textarea } from '@/components/ui';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 
@@ -100,6 +101,9 @@ export default function ProfilePage({ contributor }) {
         <ShareCardDialog open={cardOpen} onClose={() => setCardOpen(false)}
           contributor={{ ...contributor, avatarUrl: avatar }} />
       </Card>
+
+      {/* Honours, testimonials, what shows, the certificate (docs/together.md C2). */}
+      <MyHonours />
 
       <Card title="ملفك العام">
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 t-label">
