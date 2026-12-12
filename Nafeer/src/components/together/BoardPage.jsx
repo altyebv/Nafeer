@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeftRight, BookOpen, Check, ClipboardList, ExternalLink, Eye, Hand, Image as ImageIcon, Send, Sparkles, Undo2, X } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, Check, ClipboardList, Code2, ExternalLink, Eye, Hand, Image as ImageIcon, Send, Sparkles, Undo2, X } from 'lucide-react';
 import EditorPage from '@/components/editor/layout/EditorPage';
 import { ContributorContext } from '@/components/editor/layout/ContributorContext';
 import { lessonHref } from '@/components/editor/layout/nav';
@@ -34,6 +34,9 @@ async function call(body) {
 function NeedCard({ need, mySubject, onAct, onRead }) {
   const s = STATUS[need.status];
   const ownSubject = need.subjectId === mySubject;
+  // A widget is written, tried and reviewed on its own page (C5).
+  const widget = need.kind === 'widget';
+  const workshop = `/editor/board/widget/${need.id}`;
   return (
     <li className="flex flex-col gap-2.5 p-4 rounded-card border border-line bg-surface">
       <span className="flex items-center gap-2 flex-wrap">
@@ -44,6 +47,11 @@ function NeedCard({ need, mySubject, onAct, onRead }) {
         <Badge size="sm" tone={s.tone}>{s.label}</Badge>
       </span>
       <p className="read t-body text-fg-strong whitespace-pre-line">{need.text}</p>
+      {need.sketch && (
+        <a href={need.sketch} target="_blank" rel="noreferrer" dir="ltr" className="t-caption text-fg-accent underline underline-offset-2 break-all inline-flex items-center gap-1">
+          <ExternalLink size={12} aria-hidden="true" />{need.sketch}
+        </a>
+      )}
       <span className="t-caption text-fg-subtle">
         في درس «{need.lessonTitle}»{need.postedBy ? ` · طلبه ${need.mine ? 'أنت' : need.postedBy}` : ''} · {formatRelative(need.at)}
         {need.takenBy && need.status !== 'open' ? ` · ${need.taker ? 'معك' : `مع ${need.takenBy}`}` : ''}
@@ -77,13 +85,18 @@ function NeedCard({ need, mySubject, onAct, onRead }) {
         {need.taker && need.status === 'taken' && (
           <>
             <Button size="sm" variant="ghost" icon={Undo2} onClick={() => onAct({ action: 'release', id: need.id })}>أعده للوحة</Button>
-            <Button size="sm" variant="primary" icon={Send} onClick={() => onAct({ open: 'deliver', need })}>سلّم</Button>
+            {widget
+              ? <Button as={Link} href={workshop} size="sm" variant="primary" icon={Code2}>اكتب التجربة</Button>
+              : <Button size="sm" variant="primary" icon={Send} onClick={() => onAct({ open: 'deliver', need })}>سلّم</Button>}
           </>
         )}
         {need.can.take && (
           <Button size="sm" variant="primary" icon={Hand} onClick={() => onAct({ action: 'take', id: need.id })}>آخذه</Button>
         )}
-        {need.can.decide && (
+        {need.can.decide && widget && (
+          <Button as={Link} href={workshop} size="sm" variant="primary" icon={Code2}>جرّبها وراجعها</Button>
+        )}
+        {need.can.decide && !widget && (
           <>
             <Button size="sm" variant="ghost" icon={Undo2} onClick={() => onAct({ open: 'return', need })}>أعده بملاحظة</Button>
             <Button size="sm" variant="primary" icon={Check} onClick={() => onAct({ action: 'decide', id: need.id, decision: 'accept' })}>
