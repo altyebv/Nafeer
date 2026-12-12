@@ -26,11 +26,13 @@ async function standingOf(user) {
   if (!user?.id) return { lead: null, paused: null };
   try {
     await connectDB();
-    const c = await Contributor.findById(user.id).select('lead subject skills paused').lean();
+    const c = await Contributor.findById(user.id).select('lead subject skills paused buddy').lean();
     return {
       // From the database, not the JWT: the owner may give a subject or skills later.
       subject: c?.subject || '',
       skills:  c?.skills || [],
+      // Their own buddy settings, for «ملفي» (docs/together.md C6).
+      buddy:   { welcomes: !!c?.buddy?.welcomes, whatsapp: c?.buddy?.whatsapp || '', hello: c?.buddy?.hello || '' },
       lead:   normaliseLead(c?.lead, c?.subject),
       paused: isPaused(c?.paused)
         ? { until: c.paused.until || null, reason: c.paused.reason || '', byName: c.paused.byName || '' }
