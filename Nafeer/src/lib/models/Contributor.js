@@ -198,7 +198,33 @@ const ContributorSchema = new mongoose.Schema(
     onboardingEmailId:     { type: String, default: null, index: true, sparse: true },
     onboardingDeliveredAt: { type: Date,   default: null },
 
-    status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+    // 'left': they left on their own (docs/leaving.md). Everything that asks
+    // for 'approved' already treats them as gone.
+    status: { type: String, enum: ['pending', 'approved', 'rejected', 'left'], default: 'pending' },
+
+    // ── Leaving (docs/leaving.md) ─────────────────────────────────────────────
+    // Kept 14 days so the goodbye email's link can reopen the account
+    // (`returnUntil`); then lib/leaving.js eraseLeft clears personal data.
+    // `remembered`: 'named' keeps the public profile, 'friend' hides it and
+    // credits their lessons to «أحد أصدقاء بشير».
+    left: {
+      type: new mongoose.Schema(
+        {
+          at:              { type: Date,   required: true },
+          reason:          { type: String, default: '' },
+          note:            { type: String, default: '', maxlength: 1000 },
+          remembered:      { type: String, enum: ['named', 'friend'], default: 'named' },
+          returnTokenHash: { type: String, select: false, default: null },
+          returnUntil:     { type: Date,   default: null },
+          erasedAt:        { type: Date,   default: null },
+          leadOf:          { type: String, default: '' },
+          handoffNote:     { type: String, default: '', maxlength: 1000 },
+          nomineeId:       { type: String, default: '' },
+        },
+        { _id: false }
+      ),
+      default: null,
+    },
     role:   { type: String, enum: ['contributor', 'admin'], default: 'contributor' },
 
     // ── Team lead (docs/team-leads.md) ────────────────────────────────────────
@@ -246,6 +272,7 @@ const ContributorSchema = new mongoose.Schema(
 // just those (lib/applicants.js applyDueDecisions).
 ContributorSchema.index({ 'pendingDecision.decideAt': 1 }, { sparse: true });
 ContributorSchema.index({ passwordResetTokenHash: 1 }, { sparse: true });
+ContributorSchema.index({ 'left.returnTokenHash': 1 }, { sparse: true });
 
 ContributorSchema.methods.comparePassword = async function (plain) {
   return bcrypt.compare(plain, this.passwordHash);
