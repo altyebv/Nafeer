@@ -29,7 +29,7 @@ export async function GET(request, { params }) {
 // Body: { text, noteType? }   noteType: 'comment' | 'flag'
 export async function POST(request, { params }) {
   try {
-    const { user } = await requireContentAccess(Lesson, (await params).id, { write: true });
+    const { user, doc } = await requireContentAccess(Lesson, (await params).id, { write: true });
     const { text, noteType } = await readBody(request);
 
     if (typeof text !== 'string' || !text.trim()) return err('نص الملاحظة مطلوب');
@@ -41,7 +41,9 @@ export async function POST(request, { params }) {
       text:       text.trim(),
       authorId:   user.id,
       authorName: user.name,
-      authorRole: user.role,
+      // A lead of this subject speaks as its lead (stress note-lead-role).
+      authorRole: user.role === 'admin' ? 'admin'
+        : user.lead?.active && user.lead.subject === doc.subjectId ? 'lead' : 'contributor',
       noteType:   noteType || 'comment',
     });
 
