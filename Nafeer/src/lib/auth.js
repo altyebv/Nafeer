@@ -45,6 +45,9 @@ export async function clearAuthCookie() {
   cookieStore.delete(COOKIE_NAME);
 }
 
+// Signed in means approved: a contributor the owner rejects or sends back to
+// pending loses every page and route on their next request, not when the
+// 7-day token runs out (stress check rejected-*). The same single read.
 export async function getCurrentUser({ skipSessionVersionCheck = false } = {}) {
   const token = await getAuthCookie();
   if (!token) return null;
@@ -52,8 +55,8 @@ export async function getCurrentUser({ skipSessionVersionCheck = false } = {}) {
   if (!user || skipSessionVersionCheck) return user;
 
   await connectDB();
-  const contributor = await Contributor.findById(user.id).select('sessionVersion').lean();
-  if (!contributor || (user.sessionVersion ?? 0) !== (contributor.sessionVersion ?? 0)) return null;
+  const contributor = await Contributor.findById(user.id).select('sessionVersion status').lean();
+  if (!contributor || contributor.status !== 'approved' || (user.sessionVersion ?? 0) !== (contributor.sessionVersion ?? 0)) return null;
   return user;
 }
 
