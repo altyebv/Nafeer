@@ -19,6 +19,7 @@ import { blockMetadataForApp, pieceLessons, pieceForApp, blockGoesToApp, blockTy
 import { uploadFile, getPublicUrl } from '@/lib/supabase';
 import { getMathNotation, getSubjectPath } from '@/shared/curriculum';
 import { getManifest, upsertDeltaSubjectEntry } from '@/lib/FirebaseAdmin';
+import { heldWidgets } from '@/lib/widgets';
 import { buildAndUploadDelta, previewDelta } from '@/lib/deltaEngine';
 import crypto from 'crypto';
 
@@ -139,6 +140,17 @@ async function runPublish({ subjectId, mode = 'delta', bump = null, dryRun = fal
 
     // ── 2. Get current manifest entry ─────────────────────────────────────────
     const manifest  = await getManifest().catch(() => null);
+
+    // A widget block goes only when its widget is in the app its students
+    // have: in the catalogue and in minVersionCode's build (docs/widgets.md §6).
+    // Held back, never refused: the rest of the lesson goes.
+    const held = heldWidgets(blocks, manifest?.minVersionCode);
+    const heldBlockIds = new Set(held.map((h) => h.block.contentId));
+    for (const h of held) {
+      const m = widgetTitle(h.block);
+      leftOut.push({ what: `عنصر تجربة: ${m}`, held: true, reason: `لن يصل التطبيق — ${h.reason}` });
+    }
+    const goesToApp = (block) => blockGoesToApp(block.type, block.content) && !heldBlockIds.has(block.contentId);
     const prevEntry = (manifest?.subjects || []).find((s) => s.id === subjectId) || null;
 
     // Parse the previous MAJOR.patch version (also handles legacy integer strings)
@@ -242,7 +254,7 @@ async function runPublish({ subjectId, mode = 'delta', bump = null, dryRun = fal
     // ── Blocks (flat — carry sectionId FK)
     const approvedSectionIds = new Set(sectionsExport.map((s) => s.id));
     const blocksExport = blocks
-      .filter((b) => approvedSectionIds.has(b.sectionContentId) && blockGoesToApp(b.type, b.content))
+      .filter((b) => approvedSectionIds.has(b.sectionContentId) && goesToApp(b))
       .map((block) => ({
         id:         block.contentId,
         sectionId:  block.sectionContentId,          // FK for delta patches
@@ -367,7 +379,7 @@ async function runPublish({ subjectId, mode = 'delta', bump = null, dryRun = fal
       sectionsExport: sections, blocksExport: blocks,
       questionsExport, examsExport, feedItemsExport, piecesExport,
       lessonsByUnit, sectionsByLesson, blocksBySection,
-      approvedLessonIds, creditsOf,
+      approvedLessonIds, creditsOf, blockOk: goesToApp,
     });
 
     // ── Stat counters (shared by both paths) ──────────────────────────────────
@@ -658,6 +670,8 @@ function assembleFullExport({
   questionsExport, examsExport, feedItemsExport, piecesExport = [],
   lessonsByUnit, sectionsByLesson, blocksBySection,
   approvedLessonIds, creditsOf = () => null,
+  // Which blocks go: widgets held back stay out here too (runPublish's goesToApp).
+  blockOk = (block) => blockGoesToApp(block.type, block.content),
 }) {
   return {
     version:    '1.0',
@@ -691,7 +705,7 @@ function assembleFullExport({
             learningType: section.learningType || 'UNDERSTANDING', kind: section.kind || 'GENERAL',
             conceptIds:   section.conceptIds   || [],
             blocks: (blocksBySection[section.contentId] || [])
-              .filter((block) => blockGoesToApp(block.type, block.content))
+              .filter(blockOk)
               .map((block) => ({
               id:         block.contentId,
               type:       blockTypeForApp(block.type),
@@ -735,6 +749,13 @@ function parseVersion(v) {
     major: isNaN(major) ? 1 : major,
     patch: isNaN(patch) ? 0 : patch,
   };
+}
+
+/** A widget block's name for the report: its title, else its widget, else its line. */
+function widgetTitle(block) {
+  let m = block.metadata;
+  if (typeof m === 'string') { try { m = JSON.parse(m); } catch { m = null; } }
+  return m?.title || m?.widget || String(block.content || '').slice(0, 40) || block.contentId;
 }
 
 function indexBy(arr, key) {
