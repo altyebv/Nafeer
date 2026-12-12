@@ -8,6 +8,7 @@ import { Contribution, WORK_KINDS } from '@/lib/models/Contribution';
 import { leadCan } from '@/lib/leads';
 import { lessonOwnerId, creditLesson } from '@/lib/credits';
 import { openImageRequests } from '@/lib/imageRequests';
+import { submitCode, codeDecided } from '@/lib/widgets';
 import { recordAudit } from '@/lib/audit';
 import { awardMark } from '@/lib/honours';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
@@ -110,7 +111,7 @@ async function needFor(id) {
   return Need.findById(id).lean();
 }
 
-export async function postNeed(user, { lessonId, blockId = null, kind, text }) {
+export async function postNeed(user, { lessonId, blockId = null, kind, text, sketch = '' }) {
   if (!POSTED_KINDS.includes(kind) || !NEED_KINDS.includes(kind)) return fail('نوع الطلب غير معروف');
   const body = clean(text, NEED_TEXT_MAX);
   if (body.length < NEED_TEXT_MIN) return fail(`صف ما تحتاجه (${NEED_TEXT_MIN} أحرف على الأقل)`);
@@ -118,11 +119,18 @@ export async function postNeed(user, { lessonId, blockId = null, kind, text }) {
   const lesson = await lessonFor(lessonId);
   if (!lesson) return fail('الدرس غير موجود', 404);
   if (!canPost(user, lesson.subjectId)) return fail('يطلب المساعدة أعضاء المادة', 403);
+  // A widget request carries a sketch or an example, as a link (C5); one open request per block.
+  const sketchLink = kind === 'widget' ? cleanLink(sketch) : '';
+  if (sketchLink === null) return fail('رابط الرسم غير صالح');
+  if (kind === 'widget' && typeof blockId === 'string' && blockId
+    && await Need.exists({ kind: 'widget', blockId, status: { $in: ['open', 'taken', 'delivered'] } })) {
+    return fail('على هذا العنصر طلب مفتوح', 409, 'already');
+  }
 
   const need = await Need.create({
     kind, subjectId: lesson.subjectId, lessonId: lesson.contentId, lessonTitle: lesson.title || '',
     blockId: typeof blockId === 'string' && blockId ? blockId.slice(0, 80) : null,
-    text: body, skill: NEED_KIND_INFO[kind].skill,
+    text: body, skill: NEED_KIND_INFO[kind].skill, sketch: sketchLink,
     postedBy: user.id, postedName: user.name || '',
   });
   return { ok: true, id: String(need._id) };
@@ -214,6 +222,12 @@ export async function deliverNeed(user, id, { delivery, link, mediaId }) {
     if (!media) return fail('ارفع الصورة أولاً');
     href = media.url;
   }
+  // A widget is delivered as its code, saved on its page and checked (C5).
+  if (need.kind === 'widget') {
+    const sent = await submitCode(user, need);
+    if (!sent.ok) return sent;
+    href = '';
+  }
   const r = await Need.updateOne(
     { _id: need._id, status: 'taken', takenBy: user.id },
     { $set: { status: 'delivered', delivery: words, link: href, mediaId: media?.contentId || null, deliveredAt: new Date() } },
@@ -235,6 +249,7 @@ export async function decideNeed(user, id, { decision, note }) {
     const why = clean(note, RETURN_MAX);
     if (why.length < 5) return fail('اكتب سطراً عمّا ينقص');
     await Need.updateOne({ _id: need._id, status: 'delivered' }, { $set: { status: 'taken', returnNote: why } });
+    if (need.kind === 'widget') await codeDecided(need._id, 'return');
     return { ok: true };
   }
 
@@ -244,6 +259,7 @@ export async function decideNeed(user, id, { decision, note }) {
   );
   if (!r.modifiedCount) return fail('قُرّر من قبل', 409);
   if (lesson) await creditLesson(lesson.contentId, { contributorId: need.takenBy, name: need.takenName, kind: creditKindOf(need) });
+  if (need.kind === 'widget') await codeDecided(need._id, 'accept');
   // An accepted image goes into the subject's library, ready for the block.
   if (need.kind === 'image' && need.mediaId) {
     await Media.updateOne(
@@ -332,7 +348,7 @@ export function shapeNeed(n, user, { ownLessons = new Set() } = {}) {
     id: idOf(n._id), kind: n.kind, label: NEED_KIND_INFO[n.kind]?.label || n.kind,
     subjectId: n.subjectId, subject: subjectName(n.subjectId),
     lessonId: n.lessonId, lessonTitle: n.lessonTitle, blockId: n.blockId,
-    text: n.text, status: n.status, at: n.at,
+    text: n.text, sketch: n.sketch || '', status: n.status, at: n.at,
     postedBy: n.postedName, takenBy: n.takenName || null,
     delivery: n.delivery || '', link: n.link || '', returnNote: n.returnNote || '',
     mine: n.kind !== 'image' && idOf(n.postedBy) === me, taker: idOf(n.takenBy) === me, forMe,
