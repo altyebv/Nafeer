@@ -24,7 +24,7 @@ import { trackStat } from '@/lib/trackStat';
 //     their stats — and the decision goes to the audit log.
 
 const MODELS = { lesson: Lesson, concept: Concept, feedItem: FeedItem, question: Question };
-const REVIEW_ERROR_STATUS = { NOT_FOUND: 404, NOT_IN_REVIEW: 409, CONFLICT: 409, STALE: 409, MISSING_IMAGE: 409 };
+const REVIEW_ERROR_STATUS = { NOT_FOUND: 404, NOT_IN_REVIEW: 409, CONFLICT: 409, STALE: 409, MISSING_IMAGE: 409, MISSING_WIDGET: 409 };
 
 export async function PATCH(request) {
   try {
