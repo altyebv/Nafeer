@@ -8,6 +8,7 @@ import { AvatarPicker } from '@/components/profile/AvatarPicker';
 import { ShareCardDialog } from '@/components/profile/ShareCardDialog';
 import { MyHonours } from '@/components/honours/MyHonours';
 import SkillsCard from '@/components/together/SkillsCard';
+import BuddySettings from '@/components/together/BuddySettings';
 import { ContributorContext } from '@/components/editor/layout/ContributorContext';
 import { Button, Card, Field, PageHeader, SaveStatus, Textarea } from '@/components/ui';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
@@ -23,6 +24,7 @@ import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 export default function ProfilePage({ contributor }) {
   // Skills come from the editor's own read of the database (app/editor/layout.jsx).
   const skills = useContext(ContributorContext)?.skills || [];
+  const buddy = useContext(ContributorContext)?.buddy;
   const router = useRouter();
   const [avatar, setAvatar] = useState(contributor?.avatarUrl || null);
   const [photoState, setPhotoState] = useState('idle');
@@ -108,6 +110,7 @@ export default function ProfilePage({ contributor }) {
 
       {/* What they can do for any team (docs/together.md C4). */}
       <SkillsCard initial={skills} />
+      <BuddySettings initial={buddy} />
 
       {/* Honours, testimonials, what shows, the certificate (docs/together.md C2). */}
       <MyHonours />
