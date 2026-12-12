@@ -8,6 +8,7 @@ import { getTeam } from '@/lib/api/leadTeam';
 import { markCommunityStale } from '@/lib/community';
 import { buildPause, MAX_AWAY_DAYS, normaliseLead } from '@/lib/leads';
 import { AuditError, recordAudit, validateAudit } from '@/lib/audit';
+import { setBuddy, teamBuddies } from '@/lib/buddy';
 
 // ─── /api/lead/team (docs/team-leads.md L2) ───────────────────────────────────
 //   GET  ?subjectId=   → the team page (lib/api/leadTeam.js); subjectId only
@@ -19,6 +20,7 @@ import { AuditError, recordAudit, validateAudit } from '@/lib/audit';
 //     announce   { title, body, pinned? }          to everyone in the subject
 //     unannounce { id }
 //     away       { days|null }                     the lead's own away mode
+//     buddy      { contributorId, buddyId }        a newcomer's buddy (docs/together.md C6)
 //
 // Everything but `away` needs canManageTeam on the subject. Every change goes
 // to the audit log; pausing needs a reason.
@@ -32,7 +34,12 @@ export async function GET(request) {
   try {
     const subjectParam = new URL(request.url).searchParams.get('subjectId');
     const { subjectId } = await requireLeadOfOwnSubject('canManageTeam', subjectParam);
-    return ok(await getTeam(subjectId));
+    const [team, buddies] = await Promise.all([
+      getTeam(subjectId),
+      // The newcomers and their buddies (docs/together.md C6): same request.
+      teamBuddies(subjectId).catch((e) => { console.warn('[team buddies]', e.message); return null; }),
+    ]);
+    return ok({ ...team, buddies });
   } catch (e) {
     if (e instanceof Response) return e;
     console.error('[GET /api/lead/team]', e);
@@ -72,6 +79,11 @@ async function memberOf(subjectId, contributorId) {
 }
 
 const ACTIONS = {
+  async buddy({ body, subjectId, actor }) {
+    const r = await setBuddy({ subjectId, newcomerId: body.contributorId, buddyId: body.buddyId, actor });
+    return r.ok ? ok({ changed: !r.unchanged }) : fail(r.error, r.status);
+  },
+
   async pause({ body, user, subjectId, actor }) {
     const reason = validateAudit({ action: 'member.pause', reason: body.reason });
     const m = await memberOf(subjectId, body.contributorId);
