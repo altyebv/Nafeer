@@ -15,8 +15,10 @@ import { isLeadAvailable, isPaused, normaliseLead } from '@/lib/leads';
 //   leads         — the subject's leads and whether each is around to review
 //   turnaround    — how long lessons waited for a lead's decision, last 30 days
 //   announcements — the ones this subject's leads wrote, newest first
+//   left          — who left in the window (docs/leaving.md), and the drafts
+//                   they left behind, open for anyone to take
 //
-// Five reads. Nothing on this page polls.
+// Seven reads. Nothing on this page polls.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const TEAM_WINDOW_DAYS = 30;
@@ -38,7 +40,7 @@ export async function getTeam(subjectId, now = new Date()) {
     .lean();
   const ids = people.map((p) => p._id);
 
-  const [activity, owned, decisions, announcements, welcomes] = await Promise.all([
+  const [activity, owned, decisions, announcements, welcomes, leavers] = await Promise.all([
     ids.length
       ? ContributorActivity.aggregate([
           { $match: { contributorId: { $in: ids }, createdAt: { $gte: since } } },
@@ -59,7 +61,16 @@ export async function getTeam(subjectId, now = new Date()) {
     ids.length
       ? Announcement.find({ type: 'welcome', targetContributorIds: { $in: ids } }).select('targetContributorIds').lean()
       : [],
+    Contributor.find({ subject: subjectId, status: 'left', 'left.at': { $gte: since }, ...REAL_PEOPLE })
+      .select('name left.at').sort({ 'left.at': -1 }).lean(),
   ]);
+  // Their drafts nobody has taken yet: still owned by them, so unclaimed.
+  const leftDrafts = leavers.length
+    ? await Lesson.find({
+        subjectId, status: 'draft', revising: { $ne: true },
+        $or: [{ ownerId: { $in: leavers.map((l) => l._id) } }, { ownerId: null, createdBy: { $in: leavers.map((l) => l._id) } }],
+      }).select('contentId title ownerId createdBy').lean()
+    : [];
   const welcomed = new Set(welcomes.flatMap((w) => (w.targetContributorIds || []).map(String)));
 
   const eventsOf = Object.fromEntries(activity.map((a) => [String(a._id), a.n]));
@@ -109,6 +120,17 @@ export async function getTeam(subjectId, now = new Date()) {
       decisions:   decisions.length,
       medianHours: waits.length ? Math.round(median(waits) / 36e5 * 10) / 10 : null,
     },
+    left: leavers.map((l) => {
+      const id = String(l._id);
+      return {
+        id,
+        name: l.name,
+        at: l.left?.at || null,
+        drafts: leftDrafts
+          .filter((d) => String(d.ownerId || d.createdBy) === id)
+          .map((d) => ({ contentId: d.contentId, title: d.title || 'درس بلا عنوان' })),
+      };
+    }),
     announcements: announcements.map((a) => ({
       id: String(a._id), title: a.title, body: a.body, pinned: !!a.pinned,
       authorName: a.authorName, leadAuthorId: a.leadAuthorId, createdAt: a.createdAt,
