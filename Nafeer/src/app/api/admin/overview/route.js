@@ -24,7 +24,8 @@ const QUIET_DAYS = 14;
 // trip instead of the old three). Aggregates only — no documents are shipped.
 //
 //   decisions   what waits on the admin: review items, new answers, subjects
-//               with nobody, catalog subjects missing from the database
+//               with nobody, catalog subjects missing from the database, and
+//               teams whose lead left with no co-lead (docs/leaving.md)
 //   subjects    per subject: lessons, lessons with content, people, last active
 //   week        the last 7 Sudan days of contributor activity, per day
 //   people      pipeline counts and how many were active this week
@@ -48,7 +49,7 @@ export async function GET() {
       Subject.find({}, 'subjectId').lean(),
       Contributor.find(
         { ...REAL_PEOPLE },
-        'name status subject onboarded interviewToken interviewExpiresAt onboardingExpiresAt interviewAnswers.submittedAt dynamicAnswersSubmittedAt stats.lastActiveAt createdAt',
+        'name status subject onboarded interviewToken interviewExpiresAt onboardingExpiresAt interviewAnswers.submittedAt dynamicAnswersSubmittedAt stats.lastActiveAt createdAt gender lead.active lead.subject left.at left.leadOf left.nomineeId',
       ).select('+interviewToken').lean(),
       Promise.all([Lesson, Concept, FeedItem, Question].map((M) => M.countDocuments({ status: 'review' }))),
       ContributorActivity.find({ createdAt: { $gte: weekStart } }, 'contributorId createdAt').lean(),
@@ -77,6 +78,21 @@ export async function GET() {
       if (last && (!row.lastActiveAt || last > row.lastActiveAt)) row.lastActiveAt = last;
     }
 
+    // A team whose lead left and that has no lead now: the owner holds it
+    // until they appoint one. Clears itself on appointment.
+    const ledNow = new Set(approved.filter((c) => c.lead?.active && c.lead.subject === c.subject).map((c) => c.subject));
+    const nameOf = new Map(contributors.map((c) => [String(c._id), c.name]));
+    const leaderless = [];
+    for (const c of contributors
+      .filter((x) => x.status === 'left' && x.left?.leadOf && !ledNow.has(x.left.leadOf))
+      .sort((a, b) => new Date(b.left.at) - new Date(a.left.at))) {
+      if (leaderless.some((t) => t.subjectId === c.left.leadOf)) continue;
+      leaderless.push({
+        subjectId: c.left.leadOf, leftName: c.name, leftFemale: c.gender === 'female', at: c.left.at,
+        nominee: c.left.nomineeId ? nameOf.get(c.left.nomineeId) || null : null,
+      });
+    }
+
     const subjects = SUBJECTS_CATALOG.map((s) => ({
       id: s.id,
       nameAr: s.nameAr,
@@ -89,7 +105,7 @@ export async function GET() {
     }));
 
     // ── People ────────────────────────────────────────────────────────────────
-    const pipeline = { new: 0, invited: 0, answered: 0, onboarding: 0, approved: 0, rejected: 0, pool: 0 };
+    const pipeline = { new: 0, invited: 0, answered: 0, onboarding: 0, approved: 0, rejected: 0, pool: 0, left: 0 };
     for (const c of contributors) pipeline[pipelineStage(c)] += 1;
 
     // Links that ran out unused: the interview (still invited) or the
@@ -130,6 +146,7 @@ export async function GET() {
           expired:   expired.length,
           nobody:    subjects.filter((s) => s.seeded && !s.people).map((s) => s.id),
           unseeded:  subjects.filter((s) => !s.seeded).map((s) => s.id),
+          leaderless,
         },
         totals,
         subjects,
