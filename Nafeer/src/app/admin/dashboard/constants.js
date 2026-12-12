@@ -10,6 +10,7 @@ export const CONTRIBUTOR_STATUS = {
   pending:  { label: 'في الانتظار', dot: 'bg-amber-400',  badge: 'bg-amber-900/30 border-amber-700/40 text-amber-400'  },
   approved: { label: 'معتمد',       dot: 'bg-green-400',  badge: 'bg-green-900/30 border-green-700/40 text-green-400'  },
   rejected: { label: 'مرفوض',       dot: 'bg-red-500',    badge: 'bg-red-900/30 border-red-700/40 text-red-400'        },
+  left:     { label: 'غادر',        dot: 'bg-line-strong', badge: 'bg-hover border-line-strong text-fg-muted'           },
 };
 
 export const REVIEW_TYPE = {
