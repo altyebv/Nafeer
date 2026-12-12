@@ -29,6 +29,8 @@ export const AUDIT_ACTIONS = [
   'widget.added',
   // The buddy (C6): a lead changed a newcomer's buddy.
   'buddy.change',
+  // Leaving (docs/leaving.md): a member left on their own, or came back.
+  'member.leave', 'member.return',
 ];
 
 // Actions that affect someone else carry a written reason.
