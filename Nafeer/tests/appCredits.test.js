@@ -86,6 +86,22 @@ describe('appCredits', () => {
     expect(Lesson.find).toHaveBeenCalledWith({ contentId: { $in: ['L1', 'L2'] } });
   });
 
+  it('names someone who left as a friend «أحد أصدقاء بشير», and a named leaver by name', async () => {
+    lessons.push({
+      contentId: 'L3',
+      createdBy: 'omar',
+      credits: [{ contributorId: 'huda', kind: 'reviewer', at: at(1) }],
+    });
+    people.push(
+      { _id: 'omar', name: 'عمر', status: 'left', left: { remembered: 'friend' } },
+      { _id: 'huda', name: 'هدى', status: 'left', left: { remembered: 'named' } },
+    );
+    expect((await appCredits(['L3'])).get('L3')).toEqual([
+      { name: 'أحد أصدقاء بشير', role: 'AUTHOR' },
+      { name: 'هدى', role: 'REVIEWER' },
+    ]);
+  });
+
   it('asks nothing for no lessons', async () => {
     Lesson.find.mockClear();
     expect((await appCredits([])).size).toBe(0);
