@@ -16,7 +16,7 @@ describe('pipelineStage', () => {
   });
 
   it('names every stage it can return', () => {
-    expect(PIPELINE_STAGES).toEqual(['new', 'invited', 'answered', 'onboarding', 'approved', 'rejected', 'pool']);
+    expect(PIPELINE_STAGES).toEqual(['new', 'invited', 'answered', 'onboarding', 'approved', 'rejected', 'pool', 'left']);
   });
 });
 
