@@ -37,6 +37,17 @@ export async function POST(request) {
       assertInSubject(user, Section, sections.map((s) => s?.contentId)),
       assertInSubject(user, Lesson,  sections.map((s) => s?.lessonContentId)),
     ]);
+    // A section needs a real lesson to sit in (stress x-orphan-section): every
+    // lesson named must exist, and a new section must name one.
+    const lessonIds = [...new Set(sections.map((s) => s?.lessonContentId).filter(Boolean))];
+    const unnamed = sections.filter((s) => !s?.lessonContentId).map((s) => s?.contentId);
+    const [lessonsFound, unnamedFound] = await Promise.all([
+      lessonIds.length ? Lesson.countDocuments({ contentId: { $in: lessonIds } }) : 0,
+      unnamed.length ? Section.countDocuments({ contentId: { $in: unnamed } }) : 0,
+    ]);
+    if (lessonsFound !== lessonIds.length || unnamedFound !== unnamed.length) {
+      return err('الدرس غير موجود', 400);
+    }
 
     // Only the owner of each lesson these sections are in, or are moving to.
     const lessons = await assertCanEditLessons(user, await lessonsForSections(
