@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Widget preview</title>
+<!--
+  Where a widget runs inside Nafeer (docs/widgets.md §5). Nafeer frames this
+  page with sandbox="allow-scripts" and no allow-same-origin, so the widget —
+  possibly a volunteer's draft — runs in an opaque origin: it cannot reach
+  the editor's page, its cookies or its API. Its own headers (next.config.js)
+  forbid any connection.
+
+  The editor posts { type: 'load', html, base, js, params, dark } once this
+  page says it is ready. The page becomes the widget's index.html, with:
+    - a <base> so ../shared/kit.js and the engines load from /assets/widgets/,
+    - widget.js inline when the widget is a draft not yet served (`js`),
+    - window.BasheerHost, which repeats every call to the editor, as the app
+      would hear it, then starts the widget the way the app does.
+  A reload is a new frame.
+-->
+<script>
+(function () {
+  'use strict'
+  var parentWin = window.parent
+  function tell(msg) { parentWin.postMessage(msg, '*') }
+  function scriptText(s) { return String(s).replace(/<\/script/gi, '<\\/script') }
+
+  window.addEventListener('message', function (e) {
+    if (e.source !== parentWin) return
+    var m = e.data
+    if (!m || m.type !== 'load' || typeof m.html !== 'string') return
+    var opts = { params: m.params || {}, dark: !!m.dark, reducedMotion: !!m.reducedMotion }
+    var host =
+      '<base href="' + String(m.base || '/assets/widgets/_draft/').replace(/"/g, '') + '">' +
+      '<script>(function(){var P=window.parent;function s(c,a){P.postMessage({type:"host",call:c,args:a},"*")}' +
+      'window.BasheerHost={ready:function(){s("ready",[])},progress:function(d,t){s("progress",[d,t])},' +
+      'reached:function(){s("reached",[])},step:function(i,c){s("step",[String(i),!!c])},summary:function(j){s("summary",[String(j)])}};' +
+      'window.addEventListener("error",function(ev){s("error",[String(ev.message||"error"),ev.lineno||0])});})()<\/script>'
+    var start = '<script>(function(){try{window.basheer.start(' + scriptText(JSON.stringify(opts)) +
+      ')}catch(err){window.parent.postMessage({type:"host",call:"error",args:[String(err&&err.message||err),0]},"*")}})()<\/script>'
+
+    var doc = m.html
+    doc = /<head[^>]*>/i.test(doc) ? doc.replace(/<head[^>]*>/i, function (t) { return t + host }) : host + doc
+    if (typeof m.js === 'string') {
+      doc = doc.replace(/<script\s+src=["']widget\.js["']\s*>\s*<\/script>/i, function () { return '<script>' + scriptText(m.js) + '<\/script>' })
+    }
+    doc = /<\/body>/i.test(doc) ? doc.replace(/<\/body>/i, start + '</body>') : doc + start
+    document.open()
+    document.write(doc)
+    document.close()
+  })
+  tell({ type: 'sandbox-ready' })
+})()
+</script>
+</head>
+<body></body>
+</html>
