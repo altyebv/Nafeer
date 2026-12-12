@@ -7,7 +7,9 @@ import { SYSTEM_SEED_USERNAME, REAL_PEOPLE } from '@/lib/SeedActor';
 // Shared by the profile page (server-rendered), the sitemap and
 // GET /api/contributors/public, so the projection and the visibility filter
 // can't drift between them. A contributor is public only once approved AND
-// onboarded — anything else is an application in progress.
+// onboarded — anything else is an application in progress. Someone who left
+// and chose to be remembered by name keeps their profile page (PROFILE_FILTER,
+// docs/leaving.md), but is no longer counted among the active.
 
 export const PUBLIC_FIELDS = {
   name: 1, username: 1, avatarUrl: 1, bio: 1,
@@ -15,12 +17,21 @@ export const PUBLIC_FIELDS = {
   // What its owner hid (docs/together.md C2).
   profileHidden: 1,
   skills: 1,
+  // Leaving (docs/leaving.md): «كان في نفير من … إلى …».
+  status: 1, onboardedAt: 1, 'left.at': 1, 'left.remembered': 1,
 };
 
 // The system seed actor and the dev autologin account are approved and
 // onboarded so content can point at them, but they are not people: no
 // profile, no hall, no rank (REAL_PEOPLE in SeedActor.js).
 export const PUBLIC_FILTER = { status: 'approved', onboarded: true, ...REAL_PEOPLE };
+
+// The profile page alone: the active, plus those who left and chose to be
+// remembered by name. A friend with no name has no page.
+export const PROFILE_FILTER = {
+  onboarded: true, ...REAL_PEOPLE,
+  $or: [{ status: 'approved' }, { status: 'left', 'left.remembered': 'named' }],
+};
 
 // ── Indexability ──────────────────────────────────────────────────────────────
 //
@@ -69,6 +80,8 @@ function serialize(doc) {
     _id:       doc._id?.toString() ?? null,
     createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
     updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : null,
+    onboardedAt: doc.onboardedAt ? new Date(doc.onboardedAt).toISOString() : null,
+    left: doc.status === 'left' && doc.left?.at ? { at: new Date(doc.left.at).toISOString() } : null,
   };
 }
 
@@ -77,7 +90,7 @@ export async function getPublicContributor(username) {
   await connectDB();
 
   const doc = await Contributor
-    .findOne({ ...PUBLIC_FILTER, username }, PUBLIC_FIELDS)
+    .findOne({ ...PROFILE_FILTER, username }, PUBLIC_FIELDS)
     .lean();
 
   return serialize(doc);
