@@ -2,8 +2,8 @@ import { connectDB }      from '@/lib/db';
 import { AuditEvent }     from '@/lib/models/AuditEvent';
 import { applyDueDecisions } from '@/lib/applicants';
 import { applyDueReleases } from '@/lib/releases';
-import { sendLeadDigests } from '@/lib/leadDigest';
-import { buildDigest }    from '@/lib/digest';
+import { sendLeadDigests, ownerWaiting } from '@/lib/leadDigest';
+import { ownerDigest }    from '@/lib/digest';
 import { emailOwners }    from '@/lib/email/notify';
 import { buildCommunity } from '@/lib/community';
 import { awardWorkHonours } from '@/lib/honours';
@@ -13,8 +13,9 @@ import { awardWorkHonours } from '@/lib/honours';
 //   1. applies any lead decision whose undo window passed and that no request
 //      has swept since (lib/applicants.js)
 //   2. publishes leads' releases whose hold passed unnoticed (lib/releases.js)
-//   3. emails the owner a digest of what leads did in the last 24 hours, if
-//      they did anything (lib/digest.js)
+//   3. emails the owner one digest: what waits for them (applications to
+//      review, answers and lessons where no lead acts) and what leads did in
+//      the last 24 hours; nothing when there is neither (lib/digest.js)
 //   4. emails each lead with something waiting a short digest (lib/leadDigest.js)
 //   5. rebuilds the shared picture, «المسيرة» (lib/community.js)
 //   6. awards the honours the facts call for (lib/honours.js)
@@ -38,7 +39,8 @@ export async function GET(request) {
 
   const events = await AuditEvent.find({ actorKind: 'lead', at: { $gte: new Date(now - DAY_MS) } })
     .sort({ at: 1 }).limit(500).lean();
-  const digest = buildDigest(events, now);
+  const waiting = await ownerWaiting(now).catch((e) => { console.warn('[owner waiting]', e.message); return null; });
+  const digest = ownerDigest(events, waiting, now);
 
   const sent = digest ? await emailOwners(digest.subject, digest.message) : 0;
 
