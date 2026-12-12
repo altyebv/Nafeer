@@ -35,6 +35,8 @@ const LABEL = {
   'bridge.accept':     'قبول جسر بين مادتين',
   'specialist.invite': 'دعوة متخصص',
   'work.confirm':      'تأكيد عمل خارج الدروس',
+  'widget.added':      'أضاف تجربة إلى بشير',
+  'buddy.change':      'غيّر مرافق عضو جديد',
 };
 
 // The ones worth reading in full, with their reason.
