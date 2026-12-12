@@ -9,6 +9,7 @@ import { ShareCardDialog } from '@/components/profile/ShareCardDialog';
 import { MyHonours } from '@/components/honours/MyHonours';
 import SkillsCard from '@/components/together/SkillsCard';
 import BuddySettings from '@/components/together/BuddySettings';
+import LeaveDialog from '@/components/leave/LeaveDialog';
 import { ContributorContext } from '@/components/editor/layout/ContributorContext';
 import { Button, Card, Field, PageHeader, SaveStatus, Textarea } from '@/components/ui';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
@@ -33,6 +34,14 @@ export default function ProfilePage({ contributor }) {
   const [savedBio, setSavedBio] = useState(contributor?.bio || '');
   const [bioState, setBioState] = useState('idle');
   const [cardOpen, setCardOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+
+  // The session is gone once they leave: the goodbye page reads their first
+  // name from this tab, not from a request.
+  const onLeft = (data) => {
+    try { sessionStorage.setItem('nafeer-goodbye', JSON.stringify({ firstName: data?.firstName || '' })); } catch {}
+    window.location.assign('/goodbye');
+  };
 
   const subject = SUBJECTS_BY_ID[contributor?.subject]?.nameAr;
   const profileHref = contributor?.username ? `/contributor/${encodeURIComponent(contributor.username)}` : null;
@@ -130,6 +139,15 @@ export default function ProfilePage({ contributor }) {
           </div>
         )}
       </Card>
+
+      {/* Leaving (docs/leaving.md): quiet, last, not a red button. */}
+      <div className="flex justify-center pt-2 pb-6">
+        <button type="button" onClick={() => setLeaveOpen(true)}
+          className="min-h-[44px] px-3 t-label text-fg-subtle hover:text-fg-muted hover:underline">
+          ترك نفير
+        </button>
+      </div>
+      <LeaveDialog open={leaveOpen} onClose={() => setLeaveOpen(false)} onLeft={onLeft} />
     </EditorPage>
   );
 }
