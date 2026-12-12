@@ -2,8 +2,8 @@
 
 ## بشير (Basheer)
 
-**تاريخ السريان:** 11 ديسمبر 2026
-**الإصدار:** 1.2
+**تاريخ السريان:** 12 ديسمبر 2026
+**الإصدار:** 1.3
 **النطاق:** تطبيق بشير للأندرويد، جميع الإصدارات.
 
 ---
@@ -73,7 +73,7 @@
 
 ### 3.4 بيانات الاستخدام والتحليلات
 
-ما لم تختر عدم مشاركة أي شيء (القسم 6)، يجمع التطبيق إشارات عن طريقة استخدامه، وتشمل:
+يجمع التطبيق دائماً إشارات عن طريقة استخدامه، دون اسمك، وتشمل:
 
 * التنقل بين الشاشات والواجهات.
 * الوقت المستغرق في الدروس والأنشطة، بما في ذلك مدة قراءة كل جزء من الدرس.
@@ -88,7 +88,7 @@
 
 ### 3.5 المعلومات التقنية
 
-**تقارير الأعطال.** يستخدم بشير خدمة Firebase Crashlytics من Google لمعرفة متى يتوقف التطبيق أو يفشل شيء بداخله. يتضمن التقرير التتبع التقني للخطأ، وطراز الجهاز، وإصدار أندرويد، وإصدار التطبيق، ومعرّف تثبيت عشوائياً، وإصدارات المحتوى، والمادة والدرس المفتوحين. ولا يُضاف المسار والشعبة إلا إذا اخترت مشاركة مكانك. ولا تتضمن التقارير اسمك أو إجاباتك أو أي نص كتبته. **وإذا اخترت عدم مشاركة أي شيء، فلا تُرسل تقارير أعطال.**
+**تقارير الأعطال.** يستخدم بشير خدمة Firebase Crashlytics من Google لمعرفة متى يتوقف التطبيق أو يفشل شيء بداخله. يتضمن التقرير التتبع التقني للخطأ، وطراز الجهاز، وإصدار أندرويد، وإصدار التطبيق، ومعرّف تثبيت عشوائياً، وإصدارات المحتوى، والمادة والدرس المفتوحين. ولا يُضاف المسار والشعبة إلا إذا اخترت مشاركة مكانك. ولا تتضمن التقارير اسمك أو إجاباتك أو أي نص كتبته.
 
 وكأي خدمة عبر الإنترنت، يستقبل مزودو الخدمة لدينا (Google Firebase وSupabase) عنوان IP الخاص بجهازك كلما اتصل التطبيق بهم. ولا نستخدم عناوين IP لتحديد موقعك أو تتبعه.
 
@@ -148,13 +148,12 @@
 
 ### 6.1 الموافقة على مشاركة البيانات
 
-في نهاية الإعداد الأولي تختار واحداً من ثلاثة خيارات:
+بيانات الاستخدام (القسم 3.4) وتقارير الأعطال تُجمع من كل من يستخدم بشير، دون اسمك، ولا يوجد خيار لإيقافها. وفي نهاية الإعداد الأولي تختار هل يُرسل معها ملفك الشخصي:
 
-* **استعمالك ومعه مكانك:** بيانات الاستخدام (القسم 3.4) وحقول الملف الشخصي المذكورة في القسم 3.1.
+* **استعمالك ومعه مكانك:** بيانات الاستخدام وحقول الملف الشخصي المذكورة في القسم 3.1.
 * **استعمالك فقط:** بيانات الاستخدام دون ملفك الشخصي (انظر الملاحظة في نهاية القسم 3.4).
-* **لا شيء:** لا تُرسل بيانات استخدام ولا ملف شخصي ولا تقارير أعطال.
 
-لا يؤثر اختيارك على أي خاصية تعليمية. وتُرسل الملاحظات وإجابات الاستبيانات فقط عندما ترسلها أنت، أياً كان اختيارك. ولا يتيح التطبيق حتى الآن تغيير هذا الاختيار بعد الإعداد الأولي، ولسحب موافقتك تواصل معنا.
+لا يُرسل اسمك أو بريدك الإلكتروني في أي من الخيارين. ولا يؤثر اختيارك على أي خاصية تعليمية. وتُرسل الملاحظات وإجابات الاستبيانات فقط عندما ترسلها أنت، أياً كان اختيارك. ولا يتيح التطبيق حتى الآن تغيير هذا الاختيار بعد الإعداد الأولي، ولإيقاف إرسال ملفك الشخصي أو حذف بياناتك تواصل معنا.
 
 ### 6.2 البيانات ذات المعرفات المستعارة
 
@@ -217,7 +216,7 @@
 * تتم مشاركة البيانات الداخلية بعد تصفيتها وتحديد نطاقها وفقاً لطبيعة المهمة.
 * لا يُمنح أعضاء الفريق وصولاً عاماً ومفتوحاً إلى جميع بيانات المستخدمين.
 
-**من يكتبون الدروس.** يكتب دروس بشير متطوعون عبر منصة نفير، ويظهر في كل درس اسم من أعدّه. وقد نعرض على كلٍّ منهم أعداداً مجمّعة عن دروسه هو فقط: كم طالباً فتح الدرس، وكم طالباً أكمله، وكم طالباً ضغط «شكراً». لا تشمل هذه الأعداد إلا من اختاروا مشاركة استعمالهم (القسم 6)، ولا تتضمن أسماء أو معرّفات أو إجابات أو أي شيء عن طالب بعينه. ولا تُعرض أعداد أي درس قبل أن يفتحه عدد كافٍ من الطلاب بحيث لا يمكن تمييز أحد منهم.
+**من يكتبون الدروس.** يكتب دروس بشير متطوعون عبر منصة نفير، ويظهر في كل درس اسم من أعدّه. وقد نعرض على كلٍّ منهم أعداداً مجمّعة عن دروسه هو فقط: كم طالباً فتح الدرس، وكم طالباً أكمله، وكم طالباً ضغط «شكراً». ولا تتضمن هذه الأعداد أسماء أو معرّفات أو إجابات أو أي شيء عن طالب بعينه. ولا تُعرض أعداد أي درس قبل أن يفتحه عدد كافٍ من الطلاب بحيث لا يمكن تمييز أحد منهم.
 
 لا نبيع بيانات المستخدمين، ولا نشاركها مع شبكات إعلانية أو وسطاء بيانات.
 
@@ -357,8 +356,8 @@
 
 ## Basheer (بشير)
 
-**Effective Date:** December 11, 2026
-**Version:** 1.2
+**Effective Date:** December 12, 2026
+**Version:** 1.3
 **Scope:** The Basheer Android application, all releases.
 
 ---
@@ -427,7 +426,7 @@ This information is used to support the learning experience, provide educational
 
 ### 3.4 Usage and Analytics Information
 
-Unless you chose to share nothing (Section 6), Basheer collects signals about how the application is used, including:
+Basheer always collects signals about how the application is used, without your name, including:
 
 * Screen and interface navigation.
 * Time spent on lessons and activities, including how long each part of a lesson was read.
@@ -442,7 +441,7 @@ Even if you choose to share your usage only, some of these records include your 
 
 ### 3.5 Technical Information
 
-**Crash reports.** Basheer uses Firebase Crashlytics, a Google service, to learn when the application crashes or when something fails inside it. A report contains the technical trace of the error, the device model, Android version, application version, a random installation identifier, content versions, and the subject and lesson that were open. Your study path and track are added only if you chose to share your location details. Reports never include your name, your answers or text you wrote. **If you chose to share nothing, no crash reports are sent.**
+**Crash reports.** Basheer uses Firebase Crashlytics, a Google service, to learn when the application crashes or when something fails inside it. A report contains the technical trace of the error, the device model, Android version, application version, a random installation identifier, content versions, and the subject and lesson that were open. Your study path and track are added only if you chose to share your location details. Reports never include your name, your answers or text you wrote.
 
 Like any online service, our service providers (Google Firebase and Supabase) receive your device's IP address whenever the application connects to them. We do not use IP addresses to determine or track your location.
 
@@ -502,13 +501,12 @@ Basheer operates an internally developed analytics system designed to help us un
 
 ### 6.1 Consent to Share Data
 
-At the end of onboarding you choose one of three options:
+Usage data (Section 3.4) and crash reports are collected from everyone who uses Basheer, without your name, and cannot be turned off. At the end of onboarding you choose whether your profile is sent with them:
 
-* **Your usage and your location details:** usage data (Section 3.4) and the profile fields listed in Section 3.1.
+* **Your usage and your location details:** usage data and the profile fields listed in Section 3.1.
 * **Your usage only:** usage data, without your profile (see the note at the end of Section 3.4).
-* **Nothing:** no usage data, profile or crash reports are sent.
 
-Your choice does not affect access to any educational feature. Feedback and survey answers are sent only when you submit them, whichever option you chose. The application does not yet let you change this choice after onboarding; to withdraw it, contact us.
+Your name and email are not sent under either option. Your choice does not affect access to any educational feature. Feedback and survey answers are sent only when you submit them, whichever option you chose. The application does not yet let you change this choice after onboarding; to stop sending your profile or to have your data deleted, contact us.
 
 ### 6.2 Pseudonymous Data
 
@@ -571,7 +569,7 @@ Currently:
 * Internal information is filtered and scoped according to the nature of each task.
 * Team members are not granted unrestricted access to all user information.
 
-**People who write lessons.** Basheer's lessons are written by volunteers through the Nafeer platform, and each lesson shows the names of the people who made it. We may show each of them combined counts about their own lessons only: how many students opened a lesson, how many finished it, and how many tapped «شكراً». These counts include only students who chose to share their usage (Section 6), and contain no names, identifiers, answers or anything about an individual student. A lesson's counts are not shown until enough students have opened it that no one among them can be singled out.
+**People who write lessons.** Basheer's lessons are written by volunteers through the Nafeer platform, and each lesson shows the names of the people who made it. We may show each of them combined counts about their own lessons only: how many students opened a lesson, how many finished it, and how many tapped «شكراً». These counts contain no names, identifiers, answers or anything about an individual student. A lesson's counts are not shown until enough students have opened it that no one among them can be singled out.
 
 We do not sell user information or share it with advertising networks or data brokers.
 
