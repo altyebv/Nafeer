@@ -24,6 +24,7 @@ import { MarkedImage } from '@/components/media/MarkerPin';
 import FormulaEditor from '@/components/editor/blocks/FormulaEditor';
 import MathTextarea from '@/components/editor/shared/MathTextarea';
 import VerseEditor from '@/components/editor/blocks/VerseEditor';
+import WidgetBlockEditor from '@/components/editor/blocks/WidgetEditor';
 
 // Demo renderers — the actual lesson appearance
 import { HeadingBlock, TextBlock, TipBlock, ArabicFormulaBlock, ImagePlaceholderBlock, GifPlaceholderBlock, TableBlock } from '@/components/demo/blocks/PrimitiveBlocks';
@@ -349,7 +350,7 @@ export default function BlockEditor({ block, subjectId, dragHandleProps, lessonI
 
       {/* Editor body */}
       <div className="p-3">
-        <BlockBodyEditor block={block} update={update} patchMeta={patchMeta} subjectId={subjectId} concepts={concepts} />
+        <BlockBodyEditor block={block} update={update} patchMeta={patchMeta} subjectId={subjectId} lessonId={lessonId} concepts={concepts} />
       </div>
     </div>
   );
@@ -371,7 +372,7 @@ function CaptionField({ block, update, label, placeholder, hint }) {
 }
 
 // ─── BlockBodyEditor ──────────────────────────────────────────────────────────
-function BlockBodyEditor({ block, update, patchMeta, subjectId, concepts = [] }) {
+function BlockBodyEditor({ block, update, patchMeta, subjectId, lessonId, concepts = [] }) {
   switch (block.type) {
 
     case 'TEXT':
@@ -575,15 +576,9 @@ function BlockBodyEditor({ block, update, patchMeta, subjectId, concepts = [] })
     case 'VERSE':
       return <VerseEditor block={block} update={update} subjectId={subjectId} />;
 
-    // Not editable in Nafeer yet (docs/contract.md §4): only its line; the metadata is kept as it is.
+    // A widget from the catalogue, set up here; or a request for a new one (docs/widgets.md §6).
     case 'WIDGET':
-      return (
-        <div className="space-y-2">
-          <WidgetBlock block={block} />
-          <textarea value={block.content} onChange={(e) => update({ content: e.target.value })}
-            className={`${ta} min-h-[60px]`} placeholder="السطر اللي بيدعو الطالب يجرّب…" />
-        </div>
-      );
+      return <WidgetBlockEditor block={block} update={update} patchMeta={patchMeta} lessonId={lessonId} />;
 
     case 'TABLE':
       return (
