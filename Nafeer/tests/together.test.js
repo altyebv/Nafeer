@@ -148,3 +148,15 @@ describe('the shared picture', () => {
     expect(lines.map((l) => [l.id, l.by])).toEqual([['1', 'سارة'], ['3', 'خالد']]);
   });
 });
+
+describe('a first lesson with a buddy (C6)', () => {
+  it('names the buddy in the moment, and counts them in it', () => {
+    const N = '65f000000000000000000aaa';
+    const Bd = '65f000000000000000000bbb';
+    const lessons = [{ subjectId: 'GEOGRAPHY', status: 'approved', reviewedAt: new Date(Date.now() - 86_400_000), createdBy: N }];
+    const people = new Map([[N, 'منى أحمد'], [Bd, 'عمر حسن']]);
+    const [m] = deriveMoments({ lessons, units: [], people, buddies: new Map([[N, Bd]]) });
+    expect(m.text).toBe('اعتُمد أول درس لمنى في مادة جغرافيا — بمرافقة عمر');
+    expect(m.people).toEqual([N, Bd]);
+  });
+});
