@@ -6,6 +6,7 @@ import { ActivityGraph, Badge, Button, Card, EmptyState, Field, Input, PageHeade
 import { formatDate, formatRelative } from '@/lib/format';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 import { PIPELINE_STAGES } from '@/lib/adminPipeline';
+import { FRIEND_NAME, LEAVE_REASONS } from '@/shared/leaving';
 import { ContributorCard } from '../components/ContributorCard';
 import { RolesScreen, TeamsScreen } from '../components/PeoplesSection';
 import { SetPasswordModal } from '../components/modals/SetPasswordModal';
@@ -24,6 +25,7 @@ const STAGE = {
   approved:   { label: 'مساهم معتمد',          hint: '' },
   rejected:   { label: 'مرفوض',               hint: '' },
   pool:       { label: 'مجموعة المواهب',       hint: 'مؤهل، لا مكان الآن' },
+  left:       { label: 'غادروا',              hint: 'بإرادتهم' },
 };
 
 const TABS = [
@@ -75,7 +77,7 @@ export function ContributorsScreen({ allContributors, isLoading, onRefresh }) {
 
       {tab === 'people' && (
         <div className="flex flex-col gap-5 mt-5">
-          <nav aria-label="مسار الانضمام" className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 rounded-card border border-line bg-raised overflow-hidden">
+          <nav aria-label="مسار الانضمام" className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 rounded-card border border-line bg-raised overflow-hidden">
             {PIPELINE_STAGES.map((s, i) => {
               const active = s === current;
               return (
@@ -130,7 +132,7 @@ export function ContributorsScreen({ allContributors, isLoading, onRefresh }) {
                           </span>
                           <span className="hidden sm:block t-caption text-fg-muted">انضم {formatDate(c.createdAt, 'short')}</span>
                           <span className={`t-caption ${c.stage === 'approved' && isIdle(c) ? 'text-warn' : 'text-fg-muted'}`}>
-                            {c.stats?.lastActiveAt ? formatRelative(c.stats.lastActiveAt) : c.stage === 'approved' ? 'لم يبدأ' : formatRelative(c.createdAt)}
+                            {c.stage === 'left' && c.left?.at ? `غادر ${formatDate(c.left.at, 'short')}` : c.stats?.lastActiveAt ? formatRelative(c.stats.lastActiveAt) : c.stage === 'approved' ? 'لم يبدأ' : formatRelative(c.createdAt)}
                           </span>
                         </button>
                       </li>
@@ -274,6 +276,37 @@ const AUTHORED_LABELS = [
   ['feedItemsCreated', 'بطاقات'], ['examsCreated', 'امتحانات'],
 ];
 
+// ─── Left (docs/leaving.md) ───────────────────────────────────────────────────
+// Why and when, as they told it; the reason and note are for the owner alone.
+// Within the return window the goodbye email's link can still reopen the
+// account; after it, personal data is erased and only a fresh application
+// brings them back.
+function LeftPanel({ c }) {
+  const l = c.left || {};
+  const open = !l.erasedAt && l.returnUntil && new Date(l.returnUntil) > new Date();
+  const facts = [
+    ['غادر', l.at ? formatDate(l.at, 'medium') : '—'],
+    ['السبب', LEAVE_REASONS[l.reason] || 'لم يذكر'],
+    ['يُذكر', l.remembered === 'friend' ? `صديقاً بلا اسم («${FRIEND_NAME}»)` : 'باسمه، مع أنه غادر'],
+    ['العودة', l.erasedAt ? `حُذفت بياناته ${formatDate(l.erasedAt, 'short')} — بطلب جديد فقط` : open ? `برابط الوداع حتى ${formatDate(l.returnUntil, 'short')}` : 'انتهت المهلة'],
+    ...(l.leadOf ? [['كان قائد', SUBJECTS_BY_ID[l.leadOf]?.nameAr || l.leadOf]] : []),
+  ];
+  return (
+    <section aria-label="المغادرة" className="flex flex-col gap-3">
+      <dl className="grid grid-cols-2 gap-2">
+        {facts.map(([k, v]) => (
+          <div key={k} className="flex flex-col gap-0.5 p-2.5 rounded-control bg-sunken">
+            <dt className="t-caption text-fg-subtle">{k}</dt>
+            <dd className="t-label text-fg-strong">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {l.note && <blockquote className="px-3 py-2 rounded-control bg-accent-wash border-s-2 border-line-accent t-label text-fg">«{l.note}»</blockquote>}
+      {l.handoffNote && <p className="t-caption text-fg-muted">كلمته لمن يتسلّم الفريق: «{l.handoffNote}»</p>}
+    </section>
+  );
+}
+
 function PersonPage({ c, roleName, roles, onRefresh }) {
   const [activity, setActivity] = useState(null);
   const [busy, setBusy] = useState(null);
@@ -347,10 +380,11 @@ function PersonPage({ c, roleName, roles, onRefresh }) {
             <Link href={`/contributor/${c.username}`} target="_blank" className="t-caption text-fg-accent hover:underline">@{c.username}</Link>
           )}
         </div>
-        <Badge tone={c.stage === 'approved' ? 'success' : c.stage === 'rejected' ? 'danger' : c.stage === 'pool' ? 'accent' : 'warn'} className="ms-auto">{STAGE[c.stage].label}</Badge>
+        <Badge tone={c.stage === 'approved' ? 'success' : c.stage === 'rejected' ? 'danger' : c.stage === 'pool' ? 'accent' : c.stage === 'left' ? 'neutral' : 'warn'} className="ms-auto">{c.stage === 'left' ? 'غادر' : STAGE[c.stage].label}</Badge>
       </div>
 
       {c.stage === 'pool' && <PoolPanel c={c} onRefresh={onRefresh} />}
+      {c.stage === 'left' && <LeftPanel c={c} />}
       {c.stage === 'invited' && <InterviewClock c={c} />}
 
       <dl className="grid grid-cols-2 gap-2">
