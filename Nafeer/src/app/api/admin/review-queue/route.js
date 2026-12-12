@@ -8,7 +8,7 @@ import { connectDB } from '@/lib/db';
 import { Contributor } from '@/lib/models/Contributor';
 import { isLeadAvailable } from '@/lib/leads';
 
-const REVIEW_ERROR_STATUS = { NOT_FOUND: 404, NOT_IN_REVIEW: 409, CONFLICT: 409, STALE: 409, MISSING_IMAGE: 409 };
+const REVIEW_ERROR_STATUS = { NOT_FOUND: 404, NOT_IN_REVIEW: 409, CONFLICT: 409, STALE: 409, MISSING_IMAGE: 409, MISSING_WIDGET: 409 };
 
 // The owner's fallback (docs/team-leads.md L2): for each subject in the queue,
 // whether a lead is around to review it — 'available', 'away' (leads exist but
