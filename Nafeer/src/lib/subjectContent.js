@@ -44,6 +44,7 @@ export const SUBJECT_KEPT_MODELS = {
   Seal:            'an honour given to a person; never taken back (docs/together.md C2)',
   SubjectGuide:    'the lead\'s handbook, written by a person',
   Thanks:          'between people; outlives the piece it was for (docs/together.md C0)',
+  WidgetCode:      'a developer\'s widget for a board need, kept until the owner bundles it (docs/together.md C5)',
 };
 
 /**
