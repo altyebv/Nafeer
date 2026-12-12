@@ -8,6 +8,7 @@ import { appUrl }       from '@/lib/appUrl';
 import { lessonOwnerId } from '@/lib/credits';
 import { interventionOpen } from '@/lib/lessonAccess';
 import { isPaused }     from '@/lib/leads';
+import { closeIntervention } from '@/lib/intervention';
 
 // ─── Appeals (docs/team-leads.md L5) ──────────────────────────────────────────
 // Power comes with an appeal: a member who thinks a lead's decision about them
@@ -96,6 +97,10 @@ export async function resolveAppeal(id, { outcome, resolution = '', by }, now = 
   // An upheld pause appeal lifts the pause.
   if (outcome === 'upheld' && appeal.kind === 'pause') {
     await Contributor.updateOne({ _id: appeal.byId }, { $set: { 'paused.active': false } });
+  }
+  // An upheld intervention appeal ends the intervention (stress appeal-upheld-effect).
+  if (outcome === 'upheld' && appeal.kind === 'intervention' && appeal.targetId) {
+    await closeIntervention(appeal.targetId, {}, now);
   }
 
   await Announcement.create({
