@@ -37,12 +37,20 @@ export function OverviewScreen({ onOpen }) {
   }
 
   const d = data.decisions;
-  const waiting = d.review + d.answered + d.newRequests + (d.expired || 0);
+  const leaderless = d.leaderless || [];
+  const waiting = d.review + d.answered + d.newRequests + (d.expired || 0) + leaderless.length;
   const inbox = [
     { key: 'review', kicker: 'المراجعة', value: d.review, text: 'عناصر بانتظار مراجعتك', go: 'review', link: 'افتح الطابور' },
     { key: 'join', kicker: 'الانضمام', value: d.answered + d.newRequests, text: d.answered ? `${d.answered} أجابوا على المقابلة` : 'طلبات انضمام جديدة', go: 'contributors', link: 'افتح المسار' },
     { key: 'nobody', kicker: 'التغطية', value: d.nobody.length, text: 'مواد بلا أي مساهم', hint: names(d.nobody), tone: 'warn', go: 'contributors', link: 'ادعُ مساهمين' },
     { key: 'unseeded', kicker: 'المنهج', value: d.unseeded.length, text: 'في المنهج وليست في قاعدة البيانات', hint: names(d.unseeded), tone: 'danger', href: d.unseeded[0] && `/admin/dashboard/subjects/${d.unseeded[0]}`, link: 'ابذرها' },
+    // Only while it is true: a team whose lead left with no co-lead (docs/leaving.md).
+    ...(leaderless.length ? [{
+      key: 'leaderless', kicker: 'القيادة', value: leaderless.length,
+      text: leaderless.length === 1 ? `فريق ${names([leaderless[0].subjectId])} بلا قائد` : 'فرق بلا قائد بعد مغادرة قائدها',
+      hint: leaderless.map((t) => `${t.leftFemale ? 'غادرت' : 'غادر'} ${t.leftName}${t.nominee ? ` · ${t.leftFemale ? 'رشّحت' : 'رشّح'} ${t.nominee}` : ''}`).join(' — '),
+      tone: 'warn', go: 'leads', link: 'عيّن قائداً',
+    }] : []),
   ];
   const maxDay = Math.max(1, ...data.week.days.map((x) => x.n));
 
