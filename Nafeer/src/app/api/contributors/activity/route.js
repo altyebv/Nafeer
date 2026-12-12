@@ -3,7 +3,7 @@ import { connectDB } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
 import { Contributor } from '@/lib/models/Contributor';
 import { ContributorActivity } from '@/lib/models/ContributorActivity';
-import { PUBLIC_FILTER } from '@/lib/api/contributors';
+import { PROFILE_FILTER, PUBLIC_FILTER } from '@/lib/api/contributors';
 import { computeContributorScore } from '@/lib/contributorScore';
 import { bucketActivity, summarizeActivity, dayKey, shiftKey } from '@/lib/activity';
 import { subjectWeek } from '@/lib/subjectWeek';
@@ -46,7 +46,7 @@ export async function GET(request) {
     // ── Public profile mode ────────────────────────────────────────────────
     if (username) {
       const contributor = await Contributor
-        .findOne({ ...PUBLIC_FILTER, username }, '_id stats createdAt profileHidden')
+        .findOne({ ...PROFILE_FILTER, username }, '_id stats createdAt profileHidden')
         .lean();
 
       if (!contributor) {
