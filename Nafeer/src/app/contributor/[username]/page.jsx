@@ -37,6 +37,13 @@ function describe(c) {
   const role    = ROLE_AR[c.role] || ROLE_AR.contributor;
   const subject = SUBJECT_MAP[c.subject]?.nameAr;
 
+  // Someone who left speaks in the past (docs/leaving.md).
+  if (c.left) {
+    return subject
+      ? `${c.name} — ساهم في محتوى ${subject} في نفير لطلاب الشهادة السودانية.`
+      : `${c.name} — ساهم في بناء محتوى الشهادة السودانية في نفير.`;
+  }
+
   return subject
     ? `${c.name} — ${role} في نفير، يساهم في محتوى ${subject} لطلاب الشهادة السودانية.`
     : `${c.name} — ${role} في نفير، يساهم في بناء محتوى الشهادة السودانية.`;
