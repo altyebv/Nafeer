@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { resolveQuestions, interviewSnapshot, questionsFor } from '@/lib/interview';
 import { shapeForLead } from '@/lib/applicants';
-import { buildDigest } from '@/lib/digest';
+import { buildDigest, buildOwnerWaiting, ownerDigest } from '@/lib/digest';
 import { navFor, activeNavId } from '@/components/editor/layout/nav';
 
 // ─── Recruiting rules (docs/team-leads.md L3) — the pure parts ────────────────
@@ -89,6 +89,23 @@ describe('what a lead sees of an applicant', () => {
 describe('the owner\'s digest', () => {
   it('nothing happened, nothing is sent', () => {
     expect(buildDigest([])).toBeNull();
+  });
+
+  it('the owner hears what waits for them, even on a day no lead acted', () => {
+    const none = { toReview: 0, fresh: 0, answered: 0, review: [] };
+    expect(buildOwnerWaiting(none)).toBeNull();
+    expect(ownerDigest([], none)).toBeNull();
+    const d = ownerDigest([], { toReview: 3, fresh: 1, answered: 2, review: [{ subjectId: 'PHYSICS', count: 4 }] });
+    expect(d.subject).toMatch('ما ينتظرك');
+    expect(d.message).toMatch('لم تُراجَع');
+    expect(d.message).toMatch('في آخر 24 ساعة');
+    expect(d.message).toMatch('أجاب أصحابها');
+    expect(d.message).toMatch(/فيزياء/);
+  });
+
+  it('folds what leads did under what waits', () => {
+    const d = ownerDigest([{ subjectId: 'PHYSICS', actorName: 'سارة', action: 'lesson.approve' }], { toReview: 1, fresh: 0, answered: 0, review: [] });
+    expect(d.message.indexOf('ما ينتظرك')).toBeLessThan(d.message.indexOf('ما فعله قادة الفرق'));
   });
 
   it('groups by subject and spells out decisions about people', () => {
