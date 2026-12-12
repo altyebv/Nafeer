@@ -6,7 +6,7 @@ import { connectDB } from '@/lib/db';
 import { Lesson } from '@/lib/models/Lesson';
 import { Section } from '@/lib/models/Section';
 import { Block } from '@/lib/models/Block';
-import { deleteCheckpointQuestionsForSections } from '@/lib/api/content';
+import { closeWidgetRequests, deleteCheckpointQuestionsForSections } from '@/lib/api/content';
 import { authorsOf, recountAuthoredLater } from '@/lib/authoredStats';
 import { VersionConflict, withEditorNames } from '@/lib/api/versionCheck';
 import { ReviewError } from '@/lib/review';
@@ -15,6 +15,7 @@ import { lessonOwnerId } from '@/lib/credits';
 import { closeIntervention } from '@/lib/intervention';
 import { dropPublishedCopy } from '@/lib/publishedCopy';
 import { readBody, assertInput, invalidData } from '@/lib/limits';
+import { widgetRequestsFor } from '@/lib/widgets';
 
 // GET /api/content/lessons/[id]
 // Returns lesson + sections + blocks (full content for editor), plus
@@ -76,8 +77,12 @@ export async function GET(request, { params }) {
       },
     };
 
+    // Its widget requests' states (C5), read only when it has a widget block.
+    const hasWidget = (lesson.sections || []).some((s) => s.blocks.some((b) => b.type === 'WIDGET'));
+    const widgetRequests = hasWidget ? await widgetRequestsFor(id) : [];
+
     const { openedBy, openedAt, intervention, ...rest } = lesson;
-    return ok({ ...rest, recentlyOpenedBy, access });
+    return ok({ ...rest, recentlyOpenedBy, access, widgetRequests });
   } catch (e) {
     if (e instanceof Response) return e;
     console.error('[GET /api/content/lessons/[id]]', e);
@@ -210,6 +215,7 @@ export async function DELETE(request, { params }) {
       Lesson.deleteOne({ contentId: (await params).id }),
       Section.deleteMany({ lessonContentId: (await params).id }),
       deleteCheckpointQuestionsForSections(sectionIds),
+      closeWidgetRequests({ lessonId: (await params).id }),
       sectionIds.length ? Block.deleteMany({ sectionContentId: { $in: sectionIds } }) : null,
       dropPublishedCopy((await params).id),
     ]);
