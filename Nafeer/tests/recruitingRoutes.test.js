@@ -37,7 +37,10 @@ vi.mock('@/lib/models/ContributorRole', () => ({
 }));
 vi.mock('@/lib/models/AuditEvent', () => ({ AuditEvent: { find: vi.fn(() => q([])) } }));
 vi.mock('@/lib/releases',   () => ({ applyDueReleases: vi.fn(async () => []) }));
-vi.mock('@/lib/leadDigest', () => ({ sendLeadDigests: vi.fn(async () => 0) }));
+vi.mock('@/lib/leadDigest', () => ({
+  sendLeadDigests: vi.fn(async () => 0),
+  ownerWaiting: vi.fn(async () => ({ toReview: 0, fresh: 0, answered: 0, review: [] })),
+}));
 vi.mock('@/lib/community', () => ({ buildCommunity: vi.fn(async () => ({})) }));
 vi.mock('@/lib/honours',   () => ({ awardWorkHonours: vi.fn(async () => 0) }));
 vi.mock('@/lib/models/Admin', () => ({ Admin: { find: vi.fn(() => q([{ email: 'owner@example.com', username: 'owner' }])) } }));
