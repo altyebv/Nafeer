@@ -2,6 +2,7 @@ import { connectDB } from '@/lib/db';
 import { Section } from '@/lib/models/Section';
 import { Block } from '@/lib/models/Block';
 import { Question } from '@/lib/models/Question';
+import { Need } from '@/lib/models/Need';
 import { applyVersionBump, initialChangelog } from '@/lib/models/versioning';
 import { recountAuthoredLater } from '@/lib/authoredStats';
 import { VersionConflict, hasBaseVersion, updateAtVersion, settleBatch } from '@/lib/api/versionCheck';
@@ -101,6 +102,9 @@ export async function deleteSection(contentId, { byId = null, byName = '' } = {}
   const blocks = await Block.find({ sectionContentId: contentId }).lean();
   const deletedBlocks = await Block.deleteMany({ sectionContentId: contentId });
   const deletedSection = await Section.deleteOne({ contentId });
+  if (deletedBlocks.deletedCount) {
+    await closeWidgetRequests({ blockIds: blocks.filter((b) => b.type === 'WIDGET').map((b) => b.contentId) });
+  }
   if (deletedSection.deletedCount) {
     if (deletedBlocks.deletedCount === blocks.length) {
       for (const block of blocks) {
@@ -265,6 +269,7 @@ export async function deleteBlock(contentId, { byId = null, byName = '' } = {}) 
     await deleteCheckpointQuestionForBlock(block);
   }
   const result = await Block.deleteOne({ contentId });
+  if (result.deletedCount && block?.type === 'WIDGET') await closeWidgetRequests({ blockIds: [block.contentId] });
   if (result.deletedCount && block) {
     await writeItemHistory({
       lessonContentId,
@@ -283,6 +288,22 @@ export async function deleteBlock(contentId, { byId = null, byName = '' } = {}) 
   return result;
 }
 
+/**
+ * A widget request (docs/together.md C5) goes with its block: when the block,
+ * its section or its lesson is deleted, a request nobody has taken yet is
+ * closed. One taken or delivered stays: a developer's work is on it, and the
+ * poster or a decider closes it from the board.
+ */
+export async function closeWidgetRequests({ blockIds = [], lessonId = null } = {}) {
+  const ids = blockIds.filter(Boolean);
+  if (!ids.length && !lessonId) return { modifiedCount: 0 };
+  await connectDB();
+  return Need.updateMany(
+    { kind: 'widget', status: 'open', ...(lessonId ? { lessonId } : { blockId: { $in: ids } }) },
+    { $set: { status: 'closed', closedAt: new Date() } },
+  );
+}
+
 export async function deleteCheckpointQuestionsForSections(sectionIds) {
   await connectDB();
   if (!Array.isArray(sectionIds) || sectionIds.length === 0) return { deletedCount: 0 };
@@ -298,6 +319,7 @@ export async function deleteLessonContent(lessonContentId) {
   await Promise.all([
     Section.deleteMany({ lessonContentId }),
     deleteCheckpointQuestionsForSections(sectionIds),
+    closeWidgetRequests({ lessonId: lessonContentId }),
     sectionIds.length ? Block.deleteMany({ sectionContentId: { $in: sectionIds } }) : null,
   ]);
 }
