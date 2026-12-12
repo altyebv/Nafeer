@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { SectionHeader } from './ui/shared';
+import WidgetsWaiting from '@/components/widgets/WidgetsWaiting';
 import { formatDate } from '@/lib/format';
 
 // ─── Design tokens (mirrors SeedSection exactly) ──────────────────────────────
@@ -647,6 +648,7 @@ export function PublishSection() {
       </SectionHeader>
 
       <div className="px-4 sm:px-6 lg:px-8 pb-8">
+        <div className="mb-6"><WidgetsWaiting /></div>
         {loading ? (
           <div className="flex items-center gap-3 text-ink-500 text-sm py-12">
             <span className="inline-block w-4 h-4 border-2 border-ink-700 border-t-sand-400 rounded-full animate-spin" />
