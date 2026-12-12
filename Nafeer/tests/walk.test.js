@@ -138,3 +138,38 @@ describe('changes (R4)', () => {
     expect(walkSteps(back).map((s) => s.id)).toEqual(['before', 'previous', 'section:s1', 'section:s2', 'questions', 'checklist']);
   });
 });
+
+describe('widgets in the walk (C5)', () => {
+  const withWidgets = () => lesson({
+    sections: [
+      { id: 's1', title: 'الفكرة', blocks: [{ id: 'b1', type: 'TEXT', content: 'نص' }] },
+      { id: 's2', title: 'جرّب', blocks: [
+        { id: 'w1', type: 'WIDGET', metadata: { widget: 'lens', params: { f: 10 } } },
+        { id: 'w2', type: 'WIDGET', metadata: JSON.stringify({ request: { does: 'x' } }) },
+      ] },
+    ],
+  });
+
+  it('adds «التجارب» after the sections when the lesson has a widget', () => {
+    expect(walkSteps(withWidgets()).map((s) => s.id)).toEqual(['before', 'section:s1', 'section:s2', 'widgets', 'questions', 'checklist']);
+    expect(walkSteps(lesson()).some((s) => s.kind === 'widgets')).toBe(false);
+  });
+
+  it('a changes-only walk has it only when a section with a widget changed', () => {
+    const at = '2026-12-01T00:00:00Z';
+    const l = { ...withWidgets(), status: 'review', reviewState: { round: 1 }, review: [] };
+    expect(walkSteps({ ...l, edits: [{ sectionId: 's1', at }] }, { changesOnly: true }).some((s) => s.id === 'widgets')).toBe(false);
+    expect(walkSteps({ ...l, edits: [{ sectionId: 's2', at }] }, { changesOnly: true }).some((s) => s.id === 'widgets')).toBe(true);
+  });
+
+  it('a widget block edit marks «التجارب» changed too', () => {
+    const steps = walkSteps(withWidgets());
+    expect(changedStepIds(steps, [{ sectionId: 's2', entity: 'block', label: 'WIDGET', at: '2026-12-01' }]).sort()).toEqual(['section:s2', 'widgets']);
+  });
+
+  it('a widget block that names no widget is a finding that blocks approval', () => {
+    const f = walkFindings(withWidgets()).find((x) => x.id === 'widget:w2');
+    expect(f.blocks).toBe(true);
+    expect(walkFindings(withWidgets()).some((x) => x.id === 'widget:w1')).toBe(false);
+  });
+});
