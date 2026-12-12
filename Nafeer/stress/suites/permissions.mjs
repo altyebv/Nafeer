@@ -56,8 +56,8 @@ export default async function permissions() {
     ['questions list', 'GET', () => `/api/content/questions?subjectId=${G}`, null, READERS],
     ['export subject', 'GET', () => `/api/export?subjectId=${G}`, null, READERS],
     ['coverage of subject', 'GET', () => `/api/coverage/${G}`, null, READERS],
-    ['media list', 'GET', () => '/api/media', null, [...READERS, 'outsider', 'otherLead', 'applicant', 'rejected']],
-    ['my profile', 'GET', () => '/api/contributors/me', null, [...READERS, 'outsider', 'otherLead'].filter((r) => r !== 'admin').concat('applicant', 'rejected')],
+    ['media list', 'GET', () => '/api/media', null, [...READERS, 'outsider', 'otherLead']],   // signed in means approved
+    ['my profile', 'GET', () => '/api/contributors/me', null, [...READERS, 'outsider', 'otherLead'].filter((r) => r !== 'admin')],
     // ── Writing content ──
     ['edit lesson title', 'PUT', (f) => `/api/content/lessons/${f.lessonId}`, () => ({ title: 'عنوان جديد' }), OWNER, lesson()],
     ['submit for review', 'PATCH', (f) => `/api/content/lessons/${f.lessonId}`, () => ({ status: 'review' }), OWNER, lesson()],
