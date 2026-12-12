@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let payload = { id: 'contributor_1', sessionVersion: 0 };
-let contributor = { sessionVersion: 0 };
+let contributor = { sessionVersion: 0, status: 'approved' };
 let cookieToken = 'signed.jwt';
 
 const query = {
@@ -27,7 +27,7 @@ const { getCurrentUser } = await import('@/lib/auth');
 
 beforeEach(() => {
   payload = { id: 'contributor_1', sessionVersion: 0 };
-  contributor = { sessionVersion: 0 };
+  contributor = { sessionVersion: 0, status: 'approved' };
   cookieToken = 'signed.jwt';
   findById.mockClear();
   query.select.mockClear();
@@ -47,8 +47,15 @@ describe('contributor session version', () => {
 
   it('treats pre-version sessions as version zero until a password reset', async () => {
     payload = { id: 'contributor_1' };
-    contributor = {};
+    contributor = { status: 'approved' };
     await expect(getCurrentUser()).resolves.toMatchObject({ id: 'contributor_1' });
+  });
+
+  it('rejects the session of a contributor no longer approved', async () => {
+    for (const status of ['rejected', 'pending']) {
+      contributor = { sessionVersion: 0, status };
+      await expect(getCurrentUser()).resolves.toBeNull();
+    }
   });
 
   it('rejects sessions for deleted contributors', async () => {
