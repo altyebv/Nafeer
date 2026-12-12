@@ -5,7 +5,8 @@ import { Badge, Button, Card, Select, Textarea, cx } from '@/components/ui';
 import { LessonPhone } from '@/components/editor/lesson/LessonPreviewModal';
 import QuestionTryout from '@/components/editor/quizbank/QuestionTryout';
 import { formatNumber, formatRelative } from '@/lib/format';
-import { REACTIONS, WRONG_PREFIX, anchors, isRoundTwo, previousNotes, sectionEdits, walkFindings } from '@/lib/walk';
+import { REACTIONS, WRONG_PREFIX, anchors, isRoundTwo, previousNotes, sectionEdits, walkFindings, widgetBlocks } from '@/lib/walk';
+import WidgetsScreen from '@/components/review/WidgetsScreen';
 
 // ─── The review walk (docs/review-conversation.md R3, concept A) ──────────────
 // The trail on one side, the lesson as the student meets it in the middle,
@@ -272,6 +273,7 @@ function anchorChoices(lesson, step) {
   }
   if (step.kind === 'questions') return [anchors.lesson(), ...lesson.questions.map((q, i) => anchors.question(q, i))];
   if (step.kind === 'feed') return [anchors.lesson(), ...lesson.feed.map((f, i) => anchors.feed(f, i))];
+  if (step.kind === 'widgets') return [anchors.lesson(), ...widgetBlocks(lesson).map((w) => w.anchor)];
   if (step.kind === 'before') return [anchors.meta(), anchors.lesson()];
   return [anchors.lesson()];
 }
@@ -418,6 +420,8 @@ export default function ReviewWalk({ lesson, steps, walk, setWalk, decision, onS
     screen = <QuestionsScreen lesson={lesson} onNote={startNote} />;
   } else if (current.kind === 'feed') {
     screen = <FeedScreen lesson={lesson} onNote={startNote} />;
+  } else if (current.kind === 'widgets') {
+    screen = <WidgetsScreen lesson={lesson} onNote={startNote} />;
   } else {
     screen = decision;
   }
