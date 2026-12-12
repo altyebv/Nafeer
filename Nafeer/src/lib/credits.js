@@ -11,6 +11,7 @@
 import { Lesson } from '@/lib/models/Lesson';
 import { Contributor } from '@/lib/models/Contributor';
 import { REAL_PEOPLE } from '@/lib/SeedActor';
+import { FRIEND_NAME } from '@/shared/leaving';
 
 // `helper` and `developer`: a need on the board delivered and accepted
 // (docs/together.md C3, C5).
@@ -87,6 +88,10 @@ const APP_ROLE = { author: 'AUTHOR', editor: 'EDITOR', reviewer: 'REVIEWER', hel
  * (not a person, or no longer here) is left out. null when nobody is left.
  * Pure.
  */
+/** The name a person is credited under: their own, or «أحد أصدقاء بشير». Pure. */
+export const creditName = (p) =>
+  (p?.status === 'left' && p.left?.remembered === 'friend' ? FRIEND_NAME : p?.name || '');
+
 export function creditsForApp(lesson, nameOf) {
   const credited = (kind) => (lesson?.credits || [])
     .filter((c) => c.kind === kind)
@@ -111,7 +116,9 @@ export function creditsForApp(lesson, nameOf) {
  * `creditsForApp` for each lesson: contentId → credits or null. Read from the
  * live lessons, not from what a release ships: a lesson being revised ships
  * its approved copy, which keeps no credits (lib/publishedCopy.js). Names are
- * the people's names now; the seed actor and the dev login are nobody.
+ * the people's names now; the seed actor and the dev login are nobody, and
+ * someone who left as a friend with no name is «أحد أصدقاء بشير»
+ * (docs/leaving.md).
  */
 export async function appCredits(contentIds = []) {
   const ids = [...new Set(contentIds)];
@@ -124,9 +131,9 @@ export async function appCredits(contentIds = []) {
     .map(idOf)
     .filter(Boolean))];
   const found = people.length
-    ? await Contributor.find({ _id: { $in: people }, ...REAL_PEOPLE }).select('name').lean()
+    ? await Contributor.find({ _id: { $in: people }, ...REAL_PEOPLE }).select('name status left.remembered').lean()
     : [];
 
-  const names = new Map(found.map((p) => [idOf(p._id), p.name]));
+  const names = new Map(found.map((p) => [idOf(p._id), creditName(p)]));
   return new Map(lessons.map((l) => [l.contentId, creditsForApp(l, (id) => names.get(id))]));
 }
