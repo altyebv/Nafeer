@@ -16,6 +16,7 @@ export const LIMITS = {
   passwordResetRequest: { limit: 3,  windowSec: 60 * 60 },
   passwordResetConfirm: { limit: 10, windowSec: 15 * 60 },
   support:            { limit: 5,  windowSec: 60 * 60 },
+  leaveReturn:        { limit: 10, windowSec: 15 * 60 },
   visit:              { limit: 60, windowSec: 10 * 60 },
 };
 
