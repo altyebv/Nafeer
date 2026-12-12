@@ -1,4 +1,5 @@
 import { cleanSkills } from '@/shared/skills';
+import { cleanWhatsapp, HELLO_MAX } from '@/lib/buddy';
 import { NextResponse } from 'next/server';
 import { getCurrentUser, signToken, setAuthCookie, buildTokenPayload } from '@/lib/auth';
 import { connectDB } from '@/lib/db';
@@ -78,6 +79,21 @@ export async function PATCH(request) {
     update.skills = cleanSkills(body.skills);
   }
 
+  // The buddy (docs/together.md C6): volunteering, the WhatsApp number shown
+  // to one's buddy or newcomer only, and the line a newcomer reads.
+  if (body.buddy && typeof body.buddy === 'object') {
+    const b = body.buddy;
+    if (typeof b.welcomes === 'boolean') update['buddy.welcomes'] = b.welcomes;
+    if (typeof b.hello === 'string') update['buddy.hello'] = b.hello.replace(/\s+/g, ' ').trim().slice(0, HELLO_MAX);
+    if (b.whatsapp !== undefined) {
+      const wa = cleanWhatsapp(b.whatsapp);
+      if (wa === null) {
+        return NextResponse.json({ ok: false, error: 'اكتب الرقم كاملاً بمفتاح الدولة، مثل ‎+249912345678' }, { status: 400 });
+      }
+      update['buddy.whatsapp'] = wa;
+    }
+  }
+
   if (typeof body.username === 'string') {
     const USERNAME_RE = /^[\w\u0600-\u06FF._-]{3,20}$/;
     const u = body.username.trim();
@@ -109,7 +125,7 @@ export async function PATCH(request) {
     const token = await signToken(buildTokenPayload(contributor));
     await setAuthCookie(token);
 
-    return NextResponse.json({ ok: true, data: { username: contributor.username, bio: contributor.bio, skills: contributor.skills || [] } });
+    return NextResponse.json({ ok: true, data: { username: contributor.username, bio: contributor.bio, skills: contributor.skills || [], buddy: contributor.buddy || {} } });
   } catch (err) {
     if (err.code === 11000) {
       return NextResponse.json({ ok: false, error: 'اسم المستخدم مستخدم بالفعل' }, { status: 409 });
