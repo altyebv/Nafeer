@@ -1,6 +1,10 @@
 'use client';
 import { PlainItem, FamilyBlock, Icons } from './margin';
 import { readVerseMeta, isQuran, verseLines } from '@/lib/verse';
+import { useEffect, useState } from 'react';
+import { useWidgetStore } from '@/store/widgetStore';
+import { stillFor, stillUrl, widgetMeta } from '@/shared/widgets';
+import WidgetStage from '@/components/widgets/WidgetStage';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // VerseBlock — a preview of Basheer's VerseBlock.kt, close enough to check the
@@ -101,15 +105,39 @@ export function VerseBlock({ block }) {
 }
 
 /** A widget block, read-only: Nafeer cannot edit widgets yet (docs/contract.md §4). */
+/**
+ * A WIDGET block as the lesson shows it before the student taps: its still,
+ * title, invite line and task. «جرّبها» runs the widget itself from its files
+ * (components/widgets/WidgetStage.jsx) when it is one of the app's.
+ */
 export function WidgetBlock({ block }) {
-  let meta = block.metadata;
-  if (typeof meta === 'string') { try { meta = JSON.parse(meta); } catch { meta = null; } }
+  const [trying, setTrying] = useState(false);
+  const catalogue = useWidgetStore((s) => s.catalogue);
+  const meta = widgetMeta(block.metadata);
+  const known = !!(meta.widget && catalogue?.widgets?.[meta.widget]);
+  // Only the catalogue's stills are served; a widget written in Nafeer shows none until it is added.
+  const still = known ? stillUrl(meta.still || stillFor(meta.widget)) : null;
+  useEffect(() => { if (meta.widget) useWidgetStore.getState().loadCatalogue(); }, [meta.widget]);
   return (
     <PlainItem>
-      <div dir="rtl" style={{ border: '1px dashed var(--b-rule-strong)', borderRadius: 8, padding: 12 }}>
-        <p style={{ ...small, color: 'var(--b-ink)', fontWeight: 700 }}>تجربة: {meta?.title || meta?.widget || 'بدون اسم'}</p>
-        {block.content && <p style={small}>{block.content}</p>}
-        <p style={{ ...small, marginTop: 4 }}>{meta?.widget ? `${meta.widget} · ` : ''}التجارب ما بتتعدّل في نفير لسه.</p>
+      <div dir="rtl" style={{ border: '1px solid var(--b-rule-strong)', borderRadius: 12, overflow: 'hidden' }}>
+        {trying && known ? (
+          <WidgetStage source={{ name: meta.widget }} params={meta.params || {}} showLog={false} title={meta.title || meta.widget} frameClassName="h-[30rem]" />
+        ) : still && meta.widget ? (
+          <img src={still} alt="" style={{ display: 'block', width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', background: 'var(--b-paper)' }} />
+        ) : null}
+        <div style={{ padding: 12 }}>
+          <p style={{ ...small, color: 'var(--b-ink)', fontWeight: 700 }}>{meta.title || meta.widget || (meta.request ? 'تجربة مطلوبة' : 'تجربة')}</p>
+          {block.content && <p style={small}>{block.content}</p>}
+          {meta.task?.text && <p style={{ ...small, marginTop: 4, color: 'var(--b-accent-text)' }}>{meta.task.text}</p>}
+          {!meta.widget && <p style={{ ...small, marginTop: 4 }}>{meta.request?.needId ? 'تُكتب في نفير — لا تظهر للطلاب حتى تُختار.' : 'لم تُختر التجربة بعد.'}</p>}
+          {known && (
+            <button type="button" onClick={() => setTrying((v) => !v)}
+              style={{ ...small, marginTop: 8, padding: '4px 12px', borderRadius: 999, border: '1px solid var(--b-rule-strong)', background: 'transparent', color: 'var(--b-ink)', cursor: 'pointer' }}>
+              {trying ? 'أوقفها' : 'جرّبها'}
+            </button>
+          )}
+        </div>
       </div>
     </PlainItem>
   );
