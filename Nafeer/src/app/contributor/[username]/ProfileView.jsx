@@ -10,6 +10,7 @@ import { SUBJECTS_CATALOG }              from '@/shared/curriculum';
 import { ActivityGraph, Badge, Button, Card, EmptyState, Stat, cx } from '@/components/ui';
 import { ShareCardDialog }           from '@/components/profile/ShareCardDialog';
 import { SKILL_LABEL } from '@/shared/skills';
+import { formatDate } from '@/lib/format';
 import { HonoursShelf, Testimonials } from '@/components/honours/HonoursShelf';
 import { GiveHonours }               from '@/components/honours/GiveHonours';
 
@@ -201,6 +202,9 @@ export default function ProfileView({ profile, lessons = { wrote: [], contribute
   const subject   = SUBJECT_MAP[profile.subject];
   const roleLabel = ROLE_LABELS[profile.role] || ROLE_LABELS.contributor;
   const joinYear  = profile.createdAt ? new Date(profile.createdAt).getFullYear() : null;
+  // Left, and chose to be remembered by name (docs/leaving.md).
+  const leftAt    = profile.left?.at || null;
+  const since     = profile.onboardedAt || profile.createdAt;
 
   const totalContent = CONTENT_STATS.reduce((sum, s) => sum + (stats[s.key] || 0), 0);
   const hasAnyStats  = totalContent > 0 || IMPACT_STATS.some((s) => stats[s.key] > 0) || (stats.totalTimeMs || 0) > 0;
@@ -227,6 +231,7 @@ export default function ProfileView({ profile, lessons = { wrote: [], contribute
                 <div>
                   <h1 className="t-h1 text-fg-strong flex items-center gap-2 flex-wrap">
                     {profile.name}
+                    {leftAt && <Badge size="sm">غادر</Badge>}
                   </h1>
                   {profile.username && (
                     <p dir="ltr" className="t-label font-normal text-fg-accent text-right">@{profile.username}</p>
@@ -237,7 +242,9 @@ export default function ProfileView({ profile, lessons = { wrote: [], contribute
                   <Badge tone="accent">{roleLabel.ar}</Badge>
                   {subject && <Badge>{subject.nameAr}</Badge>}
                   {(profile.skills || []).map((s) => <Badge key={s}>{SKILL_LABEL[s] || s}</Badge>)}
-                  {joinYear && <Badge>منذ {joinYear}</Badge>}
+                  {leftAt
+                    ? <Badge>كان في نفير من {formatDate(since, 'month')} إلى {formatDate(leftAt, 'month')}</Badge>
+                    : joinYear && <Badge>منذ {joinYear}</Badge>}
                   {activity?.thanksCount > 0 && (
                     // Colleagues' «شكراً على هذا» (docs/together.md C0); hidden ones aren't counted.
                     <Badge tone="accent" icon={HandHeart}>شكره زملاؤه {activity.thanksCount} مرة</Badge>
