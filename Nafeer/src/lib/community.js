@@ -6,6 +6,7 @@ import { Unit } from '@/lib/models/Unit';
 import { Contributor } from '@/lib/models/Contributor';
 import { Announcement } from '@/lib/models/announcement';
 import { Thanks } from '@/lib/models/Thanks';
+import { Buddy } from '@/lib/models/Buddy';
 import { REAL_PEOPLE } from '@/lib/SeedActor';
 import { SUBJECTS_CATALOG } from '@/shared/curriculum';
 
@@ -50,9 +51,10 @@ export function subjectBars(counts, catalog = SUBJECTS_CATALOG) {
  *   unit   a unit whose lessons are all approved
  * `lessons`: every non-archived lesson (subjectId, unitContentId, status,
  * revising, reviewedAt, createdBy, ownerId). `people`: Map id → name, real
- * people only — anyone else is left out of a moment.
+ * people only — anyone else is left out of a moment. `buddies`: Map newcomer
+ * id → their buddy's id, for a first lesson reached with one (C6): «— بمرافقة».
  */
-export function deriveMoments({ lessons, units, people, now = new Date() }) {
+export function deriveMoments({ lessons, units, people, buddies = new Map(), now = new Date() }) {
   const since = now.getTime() - MOMENT_DAYS * DAY_MS;
   const recent = (d) => d && new Date(d).getTime() >= since;
   const moments = [];
@@ -68,9 +70,12 @@ export function deriveMoments({ lessons, units, people, now = new Date() }) {
   }
   for (const [who, f] of firstAt) {
     if (!people.has(who) || !recent(f.at)) continue;
+    const buddy = buddies.get(who);
+    const withBuddy = buddy && people.has(buddy) ? ` — بمرافقة ${firstName(people.get(buddy))}` : '';
     moments.push({
-      id: `first:${who}`, kind: 'first', subjectId: f.subjectId, at: new Date(f.at), people: [who],
-      text: `اعتُمد أول درس ل${firstName(people.get(who))} في مادة ${SUBJECT_NAME[f.subjectId] || ''}`.trim(),
+      id: `first:${who}`, kind: 'first', subjectId: f.subjectId, at: new Date(f.at),
+      people: withBuddy ? [who, buddy] : [who],
+      text: `اعتُمد أول درس ل${firstName(people.get(who))} في مادة ${SUBJECT_NAME[f.subjectId] || ''}${withBuddy}`.replace(/\s+/g, ' ').trim(),
     });
   }
 
@@ -122,14 +127,18 @@ export function leadLinesOf(announcements) {
 export async function buildCommunity(now = new Date()) {
   await connectDB();
   const weekAgo = new Date(now.getTime() - 7 * DAY_MS);
-  const [lessons, units, joined, announcements] = await Promise.all([
+  const [lessons, units, joined, announcements, guided] = await Promise.all([
     Lesson.find({ status: { $ne: 'archived' } })
       .select('subjectId unitContentId status revising reviewedAt createdBy ownerId').lean(),
     Unit.find({}).select('contentId title').lean(),
     Contributor.countDocuments({ status: 'approved', onboardedAt: { $gte: weekAgo }, ...REAL_PEOPLE }),
     Announcement.find({ community: true, createdAt: { $gte: new Date(now.getTime() - LEAD_LINE_DAYS * DAY_MS) } })
       .sort({ createdAt: -1 }).limit(50).select('body authorName targetSubjects createdAt').lean(),
+    // First lessons reached with a buddy (C6), for «— بمرافقة».
+    Buddy.find({ endReason: 'first-lesson', endedAt: { $gte: new Date(now.getTime() - MOMENT_DAYS * DAY_MS) } })
+      .select('newcomerId buddyId').lean(),
   ]);
+  const buddies = new Map(guided.map((b) => [String(b.newcomerId), String(b.buddyId)]));
 
   const counts = new Map();
   for (const l of lessons) {
@@ -139,13 +148,13 @@ export async function buildCommunity(now = new Date()) {
     counts.set(l.subjectId, c);
   }
 
-  const authorIds = [...new Set(lessons.filter(isApproved).map(authorOf).filter(Boolean))];
+  const authorIds = [...new Set([...lessons.filter(isApproved).map(authorOf), ...buddies.values()].filter(Boolean))];
   const peopleDocs = authorIds.length
     ? await Contributor.find({ _id: { $in: authorIds }, status: 'approved', ...REAL_PEOPLE }).select('_id name').lean()
     : [];
   const people = new Map(peopleDocs.map((p) => [String(p._id), p.name]));
 
-  const moments = deriveMoments({ lessons, units, people, now });
+  const moments = deriveMoments({ lessons, units, people, buddies, now });
   // Claps survive a rebuild: counted back from the thanks themselves.
   const claps = moments.length
     ? await Thanks.aggregate([
