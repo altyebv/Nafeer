@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlignLeft, BookOpen, CircleHelp, Feather, Heading2, Image, List, Minus, PenLine, Quote, Search, Sigma, Sparkles, Table2, Zap,
+  AlignLeft, BookOpen, CircleHelp, Feather, Heading2, Image, List, Minus, PenLine, Quote, Search, Sigma, SlidersHorizontal, Sparkles, Table2, Zap,
 } from 'lucide-react';
 import { BLOCK_TYPE_CONFIG } from '@/shared/constants';
 import { cx } from '@/components/ui';
@@ -35,6 +35,7 @@ const GROUPS = [
   ] },
   { name: 'تفاعلي', items: [
     { type: 'QUESTION', hint: 'سؤال يسأله التطبيق في هذا المكان من الدرس', words: 'سؤال تحقق اختبار تذكر' },
+    { type: 'WIDGET', hint: 'تجربة من تطبيق بشير يحرّكها الطالب، أو طلب تجربة جديدة', words: 'تجربة تفاعلية محاكاة ويدجت widget' },
   ] },
   { name: 'تنظيم', items: [
     { type: 'DIVIDER', hint: 'فاصل بين فكرتين', words: 'فاصل خط' },
@@ -43,7 +44,7 @@ const GROUPS = [
 
 const ICONS = {
   TEXT: AlignLeft, HEADING: Heading2, LIST: List, QUOTE: Quote, EXAMPLE: PenLine, HIGHLIGHT_BOX: BookOpen,
-  TIP: Sparkles, FORMULA: Sigma, TABLE: Table2, IMAGE: Image, GIF: Zap, QUESTION: CircleHelp, DIVIDER: Minus,
+  TIP: Sparkles, FORMULA: Sigma, TABLE: Table2, IMAGE: Image, GIF: Zap, QUESTION: CircleHelp, DIVIDER: Minus, WIDGET: SlidersHorizontal,
   VERSE: Feather,
 };
 
