@@ -11,6 +11,7 @@ vi.mock('@/lib/imageRequests', () => ({
   hasMissingImage: vi.fn(async () => !!db.missingImage),
   MISSING_IMAGE: 'missing image',
 }));
+vi.mock('@/lib/widgets', () => ({ unreadyWidget: vi.fn(async () => db.unreadyWidget || null) }));
 vi.mock('@/lib/SeedActor', () => ({ REAL_PEOPLE: {} }));
 vi.mock('@/lib/lessonItems', () => ({ approveLessonItems: vi.fn(), heldCards: vi.fn() }));
 vi.mock('@/lib/models/Lesson', () => ({
@@ -37,6 +38,7 @@ beforeEach(() => {
   db.doc = { contentId: 'L', status: 'review', version: 4, contentRev: 2, changelog: [] };
   db.matched = 1;
   db.missingImage = false;
+  db.unreadyWidget = null;
   db.updates = [];
 });
 
@@ -56,6 +58,12 @@ describe('approving a lesson', () => {
   it('refuses while an image is still missing', async () => {
     db.missingImage = true;
     await expect(approve('4.2')).rejects.toMatchObject({ code: 'MISSING_IMAGE' });
+    expect(db.updates).toEqual([]);
+  });
+
+  it('refuses while a widget block is not ready (C5)', async () => {
+    db.unreadyWidget = 'widget not ready';
+    await expect(approve('4.2')).rejects.toMatchObject({ code: 'MISSING_WIDGET', message: 'widget not ready' });
     expect(db.updates).toEqual([]);
   });
 
