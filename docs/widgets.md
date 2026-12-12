@@ -4,14 +4,15 @@ A widget is a small interactive page that ships inside the Basheer app: a lesson
 WIDGET block names one and gives it settings. The kit, its engines and every
 widget are files in the app's build, and the app runs nothing else: its widget
 WebView serves only those files and the fonts, with network loads off
-(`WidgetStage.kt`, `widgetFileFor`). So **Nafeer writes blocks, never code.**
+(`WidgetStage.kt`, `widgetFileFor`). So **Nafeer writes blocks; it holds a new
+widget's code only until the owner bundles it into Basheer** (§7).
 
 Basheer's code is the source of truth, as for [contract.md](contract.md). The app
 side is described in Basheer's `docs/features/widgets.md`.
 
-Status, 2026-12-11: the engine is in Nafeer (§1) with its catalogue (§2).
-Authoring is not built: the editor, the preview route and who may author
-widget blocks are §6.
+Status, 2026-12-12: the engine is in Nafeer (§1) with its catalogue (§2);
+the preview (§5) and authoring (§6) are built (docs/together.md C5), and a
+new widget can be written in Nafeer for review before the owner adds it (§7).
 
 ---
 
@@ -128,13 +129,18 @@ be changed. So:
   The host then calls `window.basheer.start({ params, dark, colors, reducedMotion })`
   itself; `colors` takes `paper`, `ink`, `ink-2` and `accent`. The kit does
   not start itself when `BasheerHost` exists.
-- **Framing.** Nafeer's headers forbid framing: `next.config.js` sends
-  `X-Frame-Options: DENY` and `frame-ancestors 'none'`. A preview inside the
-  editor needs `SAMEORIGIN` and `'self'` on the preview paths. The pages need
-  nothing else from the CSP: scripts, styles and fonts from the same origin,
-  nothing from the network.
+- **Framing.** Nafeer's headers forbid framing (`X-Frame-Options: DENY`,
+  `frame-ancestors 'none'`) except on `/assets/widgets/*`, `/res/font/*` and
+  `/widget-sandbox.html`, which get `SAMEORIGIN` and a CSP of their own:
+  scripts, styles, images and fonts from the same origin, `connect-src 'none'`.
+- **Built.** `scripts/serve-widget-kit.mjs` copies the kit into `public/` (on
+  `predev`, `prebuild` and `widgets:sync`). The editor runs a widget in
+  `/widget-sandbox.html`, framed `sandbox="allow-scripts"` (an opaque origin,
+  so a volunteer's draft cannot reach the editor); it posts the page, params
+  and theme, and the page defines `BasheerHost`, posting each call back. The
+  fonts carry `Access-Control-Allow-Origin: *` for that origin.
 
-## 6. Authoring in Nafeer (to build)
+## 6. Authoring in Nafeer (built 2026-12-12)
 
 What the editor and publish must hold to:
 
@@ -151,12 +157,21 @@ What the editor and publish must hold to:
    build, as it holds back other unready items.
 6. A preview (§5).
 7. Who may create and edit widget blocks: an owner's decision, not part of this
-   contract.
+   contract. Taken for now: anyone who may edit the lesson (docs/together.md C5).
+
+The checks are `checkWidgetBlock` and `widgetHoldBack` in `src/shared/widgets.js`;
+approval refuses an unready widget block (`MISSING_WIDGET`).
 
 ## 7. A new widget
 
-Written in Basheer, because it must ship in the app, then synced. Every step
-is checked by Basheer's `WidgetTest` or by the sync.
+It ships in the app, so it ends up in Basheer and comes back by the sync. A
+volunteer writes it in Nafeer first, for a board request (docs/together.md
+C5): the four files on `/editor/board/widget/<need>`, checked (no network, no
+modules, no hex colours, a readable `widget.json`) and tried beside them; the
+lead or the lesson's owner reviews and accepts it; the owner downloads the
+files from «تجارب تنتظر بشير», puts them in `assets/widgets/<name>/` and
+follows the steps below from 5. Every step is checked by Basheer's
+`WidgetTest` or by the sync.
 
 1. Make `assets/widgets/<name>/` and copy a kit widget's `index.html`. It loads
    `kit.css`, `kit.js`, the engines the widget uses, then `widget.js`, with
