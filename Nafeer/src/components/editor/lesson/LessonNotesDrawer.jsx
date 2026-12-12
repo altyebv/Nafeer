@@ -71,6 +71,9 @@ function NoteCard({ note, currentUser, onResolve, onDelete }) {
             <span className="text-[12px] font-semibold text-ink-200 font-arabic leading-none">
               {note.authorName || 'مساهم'}
             </span>
+            {note.authorRole === 'lead' && (
+              <span className="text-[10px] text-amber-400 font-arabic leading-none">قائد الفريق</span>
+            )}
             <span className={`text-[9px] px-1.5 py-0.5 rounded-full border font-arabic leading-none ${cfg.color}
               ${note.noteType === 'review_feedback' ? 'border-amber-800/40' : note.noteType === 'flag' ? 'border-red-800/40' : 'border-ink-700/40'}`}>
               <Icon size={11} strokeWidth={1.9} className="inline ml-1" /> {cfg.label}
