@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useShallow } from 'zustand/react/shallow';
 import EditorPage from '@/components/editor/layout/EditorPage';
 import { Badge, Button, Card, ConfirmButton, Dialog, EmptyState, Field, Input, Menu, PageHeader, Select, Stat, Textarea } from '@/components/ui';
@@ -94,6 +95,9 @@ export default function LeadTeamPage({ subjectId, viewerId }) {
           )}
       </Card>
 
+      {/* Who left lately, and their drafts open to the team (docs/leaving.md). */}
+      {team.left?.length > 0 && <LeftRecently people={team.left} windowDays={team.windowDays} />}
+
       {/* Newcomers and their buddies (docs/together.md C6). */}
       <TeamBuddies buddies={team.buddies} post={post} onChange={load} />
 
@@ -106,6 +110,38 @@ export default function LeadTeamPage({ subjectId, viewerId }) {
       {dialog?.kind === 'assign' && <AssignDialog post={post} member={dialog.member} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'away'   && <AwayDialog post={post} onClose={() => setDialog(null)} onDone={done} />}
     </EditorPage>
+  );
+}
+
+function LeftRecently({ people, windowDays }) {
+  return (
+    <Card padding="none" className="overflow-hidden"
+      title={<span className="block px-4 pt-4">غادروا مؤخراً</span>}>
+      <p className="px-4 pb-3 t-caption text-fg-subtle">آخر {daysLabel(windowDays)}. دروسهم المعتمدة باقية، ومسوداتهم مفتوحة لمن يتولاها.</p>
+      <ul>
+        {people.map((p) => (
+          <li key={p.id} className="flex flex-col gap-1 px-4 py-3 border-t border-line">
+            <span className="flex items-center gap-2 flex-wrap">
+              <span className="t-ui text-fg-muted">{p.name}</span>
+              <Badge size="sm">غادر {p.at ? formatDate(p.at, 'short') : ''}</Badge>
+            </span>
+            {p.drafts.length > 0
+              ? (
+                <span className="t-caption text-fg-subtle">
+                  {arCount(p.drafts.length, { one: 'درس واحد عاد', two: 'درسان عادا', few: 'دروس عادت', many: 'درساً عاد' })} للمنهج:{' '}
+                  {p.drafts.map((d, i) => (
+                    <span key={d.contentId}>
+                      {i > 0 && '، '}
+                      <Link href={`/editor/lessons/${encodeURIComponent(d.contentId)}`} className="text-fg-accent hover:underline">{d.title}</Link>
+                    </span>
+                  ))}
+                </span>
+              )
+              : <span className="t-caption text-fg-subtle">لم يترك مسودات.</span>}
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
