@@ -58,8 +58,8 @@ async function races() {
   await all(30, (i) => crew[i % 6].post(`/api/content/lessons/${l.lessonId}/notes`, { text: `تعليق ${i}` }));
   const doc = await lessonDoc(l.lessonId);
   check(S, 'comment-storm', 'medium', '30 comments at once are all kept', doc.notes.length === 30 && doc.notesCount === 30, { kept: doc.notes.length, count: doc.notesCount });
-  await all(10, (i) => crew[0].patch(`/api/content/lessons/${l.lessonId}/notes/${doc.notes[i]._id}`, { resolved: true }));
-  const resolved = (await lessonDoc(l.lessonId)).notes.filter((n) => n.resolved).length;
+  await all(10, (i) => crew[0].patch(`/api/content/lessons/${l.lessonId}/notes/${doc.notes[i]._id}`, { action: 'fix' }));
+  const resolved = (await lessonDoc(l.lessonId)).notes.filter((n) => n.state === 'fixed').length;
   check(S, 'resolve-storm', 'medium', 'ticking off comments quickly loses none', resolved === 10, { ticked: 10, stored: resolved });
 
   // Approve while the author submits a change to the lesson details.
