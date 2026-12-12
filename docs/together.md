@@ -2,7 +2,9 @@
 
 Status, 2026-12-11: C0 (colleagues' thanks), C1 (the shared picture), C2
 (profile and honours), C3 (the board) and C4 (contributors who aren't
-authors) built, waiting for their review gate; C5–C7 not started. Phases C0–C7 with a review
+authors) built, waiting for their review gate; C5 (widgets) built 2026-12-12, waiting for its
+review gate; C6 (the buddy) built 2026-12-12, waiting for its review gate; C7 paused
+2026-12-12 by the owner (board drawn, nothing built). Phases C0–C7 with a review
 gate after each. Checked against `docs/contract.md` as of
 `81f6d0e` (lesson credits, §4 WIDGET).
 
@@ -397,6 +399,82 @@ What a developer needs from Nafeer is small: the need, the lesson's context,
 and the credit. Their workspace is Basheer's repository, so the board needs a
 way to mark a need delivered with a link to the widget's change there.
 
+*Superseded by the owner at the design gate (2026-12-12): the developer writes
+the widget's files in Nafeer, and Nafeer holds them until the owner bundles
+them into Basheer by hand. Steps 3 and 4 above read as below.*
+
+**Built (2026-12-12).** Decision 4 answered by the owner: contributors see and
+review a new widget before it reaches Basheer; Nafeer only holds its code
+files and the owner bundles them by hand — no pull script, no pull request.
+The design is the «widgets» page of the UI-pass canvas. How it works:
+
+- **The block** (`components/editor/blocks/WidgetEditor.jsx`), added from
+  «إضافة عنصر» → تفاعلي → «تجربة تفاعلية». Empty, it offers «اختر تجربة
+  موجودة» or «اطلب تجربة جديدة». The picker lists the catalogue with stills,
+  a kind filter and search, and warns on a widget whose `since` is above
+  `minVersionCode` (read once a session from `GET /api/widgets?min=1`, cached
+  ten minutes on the server). Picked, the block opens in place: title, the
+  invite line, «الإعدادات» (a field per param by type; a default is a
+  placeholder and only changed values are stored) and «التحدي» (none, a
+  preset, or a rule on a value; `task.text`, `task.done` counted to 200), and
+  one check line from `shared/widgets.js` (`checkWidgetBlock`).
+- **The preview** (`components/widgets/WidgetStage.jsx`). The widget runs
+  from its real files in `/widget-sandbox.html`, framed `sandbox="allow-scripts"`
+  (an opaque origin: no cookies, no API, `connect-src 'none'`). Nafeer posts
+  it the page, params and theme; a `BasheerHost` shim posts back what the app
+  would hear (`ready`, `progress`, `reached`, `step`), shown under it. From
+  1280px it takes the side column while a widget block is open; narrower,
+  «جرّبها هنا» under the block. The read-only block shows the still, title,
+  line and task, with «جرّبها».
+- **Serving the kit**: `scripts/serve-widget-kit.mjs` (run by `predev`,
+  `prebuild` and `widgets:sync`) copies `widget-kit/assets/widgets` and
+  `res/font` into `public/` (git-ignored), so they are CDN files.
+  `next.config.js` allows framing (`SAMEORIGIN`) and gives a sandbox CSP only
+  on those paths and the sandbox page; the fonts carry
+  `Access-Control-Allow-Origin: *` for the opaque origin.
+- **A request**: «أرسله للوحة» posts a `widget` need for `development` with
+  «يفعل الطالب / يتعلم» and an optional sketch link (`Need.sketch`); one open
+  request per block. The block keeps `request: {does, learns, sketch, needId}`
+  (stripped from the app export) and shows the need's state from the lesson
+  GET (`widgetRequests`, read only when the lesson has a widget block).
+- **The code** (`lib/models/WidgetCode.js`, `lib/widgets.js`): the taker
+  opens «اكتب التجربة» → `/editor/board/widget/<need>`
+  (`components/together/WidgetWorkshop.jsx`): `widget.js`, `widget.json`,
+  `index.html`, `still.svg` as text, starting from a kit template
+  (`shared/widgetTemplate.js`), with a folder name, live checks
+  (`checkWidgetFiles`: no network, no modules, no hex colours, a readable
+  `widget.json`, a clean still, a name not in the catalogue or taken) and the
+  widget beside them. «أرسلها للمراجعة» is the board's deliver: the code must
+  pass, is snapshotted (last five rounds), and becomes `submitted`. The lead
+  or the lesson's owner tries it there and accepts (credit `developer`,
+  «برمج») or returns it with a note (back to a draft). Read by the developer,
+  the poster, the deciders and the owner; written only by the developer
+  while the need is theirs.
+- **The owner**: «تجارب تنتظر بشير» at the top of the admin «نشر للتطبيق»:
+  accepted widgets, «نزّل الملفات» (a zip made in the browser, `shared/zip.js`)
+  and «أُضيفت لبشير» (audited `widget.added`). After bundling, `widgets:sync`
+  brings it into the catalogue.
+- **Approval and publish**: approving a lesson is refused (`MISSING_WIDGET`)
+  while a widget block names no widget, names one that is neither in the
+  catalogue nor accepted, or breaks the block's rules. Publish holds back any
+  widget block whose widget is not in the catalogue or past
+  `minVersionCode`, and lists it in the release's left-out items; the rest of
+  the lesson goes.
+- **Answers taken as defaults** (no owner answer yet, review at the gate):
+  anyone who may edit the lesson creates and edits its widget blocks, the
+  lead reviewing as usual; the English `about` help from `widget.json` is
+  shown as is.
+- Deleting a widget block, its section or its lesson closes its request if
+  nobody has taken it (`closeWidgetRequests` in `lib/api/content.js`). A
+  taken or delivered one stays, since a developer's work is on it; the poster
+  or a decider closes it from the board.
+- The review walk has a «التجارب» screen after the sections
+  (`components/review/WidgetsScreen.jsx`): each widget block runs with its
+  settings and challenge, shows the approval's checks, and takes a note on
+  its block. A widget block that names no widget is a blocking finding in
+  «قبل أن تبدأ».
+- Not done: the developer's «استُخدمت في …» line on the profile.
+
 ### C6 — The buddy
 
 - An opt-in list: experienced members who tick «أرحّب بالجدد».
@@ -408,7 +486,44 @@ way to mark a need delivered with a link to the widget's change there.
   WhatsApp link). The talking stays in WhatsApp.
 - The lead can change a pairing; a paused or removed buddy is replaced.
 
+**Built (2026-12-12),** from the «TogetherBuddy» board. Pieces:
+`lib/models/Buddy.js`, `lib/buddy.js`, `Contributor.buddy`, `/api/buddy`,
+`components/together/` BuddyCard (dashboard), BuddySettings («ملفي»),
+TeamBuddies (the lead's team page). How it works, and the defaults taken
+where the board left a choice open (for the review gate):
+
+- **Volunteering** is on «ملفي», «المرافقة»: «أرحّب بالجدد», a line the
+  newcomer reads (140), and a WhatsApp number in international form. The
+  number is shown only to one's buddy or newcomer, never on the profile or
+  the public API. A newcomer fills it too, so their buddy can write first.
+- **Experienced** (default): a lead, or someone with an approved lesson.
+- **A newcomer**: an approved member of a subject, not its lead, with no
+  approved lesson. Specialists (no subject) are neither newcomers nor buddies.
+- **Matching** is automatic when the newcomer opens their dashboard (no new
+  request: it rides on `/api/contributors/activity`): another subject, not
+  paused, at most 2 newcomers each (default), the least busy first, then the
+  one who waited longest. With no volunteer free the card says so.
+- **The dashboard**: the newcomer's «مرافقك» card (name, subject, line,
+  «اسأله» opening WhatsApp with a first line written, the four steps in words
+  after day one); the buddy's «ترافق» (where each newcomer is, last activity,
+  WhatsApp), with a note to the buddy alone after 7 quiet days (default).
+- **Ending**: the first approval (either approval path, after the response,
+  and checked again on the newcomer's next read) ends it, gives the buddy
+  «مرافق» (one per newcomer guided, art `buddy`), adds «— بمرافقة ياسر» to
+  the moment in «المسيرة» with the buddy counted in it, and shows the
+  newcomer an invitation for 30 days to write a testimonial (the C2 one,
+  approved by the buddy). Either of them can end it («أنهِ المرافقة», «لا أحتاج
+  مرافقاً»); a newcomer who ends it is not given another.
+- **The lead**: «الجدد ومرافقوهم» on the team page, read with its request;
+  «غيّر» / «اختر مرافقاً» picks any free volunteer from another subject;
+  audited as `buddy.change`. A paused or departed buddy is replaced on the
+  newcomer's next dashboard read, or here at once.
+
 ### C7 — «درس الأسبوع»
+
+**Paused (2026-12-12)** by the owner: not going ahead for now. The board
+«6 · Lesson of the week» is on the canvas's Together page with its open
+questions; nothing is built. Resume from there if it comes back.
 
 - Chosen by the leads in turn, with one line on why.
 - On everyone's dashboard strip (C1), a seal for its author, and an archive
@@ -429,6 +544,8 @@ before any policy work; C2's public parts wait for the privacy answer.
 - Shared picture: one snapshot document read per dashboard load; rebuilt
   hourly by the cron plus once per approval.
 - Board: read when opened; no live updates.
+- Buddy: read with the dashboard's and the team page's existing requests;
+  writes only when a pairing starts or ends.
 - «درس الأسبوع»: one write a week, carried in the snapshot.
 - Profile and certificate: public pages, cacheable (revalidate on change).
 
@@ -443,15 +560,15 @@ before any policy work; C2's public parts wait for the privacy answer.
 3. **Privacy.** What is public on a profile by default, first names on
    moments, testimonials. Nafeer's privacy policy is not drafted yet and must
    cover this alongside the Friends names and the talent pool.
-4. **Developers' access to Basheer's repository.** New widgets are built in
-   the app, so a volunteer developer needs contribution access there (a fork
-   and pull request, reviewed by the owner), not a workspace in Nafeer.
+4. **Developers' access to Basheer's repository.** *Answered (C5): no access
+   needed. A developer writes the widget in Nafeer, it is reviewed there, and
+   the owner bundles the accepted files into Basheer by hand.*
 5. **Edition credits in Basheer.** Lesson credits already ship (contract §6).
    A whole-app credits page per subject per edition, and labels for new roles
    (`HELPER`, `DEVELOPER`, or finer), are Basheer changes on top.
 6. **Students reached and student thanks.** How `firstViewCount` and
    `thanksCount` from `aggregates_lessons` come back to Nafeer (a periodic
    pull by the cron into the lesson, say) and what is shown (a rough figure).
-7. **The widget list in Nafeer.** How Nafeer learns which widgets exist, their
-   params and their first `versionCode`: a file Basheer publishes with each
-   build, a copy kept by hand, or read from the manifest.
+7. **The widget list in Nafeer.** *Answered before C5: `widget-kit/`, a copy
+   synced from Basheer (`npm run widgets:sync`), with `catalogue.json`
+   (docs/widgets.md §2).*
