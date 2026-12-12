@@ -52,6 +52,7 @@ const COPY = {
   onboarding: ['أهلاً بك في نفير', 'قُبل طلبك. بقيت خطوة واحدة: حسابك، ثم أول درس.'],
   approved:   ['أنت مساهم في نفير', 'حسابك جاهز.'],
   rejected:   ['شكراً لك', 'لم نقبل الطلب لهذا الدور الآن. يمكنك التقديم لدور آخر يحتاج متطوعين.'],
+  left:       ['شكراً لك', 'غادرت نفير، ونتمنى لك كل الخير. رسالة الوداع في بريدك فيها رابط يعيد فتح حسابك خلال 14 يوماً، وبعدها يكون الرجوع بطلب جديد.'],
   pool:       ['شكراً لك', 'لمسنا فيك إمكانيات بنقدّرها، لكن ما في مكان في المجموعة الحالية. اختار أدناه كيف تبقى قريباً منّا — أو لا شيء، القرار ليك.'],
 };
 
@@ -61,7 +62,7 @@ function Application({ d, token, justSent }) {
   const subject = d.subjects.map((id) => SUBJECTS_BY_ID[id]?.nameAr).filter(Boolean).join('، ');
 
   const order = ['sent', 'interview', 'review', 'decision', 'account'];
-  const at = { new: 1, invited: 1, answered: 2, onboarding: 4, approved: 5, rejected: 3, pool: 3 }[d.stage] ?? 1;
+  const at = { new: 1, invited: 1, answered: 2, onboarding: 4, approved: 5, rejected: 3, pool: 3, left: 5 }[d.stage] ?? 1;
   const rejected = d.stage === 'rejected' || d.stage === 'pool';
   const stages = [
     ['أرسلت طلبك', formatDate(d.submittedAt, 'medium')],
