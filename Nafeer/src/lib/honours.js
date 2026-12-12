@@ -10,6 +10,7 @@ import { REAL_PEOPLE } from '@/lib/SeedActor';
 import { leadCan } from '@/lib/leads';
 import { recordAudit } from '@/lib/audit';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
+import { FRIEND_NAME } from '@/shared/leaving';
 
 // ─── Honours on the profile (docs/together.md C2) ─────────────────────────────
 // What someone gave, recorded where it can be seen. Not a game: no points, no
@@ -285,8 +286,8 @@ export function shapeSeal(s) {
   const h = HONOURS[s.kind] || { word: s.kind, title: s.kind, art: 'from-people', frame: 'people' };
   return {
     id: String(s._id), kind: s.kind, word: h.word, title: h.title, art: h.art, frame: h.frame,
-    from: s.fromName ? String(s.fromName).trim().split(/\s+/)[0] : '',
-    fromFull: s.fromName || '',
+    from: s.fromFriend ? FRIEND_NAME : s.fromName ? String(s.fromName).trim().split(/\s+/)[0] : '',
+    fromFull: s.fromFriend ? FRIEND_NAME : s.fromName || '',
     subject: subjectName(s.subjectId),
     reason: s.reason || '', at: s.at, hidden: !!s.hidden,
   };
@@ -323,10 +324,17 @@ export async function profileHonours(contributor) {
     hide.honours ? [] : Seal.find({ toId: contributor._id, hidden: false }).sort({ at: 1 }).lean(),
     hide.testimonials ? [] : Testimonial.find({ toId: contributor._id, status: 'approved' }).sort({ at: -1 }).limit(20).lean(),
   ]);
+  // Givers who left as a friend with no name are shown as one (docs/leaving.md).
+  const givers = [...new Set([...seals, ...testimonials].map((x) => String(x.fromId || '')).filter((id) => OBJECT_ID.test(id)))];
+  const friends = givers.length
+    ? new Set((await Contributor.find({ _id: { $in: givers }, status: 'left', 'left.remembered': 'friend' }).select('_id').lean()).map((c) => String(c._id)))
+    : new Set();
+  const isFriend = (x) => friends.has(String(x.fromId || ''));
   return {
-    ...groupHonours(seals),
+    ...groupHonours(seals.map((s) => (isFriend(s) ? { ...s, fromFriend: true } : s))),
     testimonials: testimonials.map((t) => ({
-      id: String(t._id), text: t.text, from: t.fromName || '', subject: subjectName(t.fromSubject), at: t.at,
+      id: String(t._id), text: t.text, from: isFriend(t) ? FRIEND_NAME : t.fromName || '',
+      subject: isFriend(t) ? '' : subjectName(t.fromSubject), at: t.at,
     })),
     hidden: { stats: !!hide.stats, thanks: !!hide.thanks },
   };
