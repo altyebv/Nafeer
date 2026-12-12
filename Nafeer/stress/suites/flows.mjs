@@ -40,7 +40,15 @@ async function joinJourney(admin) {
   const again = await anon.post('/api/contributors/request', form);
   check(S, 'join-duplicate', 'low', 'applying twice is refused clearly', again.status === 409, again.status);
 
-  const token = applied.body.interviewToken;
+  // Review first (c0f51d0): the owner sends the interview link; it is never in
+  // the application's response.
+  const interviewFor = async (to) => {
+    const c = await col('contributors').findOne({ email: to });
+    await admin.patch('/api/admin/contributors', { id: String(c._id), action: 'send_interview' });
+    return (await col('contributors').findOne({ _id: c._id })).interviewToken;
+  };
+  check(S, 'join-no-token', 'high', 'the application response carries no interview token', !applied.body.interviewToken, 'token returned');
+  const token = await interviewFor(email);
   const iv = await anon.get(`/api/interview?token=${token}`);
   check(S, 'join-interview-open', 'high', 'the interview link opens', iv.status === 200, iv.body);
   const answers = iv.body.data.questions.map((q) => ({ questionId: q._id, answer: 'إجابة مطولة ومفصلة تشرح طريقتي في التدريس. '.repeat(12) }));
@@ -50,8 +58,8 @@ async function joinJourney(admin) {
   m = await newMail(n);
   check(S, 'join-answered-applicant', 'low', 'the applicant gets proof the answers arrived (email)', m.some((x) => x.to === email), m);
   check(S, 'join-answered-reviewer', 'medium', 'someone responsible hears that answers are waiting', m.some((x) => x.to !== email), 'nothing until a lead digest or the dashboard');
-  const huge = await anon.post('/api/contributors/request', { ...form, email: `big_${email}` });
-  const bigIv = await anon.post('/api/interview', { token: huge.body.interviewToken, answers: answers.map((a) => ({ ...a, answer: 'ط'.repeat(2_000_000) })), microTask: 'ط'.repeat(500_000) });
+  await anon.post('/api/contributors/request', { ...form, email: `big_${email}` });
+  const bigIv = await anon.post('/api/interview', { token: await interviewFor(`big_${email}`), answers: answers.map((a) => ({ ...a, answer: 'ط'.repeat(2_000_000) })), microTask: 'ط'.repeat(500_000) });
   check(S, 'join-answer-cap', 'medium', 'an anonymous interview answer has a size limit', bigIv.status >= 400, `${bigIv.status} for ~3MB of Arabic`);
 
   const lead = await person({ lead: ALL_PERMS });
@@ -133,9 +141,9 @@ async function reviewJourney(admin) {
   check(S, 'resubmit-blocked', 'medium', 'cannot resubmit with open comments', early.status === 409, early.status);
   const bystander = await person({ name: 'عابر' });
   const noteList = (await author.get(`/api/content/lessons/${lessonId}/notes`)).body.data.notes;
-  const meddle = await bystander.patch(`/api/content/lessons/${lessonId}/notes/${noteList[0]._id}`, { resolved: true });
+  const meddle = await bystander.patch(`/api/content/lessons/${lessonId}/notes/${noteList[0]._id}`, { action: 'fix' });
   check(S, 'resolve-others', 'medium', 'an unrelated member cannot tick off someone else’s review comment', meddle.status === 403, meddle.status);
-  for (const note of noteList) await author.patch(`/api/content/lessons/${lessonId}/notes/${note._id}`, { resolved: true });
+  for (const note of noteList) await author.patch(`/api/content/lessons/${lessonId}/notes/${note._id}`, { action: 'fix' });
   const resubmit = await author.patch(`/api/content/lessons/${lessonId}`, { status: 'review' });
   check(S, 'resubmit', 'high', 'resubmits once comments are resolved', resubmit.status === 200, resubmit.body);
 
