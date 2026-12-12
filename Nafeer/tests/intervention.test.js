@@ -26,7 +26,9 @@ vi.mock('@/lib/models/Contributor', () => ({
 }));
 vi.mock('@/lib/models/Lesson', () => ({
   Lesson: {
-    find: vi.fn((f) => q(lessons.filter((l) => f.contentId.$in.includes(l.contentId)))),
+    find: vi.fn((f) => q(f.contentId
+      ? lessons.filter((l) => f.contentId.$in.includes(l.contentId))
+      : lessons.filter((l) => l.ownerId === f.ownerId && (l.status || 'draft') === f.status))),
     findOne: vi.fn((f) => q(lessons.find((l) => l.contentId === f.contentId) ?? null)),
     // Applies an ownerId claim to the in-memory lessons, like the real write.
     updateOne: vi.fn(async (f, u) => {
@@ -37,7 +39,7 @@ vi.mock('@/lib/models/Lesson', () => ({
     findOneAndUpdate: vi.fn(() => q(null)),
   },
 }));
-vi.mock('@/lib/models/Section', () => ({ Section: { find: vi.fn(() => q([])) } }));
+vi.mock('@/lib/models/Section', () => ({ Section: { find: vi.fn(() => q([])), distinct: vi.fn(async () => []) } }));
 vi.mock('@/lib/models/Block',   () => ({ Block:   { find: vi.fn(() => q([])) } }));
 vi.mock('@/lib/models/announcement', () => ({ Announcement: { create: vi.fn(async (d) => d) } }));
 
@@ -235,6 +237,13 @@ describe('unclaimed scaffold lessons', () => {
     await claimLesson(member, 'S1', NOW);
     const other = { id: 'other', role: 'contributor', subject: 'PHYSICS', lead: null };
     await expect(claimLesson(other, 'S1', NOW)).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('nobody holds more than three lessons they have not started; a lead may', async () => {
+    for (const id of ['D1', 'D2', 'D3']) lessons.push(lesson({ contentId: id, createdBy: 'seed', ownerId: 'member', status: 'draft' }));
+    await expect(claimLesson(member, 'S1', NOW)).rejects.toMatchObject({ status: 409 });
+    const lead = { id: 'member', role: 'contributor', subject: 'PHYSICS', lead: { active: true, subject: 'PHYSICS' } };
+    await expect(claimLesson(lead, 'S1', NOW)).resolves.toMatchObject({ contentId: 'S1' });
   });
 
   it('not across subjects, and never a lesson a real person owns', async () => {
