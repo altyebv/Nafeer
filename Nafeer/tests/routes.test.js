@@ -33,6 +33,7 @@ vi.mock('@/lib/api/content', () => ({
   batchUpsertBlocks:                   vi.fn(async (blocks) => ({ saved: blocks, conflicts: [] })),
   deleteBlock:                         vi.fn(async () => {}),
   deleteCheckpointQuestionsForSections: vi.fn(async () => {}),
+  closeWidgetRequests:                 vi.fn(async () => {}),
 }));
 
 const { Contributor } = await import('@/lib/models/Contributor');
