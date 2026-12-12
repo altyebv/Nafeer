@@ -50,6 +50,16 @@ const ContributorSchema = new mongoose.Schema(
     // Approved with no subject: a specialist, who works from the board.
     skills: { type: [String], default: [] },
 
+    // The buddy (docs/together.md C6). `welcomes`: they volunteer to guide
+    // newcomers from other subjects («أرحّب بالجدد»). `whatsapp`: digits only,
+    // shown to their buddy or newcomer alone, never on the profile. `hello`:
+    // the line a newcomer reads under their name.
+    buddy: {
+      welcomes: { type: Boolean, default: false },
+      whatsapp: { type: String, default: '', trim: true },
+      hello:    { type: String, default: '', trim: true, maxlength: 140 },
+    },
+
     // ── Application / demographic fields ─────────────────────────────────────
     background:         { type: String, default: '', trim: true },
     fieldOfStudy:       { type: String, default: '', trim: true },
