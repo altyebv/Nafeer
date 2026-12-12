@@ -71,3 +71,35 @@ export async function sendLeadDigests(now = new Date()) {
   }
   return sent;
 }
+
+/**
+ * What waits for the owner (lib/digest.js buildOwnerWaiting): applications not
+ * yet reviewed, answered interviews and lessons in review where no lead is
+ * active. A handful of counts, once a day.
+ */
+export async function ownerWaiting(now = new Date()) {
+  await connectDB();
+  const leads = (await Contributor.find({ 'lead.active': true, status: 'approved', ...REAL_PEOPLE })
+    .select('subject lead').lean())
+    .map((c) => normaliseLead(c.lead, c.subject))
+    .filter((l) => l && !(l.awayUntil && new Date(l.awayUntil) > now));
+  const led = [...new Set(leads.map((l) => l.subject))];
+  const unanswered = {
+    status: 'pending', ...REAL_PEOPLE,
+    dynamicAnswersSubmittedAt: null, 'interviewAnswers.submittedAt': null,
+  };
+  const [toReview, fresh, answered, review] = await Promise.all([
+    Contributor.countDocuments({ ...unanswered, interviewToken: null }),
+    Contributor.countDocuments({ ...unanswered, interviewToken: null, createdAt: { $gte: new Date(now - 86_400_000) } }),
+    Contributor.countDocuments({
+      status: 'pending', ...REAL_PEOPLE, pendingDecision: null,
+      $or: [{ dynamicAnswersSubmittedAt: { $ne: null } }, { 'interviewAnswers.submittedAt': { $ne: null } }],
+      'subjectsOfInterest.0': { $nin: led },
+    }),
+    Lesson.aggregate([
+      { $match: { status: 'review', subjectId: { $nin: led } } },
+      { $group: { _id: '$subjectId', count: { $sum: 1 } } },
+    ]),
+  ]);
+  return { toReview, fresh, answered, review: review.map((r) => ({ subjectId: r._id, count: r.count })) };
+}
