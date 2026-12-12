@@ -55,6 +55,41 @@ const securityHeaders = [
   ...(isDev ? [] : [{ key: 'Strict-Transport-Security', value: 'max-age=63072000' }]),
 ];
 
+// ── Widget preview (docs/widgets.md §5) ──────────────────────────────────────
+// The kit and its widgets are served from /assets/widgets/ and their fonts
+// from /res/font/, copied from widget-kit/ (scripts/serve-widget-kit.mjs).
+// A widget runs in /widget-sandbox.html, framed by the editor with
+// sandbox="allow-scripts": an opaque origin, so its font loads are
+// cross-origin and need the CORS header. Only these paths may be framed,
+// and only by Nafeer itself. The sandbox page may run the widget's inline
+// code and load the kit, and may connect nowhere.
+const sandboxPolicy = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'none'",
+  "form-action 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'self'",
+].join('; ');
+
+const widgetHeaders = [
+  { source: '/assets/widgets/:path*', headers: [
+    { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+    { key: 'Content-Security-Policy', value: sandboxPolicy },
+  ] },
+  { source: '/res/font/:path*', headers: [
+    { key: 'Access-Control-Allow-Origin', value: '*' },
+    { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  ] },
+  { source: '/widget-sandbox.html', headers: [
+    { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+    { key: 'Content-Security-Policy', value: sandboxPolicy },
+  ] },
+];
+
 const nextConfig = {
   serverExternalPackages: ['mongoose'],
 
@@ -66,7 +101,8 @@ const nextConfig = {
   },
 
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    // Later entries override earlier ones for the same key: the widget paths last.
+    return [{ source: '/:path*', headers: securityHeaders }, ...widgetHeaders];
   },
 
   images: {
