@@ -2,6 +2,7 @@ import { requireSubjectAccess, ok, err } from '@/lib/api/guard';
 import { getLessonsForSubject } from '@/lib/api/lessons';
 import { connectDB } from '@/lib/db';
 import { Lesson } from '@/lib/models/Lesson';
+import { Unit } from '@/lib/models/Unit';
 import { initialChangelog } from '@/lib/models/versioning';
 import { trackStat } from '@/lib/trackStat';
 import { ensureSystemSeedContributor } from '@/lib/SeedActor';
@@ -46,6 +47,11 @@ export async function POST(request) {
       : user.id;
 
     await connectDB();
+
+    // The unit must exist and be this subject's (stress x-wrong-unit, x-ghost-unit).
+    if (typeof unitContentId !== 'string' || !(await Unit.exists({ contentId: unitContentId, subjectId }))) {
+      return err('الوحدة غير موجودة في هذه المادة', 400);
+    }
 
     // Test subjects should behave like seeded test content: new lessons
     // are created approved so the delta/publish flow stays consistent.
