@@ -11,8 +11,10 @@ import { savePublishedCopy, dropPublishedCopy } from '@/lib/publishedCopy';
 import { trackStat } from '@/lib/trackStat';
 import { assertCanSubmit, ReviewError, noteActionError, noteActionChanges, validateReply, validateQuestion, cleanAnchor } from '@/lib/review';
 import { hasMissingImage, MISSING_IMAGE } from '@/lib/imageRequests';
+import { unreadyWidget } from '@/lib/widgets';
 import { approveLessonItems } from '@/lib/lessonItems';
 import { markCommunityStale } from '@/lib/community';
+import { buddyAfterApprovalLater } from '@/lib/buddy';
 
 export { writeHistory };
 
@@ -161,6 +163,9 @@ export async function updateLessonStatus(
   if (newStatus === 'approved' && await hasMissingImage(contentId)) {
     throw new ReviewError(MISSING_IMAGE, 'MISSING_IMAGE');
   }
+  // A widget block that names no widget the app has, or whose settings break its rules (C5).
+  const widgetIssue = newStatus === 'approved' ? await unreadyWidget(contentId) : null;
+  if (widgetIssue) throw new ReviewError(widgetIssue, 'MISSING_WIDGET');
 
   const action =
     newStatus === 'approved' ? 'approved' :
@@ -202,6 +207,8 @@ export async function updateLessonStatus(
   if (newStatus === 'approved') {
     // «المسيرة» is rebuilt by its next reader (docs/together.md C1).
     await markCommunityStale();
+    // A newcomer's first approved lesson ends their buddy pairing (C6).
+    buddyAfterApprovalLater(current.ownerId || current.createdBy, contentId);
     setPayload.reviewedAt = new Date();
     setPayload['reviewState.returned'] = false;
   }
