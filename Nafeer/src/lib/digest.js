@@ -82,3 +82,41 @@ export function buildDigest(events, now = new Date()) {
     message: [`ما فعله قادة الفرق في آخر 24 ساعة (${actions(events.length)}):`, ...lines].join('\n'),
   };
 }
+
+const applications = (n) => arCount(n, { one: 'طلب واحد', two: 'طلبان', few: 'طلبات', many: 'طلباً' });
+const lessonCount  = (n) => arCount(n, { one: 'درس واحد', two: 'درسان', few: 'دروس', many: 'درساً' });
+
+/**
+ * What waits for the owner, from lib/leadDigest.js ownerWaiting(). Pure; null
+ * when nothing waits. Applications are the owner's first (review first, then
+ * an interview); answers and lessons only where no lead is there to act.
+ * @param w { fresh, toReview, answered, review: [{ subjectId, count }] }
+ */
+export function buildOwnerWaiting(w) {
+  const lines = [];
+  if (w?.toReview) {
+    lines.push(`• ${applications(w.toReview)} لم تُراجَع بعد${w.fresh ? `، منها ${applications(w.fresh)} في آخر 24 ساعة` : ''}.`);
+  }
+  if (w?.answered) lines.push(`• ${applications(w.answered)} أجاب أصحابها عن المقابلة في مواد بلا قائد، ولم يُقرَّر فيها.`);
+  for (const r of w?.review || []) {
+    lines.push(`• ${lessonCount(r.count)} بانتظار المراجعة في ${SUBJECTS_BY_ID[r.subjectId]?.nameAr || r.subjectId}، ولا قائد للمادة.`);
+  }
+  return lines.length ? lines : null;
+}
+
+/**
+ * The owner's one daily email: what waits for them, then what leads did.
+ * Null when there is neither.
+ */
+export function ownerDigest(events, waiting, now = new Date()) {
+  const done = buildDigest(events, now);
+  const waits = buildOwnerWaiting(waiting);
+  if (!done && !waits) return null;
+  const parts = [];
+  if (waits) parts.push('ما ينتظرك:', ...waits);
+  if (done) parts.push(...(waits ? [''] : []), done.message);
+  return {
+    subject: waits ? `نفير: ما ينتظرك اليوم — ${formatDate(now, 'medium')}` : done.subject,
+    message: parts.join('\n'),
+  };
+}
