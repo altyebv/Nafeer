@@ -67,6 +67,9 @@ export async function fileAppeal(user, { kind, lessonId = null, text }, now = ne
 
   const appeal = await Appeal.create({
     ...target, kind, text: body, byId: String(user.id), byName: user.name || '',
+  }).catch((e) => {
+    if (e?.code === 11000) throw new AppealError('لديك اعتراض مفتوح على هذا بالفعل', 409);
+    throw e;
   });
 
   // The owner hears at once — appeals are rare and time matters to the member.
