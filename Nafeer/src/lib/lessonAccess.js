@@ -72,12 +72,13 @@ const notOwner = (title) =>
 /**
  * Who these owner ids are, in one read: `names` for the real people, and
  * `unclaimed` for the rest — the seed actor's placeholder id, the system_seed
- * account, or no account at all.
+ * account, no account at all, or someone who has left (no longer approved):
+ * their lesson is open to the subject again (stress leaver-no-lead).
  */
 export async function ownerDirectory(ownerIds) {
   const ids = [...new Set(ownerIds.filter(Boolean).map(String))];
   if (!ids.length) return { names: new Map(), unclaimed: new Set() };
-  const real = await Contributor.find({ _id: { $in: ids }, ...REAL_PEOPLE }).select('_id name').lean();
+  const real = await Contributor.find({ _id: { $in: ids }, status: 'approved', ...REAL_PEOPLE }).select('_id name').lean();
   const names = new Map(real.map((c) => [String(c._id), c.name || '']));
   return { names, unclaimed: new Set(ids.filter((id) => !names.has(id))) };
 }
@@ -111,6 +112,9 @@ export async function assertCanEditLessons(user, lessonIds, now = new Date()) {
   return lessons;
 }
 
+/** Claimed lessons a member may hold before writing any of them. */
+export const MAX_UNSTARTED = 3;
+
 export class ClaimError extends Error {
   constructor(message, status = 400) {
     super(message);
@@ -134,6 +138,19 @@ export async function claimLesson(user, contentId, now = new Date()) {
   const unclaimed = (await unclaimedOwners([lessonOwnerId(lesson)])).size > 0;
   if (!lessonAccess(lesson, user, now, { unclaimed }).canClaim) {
     throw new ClaimError('هذا الدرس في عهدة زميل — اطلب من قائد الفريق إسناده إليك', 403);
+  }
+
+  // Nobody reserves the whole subject (stress claim-limit): a member holds at
+  // most MAX_UNSTARTED claimed drafts with nothing written in them yet. A lead
+  // assigns freely and is not limited.
+  if (!user.lead?.active) {
+    const drafts = await Lesson.find({ ownerId: user.id, status: 'draft' }).select('contentId').lean();
+    if (drafts.length >= MAX_UNSTARTED) {
+      const started = new Set(await Section.distinct('lessonContentId', { lessonContentId: { $in: drafts.map((d) => d.contentId) } }));
+      if (drafts.filter((d) => !started.has(d.contentId)).length >= MAX_UNSTARTED) {
+        throw new ClaimError(`لديك ${MAX_UNSTARTED} دروس لم تبدأها بعد — ابدأ أحدها أو اتركه ليتولاه غيرك`, 409);
+      }
+    }
   }
 
   const res = await Lesson.updateOne(
