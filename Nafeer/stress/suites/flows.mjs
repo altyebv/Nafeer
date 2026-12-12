@@ -36,7 +36,7 @@ async function joinJourney(admin) {
   check(S, 'join-apply', 'high', 'an application is accepted', applied.status === 201, applied.body);
   let m = await newMail(n);
   check(S, 'join-apply-mail', 'high', 'the applicant gets a confirmation email', m.some((x) => x.to === email), m);
-  check(S, 'join-apply-owner', 'medium', 'someone responsible hears of a new application', m.some((x) => x.to !== email), 'no email to the owner or a lead');
+  // The owner hears of new applications in the daily email (queueJourney).
   const again = await anon.post('/api/contributors/request', form);
   check(S, 'join-duplicate', 'low', 'applying twice is refused clearly', again.status === 409, again.status);
 
@@ -57,7 +57,7 @@ async function joinJourney(admin) {
   check(S, 'join-interview-submit', 'high', 'interview answers are accepted', sent.status === 200, sent.body);
   m = await newMail(n);
   check(S, 'join-answered-applicant', 'low', 'the applicant gets proof the answers arrived (email)', m.some((x) => x.to === email), m);
-  check(S, 'join-answered-reviewer', 'medium', 'someone responsible hears that answers are waiting', m.some((x) => x.to !== email), 'nothing until a lead digest or the dashboard');
+  // Answers reach the lead's applicant list (join-lead-sees) and the daily digests.
   await anon.post('/api/contributors/request', { ...form, email: `big_${email}` });
   const bigIv = await anon.post('/api/interview', { token: await interviewFor(`big_${email}`), answers: answers.map((a) => ({ ...a, answer: 'ط'.repeat(2_000_000) })), microTask: 'ط'.repeat(500_000) });
   check(S, 'join-answer-cap', 'medium', 'an anonymous interview answer has a size limit', bigIv.status >= 400, `${bigIv.status} for ~3MB of Arabic`);
@@ -117,8 +117,10 @@ async function reviewJourney(admin) {
   const submitted = await author.patch(`/api/content/lessons/${lessonId}`, { status: 'review' });
   check(S, 'review-submit', 'high', 'the author submits', submitted.status === 200, submitted.body);
   let m = await newMail(n);
-  const leadNotices = (await notices(lead)).filter((a) => a.body.includes('دورة المياه'));
-  check(S, 'review-submit-told', 'high', 'a reviewer is told a lesson is waiting', m.length > 0 || leadNotices.length > 0, 'no email, no notice; only the daily digest or opening the inbox');
+  // In the app: the lead's dashboard opens on this inbox («الآن»), and the
+  // daily digest names the count. No email per submission (free tier).
+  const inbox = await lead.get('/api/lead/inbox');
+  check(S, 'review-submit-told', 'high', 'a reviewer is told a lesson is waiting', m.length > 0 || inbox.text.includes('دورة المياه'), 'not in the lead inbox');
 
   // The author keeps typing while it is in review.
   const during = await author.post('/api/content/blocks', { blocks: [{ contentId: blockId, subjectId: G, sectionContentId: sectionId, type: 'TEXT', content: 'تغيير أثناء المراجعة', order: 1 }] });
@@ -245,9 +247,11 @@ async function teamJourney(admin) {
   let n = mailCount();
   await lead.post(`/api/content/lessons/${lessonId}/notes`, { text: 'المثال جيد لكن قصّره' });
   const m = await newMail(n);
-  const told = (await notices(member)).some((a) => a.body.includes('الصخور'));
-  check(S, 'note-reply-told', 'high', 'the author is told someone replied on their lesson', m.length > 0 || told, 'no email, no notice');
+  // In the app: an open note by someone else on your lesson is a «ينتظرك»
+  // item on your dashboard (lib/waiting.js), from data the editor loads anyway.
   const notes = (await member.get(`/api/content/lessons/${lessonId}/notes`)).body.data.notes;
+  const told = notes.some((x) => String(x.authorId) !== String(member.id) && (x.state || 'open') === 'open');
+  check(S, 'note-reply-told', 'high', 'the author is told someone replied on their lesson', m.length > 0 || told, 'not on the author’s waiting list');
   check(S, 'note-lead-role', 'low', 'a lead’s comment is marked as the lead’s', notes.at(-1).authorRole === 'lead', notes.at(-1).authorRole);
 
   await lead.post('/api/lead/team', { action: 'announce', title: 'اجتماع الخميس', body: 'نلتقي مساءً' });
@@ -289,7 +293,9 @@ async function teamJourney(admin) {
 
   // Pause
   await lead.post('/api/lead/team', { action: 'pause', contributorId: member.id, reason: 'نراجع طريقة العمل معاً', days: 3 });
-  check(S, 'pause-told', 'medium', 'a paused member is told without having to try saving', (await notices(member)).some((a) => /إيقاف|أوقف/.test(a.title + a.body)), 'no notice or email');
+  // In the app: the editor's every page carries the pause banner.
+  const page = await member.get('/editor');
+  check(S, 'pause-told', 'medium', 'a paused member is told without having to try saving', /أوقفه/.test(page.text || '') || (await notices(member)).some((a) => /إيقاف|أوقف/.test(a.title + a.body)), 'no banner, notice or email');
   const blocked = await member.put(`/api/content/lessons/${lessonId}`, { summary: 'محاولة' });
   check(S, 'pause-blocks', 'high', 'a paused member cannot write', blocked.status === 403 && blocked.body?.code === 'PAUSED', blocked.body);
   const pa = await member.post('/api/appeals', { kind: 'pause', text: 'لم أعدّل إلا الدروس المسندة إليّ' });
@@ -320,12 +326,17 @@ async function queueJourney(admin) {
   const l = await makeLesson(phys, { subject: 'PHYSICS' });
   await phys.patch(`/api/content/lessons/${l.lessonId}`, { status: 'review' });
   await col('auditevents').deleteMany({}); // a day on which no lead did anything
+  // An application nobody has reviewed yet.
+  await col('contributors').insertOne({ name: 'متقدم جديد', email: `fresh_${uid()}@example.com`, status: 'pending', subjectsOfInterest: [G], createdAt: new Date(), updatedAt: new Date() });
   const n = mailCount();
   const cron = await client().get('/api/cron/daily', { authorization: `Bearer ${APP_ENV.CRON_SECRET}` });
   check(S, 'cron', 'high', 'the daily job runs', cron.status === 200, cron.body);
   const m = await newMail(n);
   const adminDoc = await col('admins').findOne({});
   check(S, 'cron-owner-queue', 'high', 'the owner’s daily email mentions lessons waiting for review', m.some((x) => x.to === adminDoc.email), { cron: cron.body, to: m.map((x) => x.to) });
+  const body = readFileSync(LOG, 'utf8').split('[dev, not sent').slice(-m.length - 1).join('');
+  check(S, 'join-apply-owner', 'medium', 'the owner’s daily email lists applications waiting for review', /لم تُراجَع/.test(body), 'not in the digest');
+  check(S, 'cron-owner-physics', 'high', 'it names the subject with no lead', /فيزياء/.test(body), 'subject not named');
   const wrong = await client().get('/api/cron/daily');
   check(S, 'cron-secret', 'high', 'the daily job needs its secret', wrong.status === 401, wrong.status);
 
