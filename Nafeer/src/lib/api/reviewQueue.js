@@ -1,6 +1,7 @@
 import { connectDB } from '@/lib/db';
 import { reviewStamp, atStamp, STALE_APPROVAL } from '@/lib/reviewStamp';
 import { hasMissingImage, MISSING_IMAGE } from '@/lib/imageRequests';
+import { unreadyWidget } from '@/lib/widgets';
 import { approveLessonItems, heldCards } from '@/lib/lessonItems';
 import { Lesson }   from '@/lib/models/Lesson';
 import { Concept }  from '@/lib/models/Concept';
@@ -15,6 +16,7 @@ import { buildThread, reviewTally, wordsOf } from '@/lib/conversation';
 import { LessonHistory } from '@/lib/models/LessonHistory';
 import { getLessonWithContent } from '@/lib/api/lessons';
 import { REAL_PEOPLE } from '@/lib/SeedActor';
+import { buddyAfterApprovalLater } from '@/lib/buddy';
 import { SubjectGuide } from '@/lib/models/SubjectGuide';
 
 // ─── getReviewQueue ───────────────────────────────────────────────────────────
@@ -238,6 +240,9 @@ export async function approveOrReject(contentId, type, newStatus, adminObjId, no
   if (type === 'lesson' && newStatus === 'approved' && await hasMissingImage(contentId)) {
     throw new ReviewError(MISSING_IMAGE, 'MISSING_IMAGE');
   }
+  // A widget block that names no widget the app has, or whose settings break its rules (C5).
+  const widgetIssue = type === 'lesson' && newStatus === 'approved' ? await unreadyWidget(contentId) : null;
+  if (widgetIssue) throw new ReviewError(widgetIssue, 'MISSING_WIDGET');
 
   const newVersion = (doc.version || 1) + 1;
   const action = newStatus === 'approved' ? 'approved' : 'edited';
@@ -279,6 +284,8 @@ export async function approveOrReject(contentId, type, newStatus, adminObjId, no
   // own profile for "did this actually make it out the door".
   if (newStatus === 'approved' && type === 'lesson') {
     trackStat(doc.createdBy, 'publishedLessons');
+    // A newcomer's first approved lesson ends their buddy pairing (C6).
+    buddyAfterApprovalLater(doc.ownerId || doc.createdBy, contentId);
   }
 
   return { contentId, status: newStatus };
