@@ -133,6 +133,7 @@ export async function PATCH(request) {
 
   const contributor = await Contributor.findById(id);
   if (!contributor) return NextResponse.json({ message: 'Contributor not found' }, { status: 404 });
+  const wasApproved = contributor.status === 'approved';
 
   // Re-send the link currently on file without rotating its token.
   if (action === 'resend_link_email') {
@@ -249,6 +250,10 @@ export async function PATCH(request) {
     onboardingLink = getOnboardingLink(token);
   }
 
+  // Leaving approved ends every session they hold (lib/auth.js reads both).
+  if (wasApproved && contributor.status !== 'approved') {
+    contributor.sessionVersion = (contributor.sessionVersion ?? 0) + 1;
+  }
   await contributor.save();
 
   // A decision ends the interview: no reminder for it.
