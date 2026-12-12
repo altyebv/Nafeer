@@ -22,6 +22,8 @@ const NeedSchema = new mongoose.Schema(
     blockId:     { type: String, default: null },
     lessonTitle: { type: String, default: '' },
     text:        { type: String, required: true, maxlength: 400 },
+    // A widget request's sketch or example: an http(s) link the author gave (C5).
+    sketch:      { type: String, default: '' },
     // The skill that answers it (C4 matches people by it); null for "anyone".
     skill:       { type: String, default: null },
     status:      { type: String, enum: NEED_STATUSES, default: 'open', index: true },
