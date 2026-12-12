@@ -44,6 +44,15 @@ const asString = (value) => (value == null ? null : typeof value === 'string' ? 
 /** A block's metadata as the app takes it: a JSON string, with style values in lower case. */
 export function blockMetadataForApp(type, metadata) {
   if (metadata == null) return null;
+  // A widget's request (C5) is Nafeer's own bookkeeping: the app never reads it.
+  if (type === 'WIDGET') {
+    const w = typeof metadata === 'string' ? (() => { try { return JSON.parse(metadata); } catch { return null; } })() : metadata;
+    if (w && typeof w === 'object' && !Array.isArray(w) && 'request' in w) {
+      const { request, ...rest } = w;
+      return JSON.stringify(rest);
+    }
+    return asString(metadata);
+  }
   if (!LOWER_CASE_STYLE.has(type)) return asString(metadata);
   let m = metadata;
   if (typeof m === 'string') {
