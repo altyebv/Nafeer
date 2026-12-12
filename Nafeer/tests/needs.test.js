@@ -5,10 +5,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // the subject's lead or the lesson's owner, which credits the helper.
 // Bridges: between two subjects, accepted by the other subject's lead.
 
-const db = vi.hoisted(() => ({ images: [], work: null, pendingWork: 0, need: null, lesson: null, concepts: [], bridge: null, exists: false, updates: [], created: [], credits: [], marks: [], audits: [] }));
+const db = vi.hoisted(() => ({ codeOk: false, decided: [], images: [], work: null, pendingWork: 0, need: null, lesson: null, concepts: [], bridge: null, exists: false, updates: [], created: [], credits: [], marks: [], audits: [] }));
 
 vi.mock('@/lib/db', () => ({ connectDB: vi.fn(async () => {}) }));
 vi.mock('@/lib/imageRequests', () => ({ openImageRequests: vi.fn(async () => db.images) }));
+vi.mock('@/lib/widgets', () => ({
+  submitCode: vi.fn(async () => (db.codeOk ? { ok: true, name: 'scale-map' } : { ok: false, status: 400, error: 'احفظ ملفات التجربة أولاً' })),
+  codeDecided: vi.fn(async (id, d) => { db.decided.push(d); }),
+}));
 vi.mock('@/lib/audit', () => ({ recordAudit: vi.fn(async (a, e) => { db.audits.push([a, e]); }) }));
 vi.mock('@/lib/honours', () => ({ awardMark: vi.fn(async (m) => { db.marks.push(m); }) }));
 vi.mock('@/lib/credits', async (orig) => ({ ...(await orig()), creditLesson: vi.fn(async (id, c) => { db.credits.push([id, c]); }) }));
@@ -41,7 +45,7 @@ vi.mock('@/lib/models/Contribution', () => ({
 }));
 
 const {
-  postNeed, takeNeed, decideNeed, closeNeed, proposeBridge, decideBridge,
+  postNeed, takeNeed, decideNeed, deliverNeed, closeNeed, proposeBridge, decideBridge,
   canPost, canDecide, creditKindOf, cleanLink, shapeNeed, takeImage, logWork, decideWork,
   isSpecialist, canReadLesson, lessonsToRead,
 } = await import('@/lib/needs');
@@ -57,7 +61,7 @@ const sara = { id: C, name: 'سارة', subject: 'GEOGRAPHY', lead: { active: tr
 const lesson = { contentId: 'G1', title: 'خطوط الطول', subjectId: 'GEOGRAPHY', createdBy: A, ownerId: null };
 
 beforeEach(() => Object.assign(db, {
-  images: [], work: null, pendingWork: 0, need: null, lesson, concepts: [], bridge: null, exists: false, updates: [], created: [], credits: [], marks: [], audits: [],
+  codeOk: false, decided: [], images: [], work: null, pendingWork: 0, need: null, lesson, concepts: [], bridge: null, exists: false, updates: [], created: [], credits: [], marks: [], audits: [],
 }));
 
 describe('who may do what', () => {
@@ -126,6 +130,29 @@ describe('needs', () => {
     expect(await decideNeed(mona, A, { decision: 'return', note: 'القسم الثالث لم يُراجع' })).toMatchObject({ ok: true });
     expect(db.updates[0][1].$set).toMatchObject({ status: 'taken', returnNote: 'القسم الثالث لم يُراجع' });
     expect(db.credits).toHaveLength(0);
+  });
+
+  it('a widget request carries a sketch link, one open request per block (C5)', async () => {
+    const ask = { lessonId: 'G1', blockId: 'blk', kind: 'widget', text: 'يفعل الطالب: يحرّك المقياس\nيتعلم: النسبة' };
+    expect(await postNeed(mona, { ...ask, sketch: 'javascript:x' })).toMatchObject({ ok: false });
+    expect(await postNeed(mona, { ...ask, sketch: 'https://example.com/s.png' })).toMatchObject({ ok: true });
+    expect(db.created[0]).toMatchObject({ kind: 'widget', skill: 'development', sketch: 'https://example.com/s.png', blockId: 'blk' });
+    db.exists = true;
+    expect(await postNeed(mona, ask)).toMatchObject({ code: 'already', status: 409 });
+  });
+
+  it('a widget is delivered as its code, and the review moves the code (C5)', async () => {
+    db.need = { _id: A, kind: 'widget', status: 'taken', subjectId: 'GEOGRAPHY', lessonId: 'G1', lessonTitle: 'خطوط الطول', takenBy: B, takenName: 'عمر' };
+    const send = () => deliverNeed(omar, A, { delivery: 'تجربة مقياس الرسم جاهزة للمراجعة' });
+    expect(await send()).toMatchObject({ ok: false });
+    expect(db.updates).toHaveLength(0);
+    db.codeOk = true;
+    expect(await send()).toMatchObject({ ok: true });
+    db.need = { ...db.need, status: 'delivered' };
+    expect(await decideNeed(sara, A, { decision: 'accept' })).toMatchObject({ ok: true });
+    expect(db.credits).toEqual([['G1', { contributorId: B, name: 'عمر', kind: 'developer' }]]);
+    expect(await decideNeed(sara, A, { decision: 'return', note: 'لا تعمل في الوضع الداكن' })).toMatchObject({ ok: true });
+    expect(db.decided).toEqual(['accept', 'return']);
   });
 
   it('only the poster or a decider closes', async () => {
