@@ -19,6 +19,7 @@ import { talentPoolInviteTemplate, talentPoolInviteDefaults }   from './talent_p
 import { interviewReminderTemplate }                            from './interview_reminder';
 import { lessonReviewedTemplate }                                   from './lesson_reviewed';
 import { passwordResetTemplate }                                    from './password_reset';
+import { goodbyeTemplate }                                          from './goodbye';
 
 /** @type {Record<string, (data: Record<string, any>) => { subject: string; html: string; text: string }>} */
 export const TEMPLATES = {
@@ -34,6 +35,7 @@ export const TEMPLATES = {
   talent_pool_invite:   talentPoolInviteTemplate,
   lesson_reviewed:      lessonReviewedTemplate,
   password_reset:       passwordResetTemplate,
+  goodbye:              goodbyeTemplate,
 };
 
 const DEFAULTS = {
