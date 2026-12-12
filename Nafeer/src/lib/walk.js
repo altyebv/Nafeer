@@ -10,6 +10,7 @@
 // components/review/ReviewWalk.jsx.
 
 import { INLINE_TYPES } from '@/lib/checkpoints';
+import { widgetMeta } from '@/shared/widgets';
 // As lib/imageRequests.js IMAGE_BLOCKS, which imports the models (server only).
 const IMAGE_BLOCKS = ['IMAGE', 'GIF', 'INTERACTIVE_IMAGE'];
 
@@ -32,10 +33,20 @@ export const anchors = {
   feed:     (f, i) => ({ kind: 'feed', id: f.id, label: `البطاقة ${i + 1}` }),
 };
 
+/** The lesson's widget blocks, with where they sit (docs/together.md C5). */
+export function widgetBlocks(lesson) {
+  const out = [];
+  (lesson.sections || []).forEach((s, si) => (s.blocks || []).forEach((b, bi) => {
+    if (b.type === 'WIDGET') out.push({ block: b, section: s, si, bi, anchor: anchors.block(b, si, bi) });
+  }));
+  return out;
+}
+
 /**
  * The screens, in order:
  *   before      findings the phone hides
  *   section     one per section, as the phone shows it, checkpoints played
+ *   widgets     the lesson's widgets, tried, with their settings and checks
  *   questions   the practice questions, played
  *   feed        the feed cards
  *   checklist   the subject's checklist, then the decision
@@ -51,6 +62,8 @@ export function walkSteps(lesson, { changesOnly = false } = {}) {
     if (touched && !touched.has(s.id)) return;
     steps.push({ id: `section:${s.id}`, kind: 'section', title: s.title || `القسم ${si + 1}`, section: s, index: si, anchor: anchors.section(s, si) });
   });
+  const widgets = widgetBlocks(lesson).filter((w) => !touched || touched.has(w.section.id));
+  if (widgets.length) steps.push({ id: 'widgets', kind: 'widgets', title: 'التجارب', anchor: anchors.lesson() });
   // Question and card edits are not in the lesson's history: a changes-only
   // walk cannot tell, so it leaves them to «امشِ الدرس كاملاً».
   if (!changesOnly && lesson.questions?.length) steps.push({ id: 'questions', kind: 'questions', title: 'الأسئلة', anchor: anchors.lesson() });
@@ -90,6 +103,8 @@ export function changedStepIds(steps, edits = [], after = null) {
     if (after && new Date(e.at) <= new Date(after)) continue;
     const id = e.sectionId ? `section:${e.sectionId}` : 'before';
     out.add(ids.has(id) ? id : 'before');
+    // A widget is on its section's screen and on «التجارب»: both are walked again.
+    if (e.sectionId && ids.has('widgets') && e.entity === 'block' && e.label === 'WIDGET') out.add('widgets');
   }
   return [...out];
 }
@@ -134,6 +149,8 @@ export function walkFindings(lesson) {
     s.blocks.forEach((b, bi) => {
       if (IMAGE_BLOCKS.includes(b.type) && blank(b.content)) {
         add(`image:${b.id}`, `صورة لم تُرفع بعد في «${s.title}» — لا يُعتمد الدرس قبلها`, anchors.block(b, si, bi), true);
+      } else if (b.type === 'WIDGET' && !widgetMeta(b.metadata).widget) {
+        add(`widget:${b.id}`, `تجربة لم تُختر بعد في «${s.title}» — لا يُعتمد الدرس قبلها`, anchors.block(b, si, bi), true);
       } else if (['TEXT', 'HEADING'].includes(b.type) && blank(b.content)) {
         add(`blank:${b.id}`, `عنصر نصي فارغ في «${s.title}»`, anchors.block(b, si, bi));
       }
