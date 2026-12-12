@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/serve-widget-kit.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/serve-widget-kit.mjs",
     "build": "next build",
     "start": "next start",
     "seed": "node --env-file=.env.local scripts/seed.js",
@@ -17,7 +19,7 @@
     "toc:import": "vite-node --config vitest.config.mjs scripts/import-toc.mjs",
     "toc:import:prod": "vite-node --mode production --config vitest.config.mjs scripts/import-toc.mjs",
     "seed:dev": "vite-node --config vitest.config.mjs scripts/seed-dev.mjs",
-    "widgets:sync": "node scripts/sync-widget-kit.mjs"
+    "widgets:sync": "node scripts/sync-widget-kit.mjs && node scripts/serve-widget-kit.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
