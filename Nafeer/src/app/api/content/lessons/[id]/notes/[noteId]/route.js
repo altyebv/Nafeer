@@ -3,6 +3,7 @@ import { Lesson } from '@/lib/models/Lesson';
 import { updateLessonNote, deleteLessonNote, actOnLessonNote } from '@/lib/api/lessons';
 import { ReviewError } from '@/lib/review';
 import { readBody } from '@/lib/limits';
+import { assertCanEditLessons } from '@/lib/lessonAccess';
 
 // PATCH /api/content/lessons/[id]/notes/[noteId]
 // The author's side of a note (docs/review-conversation.md R0).
@@ -19,6 +20,10 @@ export async function PATCH(request, { params }) {
 
     if (action !== undefined) {
       if (!['fix', 'unfix', 'reply'].includes(action)) return err('إجراء غير صالح');
+      // The author's side is the lesson's: its owner (or the owner of the
+      // platform, or a lead's open intervention), not anyone in the subject
+      // (stress resolve-others).
+      await assertCanEditLessons(user, [contentId]);
       const note = await actOnLessonNote(contentId, noteId, action, {
         side:  'author',
         actor: { id: user.id, name: user.name || '', role: user.role === 'admin' ? 'admin' : 'contributor' },
