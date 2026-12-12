@@ -24,4 +24,11 @@ const AppealSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// One open appeal per member and thing, even on a double submit (stress race
+// 'appeal'); lib/appeals.js turns the duplicate into its 409.
+AppealSchema.index(
+  { byId: 1, kind: 1, targetId: 1 },
+  { unique: true, partialFilterExpression: { status: 'open' } },
+);
+
 export const Appeal = mongoose.models.Appeal || mongoose.model('Appeal', AppealSchema);
