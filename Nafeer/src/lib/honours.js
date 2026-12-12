@@ -44,6 +44,8 @@ export const HONOURS = {
   unit:           { word: 'أتمّ وحدة', title: 'أتمّ وحدة', art: 'unit', frame: 'work' },
   reached:        { word: 'وصل للطلاب', title: 'وصل درسه إلى الطلاب', art: 'reached', frame: 'work' },
   bridge:         { word: 'جسر', title: 'مدّ جسراً بين مادتين', art: 'bridge', frame: 'work' },
+  // Guided a newcomer to their first approved lesson (C6); ref: the newcomer.
+  buddy:          { word: 'مرافق', title: 'رافق عضواً جديداً حتى أول درس له', art: 'buddy', frame: 'work' },
   help:           { word: 'وسام العون', title: 'وسام العون', art: 'from-people', frame: 'people' },
   mastery:        { word: 'وسام الإتقان', title: 'وسام الإتقان', art: 'from-people', frame: 'people' },
   patience:       { word: 'وسام الصبر', title: 'وسام الصبر', art: 'from-people', frame: 'people' },
@@ -306,7 +308,7 @@ export function groupHonours(seals) {
     if (!byKind.has(s.kind)) { byKind.set(s.kind, { ...s, stories: [] }); shelf.push(byKind.get(s.kind)); }
     byKind.get(s.kind).stories.push(s);
   }
-  const ORDER = ['founder', 'first-lesson', 'reached', 'unit', 'bridge'];
+  const ORDER = ['founder', 'first-lesson', 'reached', 'unit', 'bridge', 'buddy'];
   const rank = (s) => (ORDER.includes(s.kind) ? ORDER.indexOf(s.kind) : ORDER.length);
   shelf.sort((a, b) => rank(a) - rank(b) || new Date(a.at) - new Date(b.at));
   for (const s of shelf) s.stories.sort((a, b) => new Date(a.at) - new Date(b.at));
