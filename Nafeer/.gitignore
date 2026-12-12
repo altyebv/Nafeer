@@ -26,3 +26,7 @@ design-refs/
 .DS_Store
 Thumbs.db
 .env*.local
+
+# widget-kit copied for serving (scripts/serve-widget-kit.mjs)
+public/assets/widgets/
+public/res/font/
