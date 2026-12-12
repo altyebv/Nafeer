@@ -25,6 +25,10 @@ export const AUDIT_ACTIONS = [
   'need.accept', 'bridge.accept',
   // Contributors who aren't authors (C4): a lead's invitation, logged work confirmed.
   'specialist.invite', 'work.confirm',
+  // Widgets (C5): the owner added a widget written in Nafeer to Basheer.
+  'widget.added',
+  // The buddy (C6): a lead changed a newcomer's buddy.
+  'buddy.change',
 ];
 
 // Actions that affect someone else carry a written reason.
