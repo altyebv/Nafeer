@@ -111,9 +111,9 @@ export async function POST(request) {
   if (!c.subject) return fail('المساهم غير مرتبط بمادة');
   if (isCurrentLead(c)) return fail('المساهم قائد فريق بالفعل', 409);
 
-  // Owner-only and rare, so a count-then-write is enough; no two admins
-  // appoint for the same subject at the same moment. A lead since moved to
-  // another subject does not hold a seat here.
+  // Count, write, then check again: two appointments at once (a double click)
+  // can both pass the count, and the later one steps back (stress lead-seats).
+  // A lead since moved to another subject does not hold a seat here.
   const seated = await Contributor.countDocuments({
     subject: c.subject, 'lead.subject': c.subject, 'lead.active': true,
   });
@@ -133,6 +133,13 @@ export async function POST(request) {
   const updated = await Contributor.findByIdAndUpdate(
     c._id, { $set: { lead } }, { new: true, projection: LEAD_FIELDS },
   ).lean();
+
+  const seats = await Contributor.find({ subject: c.subject, 'lead.subject': c.subject, 'lead.active': true })
+    .sort({ 'lead.since': 1, _id: 1 }).select('_id').lean();
+  if (!seats.slice(0, MAX_LEADS_PER_SUBJECT).some((s) => String(s._id) === String(c._id))) {
+    await Contributor.updateOne({ _id: c._id }, { $set: { 'lead.active': false } });
+    return fail(`لهذه المادة ${MAX_LEADS_PER_SUBJECT} قادة بالفعل — أزل أحدهم أولاً`, 409);
+  }
 
   after(() => recordAudit(actorOf(admin), {
     action: 'lead.appoint',
