@@ -247,7 +247,7 @@
 
 | نوع البيانات                                           | مدة الاحتفاظ                      |
 | ------------------------------------------------------ | --------------------------------- |
-| الملف الشخصي على خوادمنا (فقط عند تفعيل المشاركة)      | حتى تطلب حذفه                     |
+| الملف الشخصي على خوادمنا (فقط إذا اخترت مشاركة مكانك) | حتى تطلب حذفه                     |
 | البيانات التحليلية الخام                               | 12 شهراً                          |
 | البيانات التحليلية ذات المعرفات المستعارة              | 24 شهراً                          |
 | الملاحظات وإجابات الاستبيانات                          | 12 شهراً                          |
@@ -289,7 +289,7 @@
 * طلب الاطلاع على المعلومات المرتبطة به.
 * طلب تصحيح المعلومات غير الدقيقة.
 * طلب حذف البيانات الشخصية.
-* سحب الموافقة على مشاركة بيانات التحليلات لأغراض التطوير.
+* إيقاف إرسال الملف الشخصي مع بيانات الاستخدام.
 * الاستفسار عن كيفية استخدام المعلومات ومعالجتها.
 * تقديم شكوى تتعلق بالخصوصية أو حماية البيانات.
 
@@ -600,7 +600,7 @@ We commit to retaining information for the following periods. After the applicab
 
 | Data Category                                              | Retention Period                 |
 | ---------------------------------------------------------- | -------------------------------- |
-| Onboarding profile on our servers (only if sharing is on)  | Until you request deletion       |
+| Onboarding profile on our servers (only if you share location)| Until you request deletion       |
 | Raw analytics data                                         | 12 months                        |
 | Pseudonymous analytics data                                | 24 months                        |
 | In-app feedback and survey responses                       | 12 months                        |
@@ -642,7 +642,7 @@ Subject to applicable laws and regulations, users may have rights concerning the
 * Requesting access to information associated with them.
 * Requesting correction of inaccurate information.
 * Requesting deletion of personal information.
-* Withdrawing consent to share analytics data for development purposes.
+* Stopping their profile from being sent with usage data.
 * Asking how their information is used and processed.
 * Submitting privacy or data protection complaints.
 
