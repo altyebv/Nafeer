@@ -32,6 +32,7 @@ const EXCLUDE = [
   'lib/shareCard/',                 // paints a canvas image; the card's colours are the art's
   'lib/og/',                        // draws the Open Graph JPEGs with sharp; same reason
   'lib/format.js',                  // the one place toLocaleString is allowed
+  'shared/widgetTemplate.js',       // a new widget's still, in the Basheer kit's palette
 ];
 
 const AREAS = [
