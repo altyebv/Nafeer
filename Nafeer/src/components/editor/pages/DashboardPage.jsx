@@ -13,6 +13,7 @@ import { ThanksCard } from '@/components/editor/dashboard/ThanksCard';
 import { CommunityStrip } from '@/components/together/CommunityStrip';
 import { waitingOwner } from './DashboardWaiting';
 import SpecialistHome from '@/components/together/SpecialistHome';
+import BuddyCard from '@/components/together/BuddyCard';
 
 // ─── /editor: the dashboard (canvas «Dashboard: now → us → me») ───────────────
 //
@@ -75,6 +76,7 @@ function MemberDashboard({ contributor }) {
       <DashboardHeader contributor={contributor} stats={stats} streak={activity?.summary?.streak} />
       <JoinMoment contributor={contributor} />
       <NowCard me={me} firstDay={firstDay} inbox={inbox} inboxFailed={inboxFailed} />
+      <BuddyCard buddy={activity?.buddy} firstDay={firstDay} />
       <AnnouncementStrip />
       <CommunityStrip community={activity?.community} />
 
