@@ -8,6 +8,7 @@ import { useDataStore } from '@/store/dataStore';
 import { arCount, formatDate, formatRelative } from '@/lib/format';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 import InviteSpecialist from '@/components/together/InviteSpecialist';
+import TeamBuddies from '@/components/together/TeamBuddies';
 
 // ─── The lead's team page (docs/team-leads.md L2) ─────────────────────────────
 // Who is on the subject and how they are doing, from one request
@@ -92,6 +93,9 @@ export default function LeadTeamPage({ subjectId, viewerId }) {
             </ul>
           )}
       </Card>
+
+      {/* Newcomers and their buddies (docs/together.md C6). */}
+      <TeamBuddies buddies={team.buddies} post={post} onChange={load} />
 
       <Announcements items={team.announcements} viewerId={viewerId} post={post} onChange={load} />
 
