@@ -53,6 +53,8 @@ import { SECTION_KIND_CONFIG } from '@/shared/constants';
 import { rememberLessonOpened } from '@/lib/lessonReadiness';
 import { checkpointIssues, sectionWithRecall } from '@/lib/checkpoints';
 import { useBlockFocus } from '@/store/blockFocusStore';
+import { useWidgetStore } from '@/store/widgetStore';
+import SideStage from '@/components/widgets/SideStage';
 
 const SCAFFOLD_TITLE_RE = /^الدرس\s+\d+$/;
 // Whether the content tab shows the phone beside it — a per-browser choice.
@@ -152,6 +154,8 @@ export default function LessonEditorPage({
   };
   // The phone follows the content tab's outline, or the question picked on the questions tab.
   const showPhone = livePreview && (activeTab === 'body' || activeTab === 'questions');
+  // A widget block open on the content tab takes the side column (C5).
+  const widgetOpen = useWidgetStore((s) => !!s.stage) && activeTab === 'body';
   const [pickedQuestionId, setPickedQuestionId] = useState(null);
 
   const lesson         = lessons.find((l) => l.id === lessonId);
@@ -184,6 +188,7 @@ export default function LessonEditorPage({
           setVariations(res.data.variations  || []);
           setOpenedBy(res.data.recentlyOpenedBy || null);
           setAccess(res.data.access || null);
+          useWidgetStore.getState().setRequests(res.data.widgetRequests || []);
           const round = res.data.reviewState?.round || 0;
           setReviewComments(round
             ? (res.data.notes || []).filter((n) => n.noteType === 'review_feedback' && (n.round ?? 0) === round)
@@ -608,15 +613,15 @@ export default function LessonEditorPage({
 
       {/* One side column (UI pass U1): readiness, or — on the content tab —
           the phone, switched at its top. The choice is remembered. */}
-      <aside aria-label={showPhone ? 'معاينة حية' : 'جاهزية الدرس والمراجعة'}
-        className={`hidden xl:block ${showPhone ? 'w-[22rem]' : 'w-80'} shrink-0 py-8`}>
+      <aside aria-label={widgetOpen ? 'التجربة' : showPhone ? 'معاينة حية' : 'جاهزية الدرس والمراجعة'}
+        className={`hidden xl:block ${showPhone || widgetOpen ? 'w-[22rem]' : 'w-80'} shrink-0 py-8`}>
         <div className="sticky top-32 flex flex-col gap-3">
-          {(activeTab === 'body' || activeTab === 'questions') && (
+          {widgetOpen ? <SideStage /> : (activeTab === 'body' || activeTab === 'questions') && (
             <Segmented size="sm" label="العمود الجانبي" value={showPhone ? 'phone' : 'readiness'}
               onChange={(v) => { if ((v === 'phone') !== showPhone) toggleLivePreview(); }}
               items={[{ id: 'readiness', label: 'الجاهزية' }, { id: 'phone', label: 'الهاتف' }]} />
           )}
-          {showPhone && activeTab === 'questions' ? (
+          {widgetOpen ? null : showPhone && activeTab === 'questions' ? (
             <>
               <span className="t-caption text-fg-subtle">كما يراه الطالب في بشير · يتبع السؤال الذي تختاره</span>
               <QuestionPhone lesson={lesson} height="calc(100dvh - 13rem)"
