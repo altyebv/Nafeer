@@ -1,4 +1,6 @@
 import { NextResponse }    from 'next/server';
+import { after }           from 'next/server';
+import { sendNotice }      from '@/lib/email/notify';
 import { stopInterviewReminder } from '@/lib/linkClock';
 import { connectDB }        from '@/lib/db';
 import { Contributor }      from '@/lib/models/Contributor';
@@ -172,6 +174,14 @@ export async function POST(request) {
 
     await contributor.save();
     await stopInterviewReminder(contributor._id);   // answered — no reminder
+
+    // Proof the answers arrived, kept in their inbox (stress join-answered-applicant).
+    after(() => sendNotice({
+      to: contributor.email,
+      name: contributor.name?.split(' ')[0],
+      subject: 'وصلت إجاباتك',
+      message: 'شكراً لك، وصلت إجاباتك عن أسئلة المقابلة. سنقرأها ونكتب لك بما نقرر.',
+    }).catch(() => {}));
 
     return NextResponse.json({
       ok:      true,
