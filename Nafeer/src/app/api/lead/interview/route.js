@@ -108,7 +108,7 @@ export async function PUT(request) {
 
     const actor = {
       id: user.id,
-      name: user.role === 'admin' ? 'المالك' : (user.name || 'قائد الفريق'),
+      name: user.role === 'admin' ? 'المؤسس' : (user.name || 'قائد الفريق'),
       kind: user.role === 'admin' ? 'admin' : 'lead',
     };
     after(() => recordAudit(actor, {
