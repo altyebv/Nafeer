@@ -12,7 +12,7 @@ const LABEL = {
   'lesson.approve':    'اعتمد',
   'lesson.return':     'أعاد مع ملاحظات',
   'note.drop':         'أسقط ملاحظة',
-  'note.escalate':     'رفع ملاحظة للمالك',
+  'note.escalate':     'رفع ملاحظة للمؤسس',
   'lesson.assign':     'أسند درساً',
   'lesson.intervene':  'تدخّل في درس',
   'lesson.takeover':   'تولّى درساً',
