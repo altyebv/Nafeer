@@ -175,7 +175,7 @@ export function noteActionError(action, note, side, lesson) {
     case 'escalate':
       if (!current) return 'تُرفع ملاحظات الجولة الحالية فقط';
       if (state !== 'open') return 'الملاحظة ليست مفتوحة';
-      return note?.escalated?.at ? 'رُفعت للمالك من قبل' : null;
+      return note?.escalated?.at ? 'رُفعت للمؤسس من قبل' : null;
     default:
       return 'إجراء غير معروف';
   }
