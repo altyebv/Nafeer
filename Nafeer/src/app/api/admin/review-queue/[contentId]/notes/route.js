@@ -15,7 +15,7 @@ export async function POST(request, { params }) {
     const { contentId } = await params;
     const { text, anchor } = await request.json().catch(() => ({}));
     const note = await askAboutLesson(contentId, {
-      text, anchor, actor: { id: null, name: admin.displayName || admin.username || 'المالك', role: 'admin' },
+      text, anchor, actor: { id: null, name: admin.displayName || admin.username || 'المؤسس', role: 'admin' },
     });
     if (!note) return err('الدرس غير موجود', 404);
     return ok(note);
