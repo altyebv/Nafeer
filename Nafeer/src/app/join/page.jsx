@@ -283,6 +283,9 @@ export default function JoinPage() {
                     </Field>
                   )}
                   {sendError && <p role="alert" className="t-label text-danger">{sendError}</p>}
+                  <p className="t-caption text-fg-subtle">
+                    بإرسال طلبك توافق على <Link href="/privacy/nafeer" target="_blank" className="text-fg-accent hover:underline">سياسة خصوصية نفير</Link>: ما نحفظه عنك، ومن يراه، وكيف تحذفه.
+                  </p>
                   <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-line">
                     <Button variant="secondary" size="lg" onClick={() => go('about-a')} disabled={sending}>→ عنك</Button>
                     <Button variant="primary" size="lg" loading={sending} onClick={submit}>أرسل طلبك ←</Button>
