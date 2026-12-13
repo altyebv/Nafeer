@@ -39,13 +39,13 @@ export async function PATCH(request) {
     const isAdmin = user.role === 'admin';
 
     if (!isAdmin && isOwnWork(doc, user.id)) {
-      return err('لا تراجع عملك بنفسك — يراجعه القائد الآخر أو المالك', 403);
+      return err('لا تراجع عملك بنفسك — يراجعه القائد الآخر أو المؤسس', 403);
     }
     if (doc.status !== 'review') return err('العنصر ليس بانتظار المراجعة', 409);
     if (type === 'lesson' && status === 'approved' && typeof seen !== 'string') return err(STALE_APPROVAL, 409);
 
     const reviewer = isAdmin
-      ? { id: user.id, name: 'المالك', role: 'admin' }
+      ? { id: user.id, name: 'المؤسس', role: 'admin' }
       : { id: user.id, name: user.name || 'قائد الفريق', role: 'lead' };
 
     let result;
