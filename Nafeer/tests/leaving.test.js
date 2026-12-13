@@ -164,3 +164,14 @@ describe('how they are remembered', () => {
     expect(PUBLIC_FILTER.status).toBe('approved');
   });
 });
+
+describe('«المسيرة»', () => {
+  it('signs a line by a lead who left as a friend «أحد أصدقاء بشير»', async () => {
+    const { leadLinesOf } = await import('@/lib/community');
+    const lines = leadLinesOf([
+      { _id: 'a', body: 'أهلاً بالجدد', authorName: 'سارة أحمد', targetSubjects: ['GEOGRAPHY'], createdAt: new Date(), fromFriend: true },
+      { _id: 'b', body: 'وحدة جديدة', authorName: 'خالد عمر', targetSubjects: ['PHYSICS'], createdAt: new Date() },
+    ]);
+    expect(lines.map((l) => l.by)).toEqual(['أحد أصدقاء بشير', 'خالد']);
+  });
+});
