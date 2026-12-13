@@ -58,7 +58,7 @@ export async function POST(request) {
     const { user, subjectId } = await requireLeadOfOwnSubject('canManageTeam', body.subjectId);
     const actor = {
       id:   user.id,
-      name: user.role === 'admin' ? 'المالك' : (user.name || 'قائد الفريق'),
+      name: user.role === 'admin' ? 'المؤسس' : (user.name || 'قائد الفريق'),
       kind: user.role === 'admin' ? 'admin' : 'lead',
     };
     await connectDB();
@@ -90,7 +90,7 @@ const ACTIONS = {
     if (!m) return fail('العضو غير موجود في هذه المادة', 404);
     if (String(m._id) === String(user.id)) return fail('لا يمكنك إيقاف نفسك');
     // Leads answer to the owner, not to each other.
-    if (normaliseLead(m.lead, m.subject)) return fail('لا يوقف قائدٌ قائداً — هذا للمالك', 403);
+    if (normaliseLead(m.lead, m.subject)) return fail('لا يوقف قائدٌ قائداً — هذا للمؤسس', 403);
 
     let paused;
     try {
