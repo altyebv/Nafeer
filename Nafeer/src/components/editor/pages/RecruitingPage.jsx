@@ -34,7 +34,7 @@ export default function RecruitingPage({ subjectId, canDecide, canEditInterview 
   if (!tabs.length) {
     return (
       <EditorPage width="wide" className="font-ui">
-        <EmptyState title="لا صلاحية هنا" description="قرارات المتقدمين وأسئلة المقابلة لقادة الفرق الذين منحهم المالك هذه الصلاحية." />
+        <EmptyState title="لا صلاحية هنا" description="قرارات المتقدمين وأسئلة المقابلة لقادة الفرق الذين منحهم المؤسس هذه الصلاحية." />
       </EditorPage>
     );
   }
@@ -239,7 +239,7 @@ function DecideDialog({ a, subjectId, decision, undoMinutes, onClose, onDone }) 
         <Button variant="primary" onClick={submit} loading={busy} disabled={!ok}>{reject ? 'ارفض' : 'اقبل'}</Button>
       </>}>
       <Field label={reject ? 'سبب الرفض' : 'ملاحظة (اختيارية)'} required={reject} error={error}
-        hint={reject ? `${MIN_REASON} أحرف على الأقل. يراه المالك، لا المتقدم.` : 'تظهر في سجل القرارات.'}>
+        hint={reject ? `${MIN_REASON} أحرف على الأقل. يراه المؤسس، لا المتقدم.` : 'تظهر في سجل القرارات.'}>
         <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       </Field>
     </Dialog>
