@@ -107,7 +107,7 @@ export async function resolveAppeal(id, { outcome, resolution = '', by }, now = 
     title: outcome === 'upheld' ? 'قُبل اعتراضك' : 'رُدّ اعتراضك',
     body: `${LABEL[appeal.kind]} — «${appeal.targetLabel}»${appeal.resolution ? `: ${appeal.resolution}` : '.'}`,
     type: outcome === 'upheld' ? 'milestone' : 'info',
-    authorName: by?.name || 'المالك',
+    authorName: by?.name || 'المؤسس',
     targetContributorIds: [appeal.byId],
   }).catch((e) => console.warn('[appeal notice failed]', e.message));
 
