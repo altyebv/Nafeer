@@ -11,7 +11,7 @@ import { ClaimError, claimLesson, releaseLesson } from '@/lib/lessonAccess';
 export async function POST(request, { params }) {
   try {
     const { user } = await requireContentAccess(Lesson, (await params).id, { write: true });
-    if (user.role === 'admin') return err('المالك يعدّل أي درس دون أن يتولّاه');
+    if (user.role === 'admin') return err('المؤسس يعدّل أي درس دون أن يتولّاه');
     return ok(await claimLesson(user, (await params).id));
   } catch (e) {
     if (e instanceof Response) return e;
@@ -24,7 +24,7 @@ export async function POST(request, { params }) {
 export async function DELETE(request, { params }) {
   try {
     const { user } = await requireContentAccess(Lesson, (await params).id, { write: true });
-    if (user.role === 'admin') return err('المالك لا يتولّى الدروس');
+    if (user.role === 'admin') return err('المؤسس لا يتولّى الدروس');
     return ok(await releaseLesson(user, (await params).id));
   } catch (e) {
     if (e instanceof Response) return e;
