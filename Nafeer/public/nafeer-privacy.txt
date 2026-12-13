@@ -1,0 +1,389 @@
+# سياسة الخصوصية
+
+## نفير (Nafeer)
+
+**تاريخ السريان:** 13 ديسمبر 2026
+**الإصدار:** 1.0
+**النطاق:** منصة نفير للمساهمين: الانضمام، والمحرر، والملفات العامة، والبريد.
+
+---
+
+## 1. مقدمة
+
+نفير منصة تطوعية يكتب فيها المساهمون محتوى تطبيق بشير لطلاب الشهادة السودانية: الدروس والأسئلة والمفاهيم.
+
+توضح هذه السياسة ما نجمعه عنك حين تتقدم للانضمام إلى نفير أو تعمل فيه، ولماذا، ومن يراه، وإلى متى نحتفظ به، وكيف تتحكم فيه.
+
+هذه السياسة للمتقدمين والمساهمين في نفير. أما طلاب تطبيق بشير فتسري عليهم [سياسة خصوصية بشير](/privacy).
+
+لا نبيع بياناتك، ولا نعرض إعلانات، ولا نرسل بياناتك إلى أي خدمة ذكاء اصطناعي.
+
+---
+
+## 2. الجهة المسؤولة
+
+يدير نفير وتطبيق بشير مطوّر فرد مقيم في قطر: **الطيب عبد الجليل الطيب أحمد** (ينشر على Google Play باسم Zeer0). المشروع غير مملوك لشركة مسجلة، وإذا تغيّر ذلك فسنحدّث هذه السياسة ونخبرك.
+
+نسمّيه في هذه السياسة «المؤسس».
+
+للاستفسار عن خصوصيتك أو لطلب حذف بياناتك:
+
+**البريد الإلكتروني:** [zool@nafeer4sudan.site](mailto:zool@nafeer4sudan.site)
+
+---
+
+## 3. المعلومات التي نجمعها
+
+### 3.1 طلب الانضمام
+
+حين تتقدم للانضمام نطلب: اسمك، وبريدك الإلكتروني، وجنسك، وفئتك العمرية، ومدينتك، وخلفيتك ومجال دراستك، والمواد التي تهمك، وعلاقتك بالمادة، والساعات التي تستطيع تقديمها أسبوعياً، وهل لديك جهاز واتصال إنترنت مستقر، وهل تستعمل أدوات الذكاء الاصطناعي وأيها. وتطلب بعض الأدوار رابطاً لأعمالك.
+
+### 3.2 المقابلة
+
+إن دُعيت إلى المقابلة نحفظ إجاباتك عن أسئلتها، والمهمة القصيرة التي تكتبها، ونسخة من الأسئلة كما وصلتك.
+
+### 3.3 حسابك
+
+إن قُبلت: اسم المستخدم، وكلمة المرور (نخزّنها مشفّرة بطريقة لا يمكن عكسها، ولا نعرفها نحن)، وصورتك ونبذتك إن أضفتهما، ومهاراتك، ومادتك ودورك.
+
+### 3.4 المرافقة
+
+إن تطوعت لمرافقة الأعضاء الجدد، أو كان لك مرافق: رقم واتساب تختار أن تضيفه، وسطر ترحيب قصير. يظهر الرقم لمن ترافقه أو يرافقك وحده، ولا يظهر في ملفك العام.
+
+### 3.5 ما تكتبه
+
+الدروس والأسئلة والمفاهيم وبطاقات التغذية والصور التي ترفعها، وتعليقات المراجعة وملاحظاتها، وما تكتبه لزملائك من شكر وأختام وكلمات عنهم، وما يكتبونه عنك.
+
+### 3.6 نشاطك
+
+ما تفعله في المحرر ومتى (مثل إنشاء درس أو إضافة سؤال)، وآخر نشاط لك، والوقت التقريبي الذي تقضيه في المحرر، وآخر دخول. نستعملها لإحصاءاتك وجدول نشاطك، وليعرف قائد فريقك من يحتاج متابعة.
+
+### 3.7 البريد
+
+نحفظ سجلاً بالرسائل التي نرسلها لك: العنوان، ونوع الرسالة، وهل أُرسلت. ويخبرنا مزوّد البريد هل وصلت الرسالة أو ارتدّت، ونستعمل وقت الوصول لنحسب مهلة رابطي المقابلة والقبول من لحظة وصولهما إليك. لا نسجّل فتحك للرسائل ولا نقرك على روابطها.
+
+### 3.8 المعلومات التقنية
+
+- **عنوان IP:** نستعمله لحظياً لنحمي النماذج من الإساءة (تحديد عدد المحاولات)، ونخزّن بصمة مشفّرة منه فقط، تُحذف تلقائياً بعد انتهاء نافذتها (ساعة على الأكثر).
+- **عدد الزيارات:** نعدّ زيارات الموقع عدداً إجمالياً ويومياً بلا أي هوية، ونحذف العدد اليومي بعد 90 يوماً.
+- **سجلات الخادم:** يحتفظ مزوّد الاستضافة بسجلات تقنية قياسية لفترة قصيرة.
+
+---
+
+## 4. كيف نستخدم المعلومات
+
+- لنقرر في طلبك، ونرسل لك دعوة المقابلة والقرار.
+- لنشغّل حسابك ونحمي الوصول إليه.
+- لنراجع ما تكتبه وننشره في تطبيق بشير وننسبه إليك.
+- لنطابقك مع مرافق من مادة أخرى، أو نطابق معك عضواً جديداً.
+- لنخبرك بما يخصك: نتيجة المراجعة، وملخص يومي للقادة، ورسالة الوداع.
+- لنعرض إحصاءاتك وأوسمتك وشهادتك.
+- لنمنع الإساءة ونحافظ على أمان المنصة.
+
+لا نستعملها لأي غرض آخر.
+
+---
+
+## 5. من يرى ماذا
+
+### 5.1 الجمهور
+
+إن قُبلت وأكملت التهيئة يصبح لك ملف عام على الإنترنت: اسمك، واسم المستخدم، وصورتك، ونبذتك، ومادتك ودورك، ومهاراتك، وإحصاءاتك وجدول نشاطك، وأوسمتك، وما كتبه زملاؤك عنك بعد موافقتك، وعدد مرات شكرك، والدروس المنشورة التي كتبتها أو شاركت فيها.
+
+تستطيع إخفاء الإحصاءات والشكر والأوسمة وكلمات الزملاء من صفحة ملفك. وقد تظهر الملفات ذات النبذة الكافية في نتائج محركات البحث.
+
+وتستطيع إنشاء رابط لشهادتك يراه من تعطيه إياه، وإلغاءه متى شئت.
+
+### 5.2 طلاب بشير
+
+يظهر اسمك ودورك (مؤلف، أو محرر، أو مراجع) تحت الدروس التي شاركت فيها داخل تطبيق بشير.
+
+### 5.3 زملاؤك في نفير
+
+- يرى الأعضاء أسماء زملائهم وما أنجزوه معاً في «المسيرة»، ويرون الشكر والإعلانات.
+- يرى قائد فريق مادتك نشاطك ودروسك وآخر نشاط لك، ويستطيع إسناد درس إليك أو إيقاف التعديل مؤقتاً مع ذكر السبب.
+- يقرأ قادة المادة طلبك وإجابات مقابلتك إن منحهم المؤسس صلاحية القرار في الطلبات.
+- تُسجّل قرارات القادة وأسبابها في سجل يراه المؤسس.
+
+### 5.4 المؤسس
+
+يرى المؤسس كل ما سبق، ليدير المنصة ويقرر في الطلبات.
+
+### 5.5 أصدقاء بشير ومجموعة المواهب
+
+إن لم نستطع ضمّك إلى الدفعة الحالية قد نعرض عليك، من صفحة حالة طلبك:
+- **مجموعة المواهب:** نحتفظ بطلبك لنتواصل معك حين تظهر فرصة تناسبك.
+- **أصدقاء بشير:** يظهر اسمك ضمن قائمة أصدقاء المبادرة على الصفحة الرئيسية.
+
+كلاهما بموافقتك وحدك، وتستطيع الخروج منهما في أي وقت.
+
+---
+
+## 6. مزوّدو الخدمة
+
+نعتمد على مزوّدين لتشغيل نفير، يعالجون البيانات نيابة عنا:
+
+- **Vercel:** استضافة الموقع (في فرانكفورت، ألمانيا).
+- **MongoDB Atlas:** قاعدة البيانات.
+- **Supabase:** تخزين الصور، ومنها صورتك الشخصية.
+- **Resend:** إرسال البريد.
+- **Google Firebase:** نشر المحتوى إلى تطبيق بشير، ومعه أسماء من شاركوا في كل درس. لا يُرسل إليه بريدك ولا بيانات طلبك.
+
+قد تُعالج بياناتك خارج السودان.
+
+---
+
+## 7. ملفات تعريف الارتباط والتخزين المحلي
+
+نستعمل ملف تعريف ارتباط واحداً لتسجيل دخولك، محمياً من قراءة الصفحات له، ينتهي بعد 7 أيام أو حين تخرج. ويحفظ متصفحك محلياً ما يسهّل عملك، مثل الدروس التي فتحتها مؤخراً وما لم يُحفظ بعد. لا نستعمل ملفات تتبّع ولا إعلانات.
+
+---
+
+## 8. الاحتفاظ بالبيانات
+
+- **أثناء عضويتك:** نحتفظ ببياناتك ما دمت عضواً.
+- **حين تغادر نفير:** يُغلق حسابك فوراً، ونحتفظ ببياناتك 14 يوماً يمكنك خلالها العودة برابط في رسالة الوداع. بعدها نحذف بياناتك الشخصية: بريدك، وكلمة المرور، ورقم واتساب، وبيانات طلبك ومقابلتك. ولا تكون العودة بعدها إلا بطلب انضمام جديد.
+- **ما يبقى بعد المغادرة:** ما كتبته يبقى في المنهج. فإن اخترت أن تُذكر باسمك يبقى ملفك العام واسمك على دروسك. وإن اخترت أن تُذكر «صديقاً بلا اسم» يُخفى ملفك العام وتُنسب دروسك إلى «أحد أصدقاء بشير»، ونحذف صورتك مع بقية بياناتك بعد 14 يوماً، ونحتفظ باسمك لدينا فقط لتبقى شهادتك صالحة لمن تعطيه رابطها.
+- **طلب لم يُقبل:** نحتفظ به حتى تطلب حذفه.
+- **مجموعة المواهب:** حتى تخرج منها أو تطلب حذف بياناتك.
+- **سجل البريد:** حتى ينظّفه المؤسس، ثم يبقى منه عدد شهري للرسائل بلا عناوين ولا أسماء.
+- **سجل قرارات القادة:** يبقى لأنه أساس المساءلة في الفرق.
+- **بصمات IP:** ساعة على الأكثر. **عدّ الزيارات اليومي:** 90 يوماً.
+
+---
+
+## 9. حقوقك
+
+- **الاطلاع والتصحيح:** ترى بياناتك وتعدّلها من صفحة ملفك. ولتصحيح اسمك أو اسم المستخدم راسلنا.
+- **الإخفاء:** تخفي أجزاء ملفك العام متى شئت.
+- **المغادرة:** تترك نفير بنفسك من آخر صفحة ملفك، دون انتظار موافقة أحد.
+- **الحذف:** تطلب حذف طلب انضمامك أو بياناتك بمراسلتنا.
+- **سحب الموافقة:** تخرج من مجموعة المواهب أو أصدقاء بشير من صفحة حالة طلبك.
+- **السؤال:** تسألنا ما نحتفظ به عنك، ونجيبك خلال 30 يوماً.
+
+---
+
+## 10. القُصّر
+
+قد يتقدم للانضمام من هم دون 18 عاماً، ونسأل عن الفئة العمرية لهذا السبب. إن كنت دون 18 فنرجو أن يعلم وليّ أمرك بتقدّمك. ولوليّ الأمر أن يراسلنا ليطّلع على بيانات من هو تحت رعايته أو يطلب حذفها.
+
+---
+
+## 11. الأمان
+
+- الاتصال بالموقع مشفّر (HTTPS).
+- كلمات المرور مشفّرة بطريقة لا يمكن عكسها.
+- لكل رابط نرسله مدة صلاحية. ورابطا إعادة تعيين كلمة المرور والعودة بعد المغادرة نخزّن بصمتهما فقط، ويُستعملان مرة واحدة.
+- تنتهي جلستك فوراً إن تغيّرت حالة حسابك.
+- لا يرى أحد إلا ما يحتاجه دوره: العضو، والقائد في مادته، والمؤسس.
+
+لا يوجد نظام آمن تماماً. إن اكتشفنا تسرّباً يمسّ بياناتك فسنخبرك.
+
+---
+
+## 12. التغييرات على هذه السياسة
+
+نذكر في أعلى السياسة تاريخ سريانها ورقم إصدارها. وإن غيّرنا فيها شيئاً جوهرياً أخبرنا المساهمين بالبريد قبل سريانه.
+
+---
+
+## 13. التواصل
+
+لأي سؤال عن خصوصيتك:
+
+**البريد الإلكتروني:** [zool@nafeer4sudan.site](mailto:zool@nafeer4sudan.site)
+
+# Privacy Policy
+
+## Nafeer (نفير)
+
+**Effective Date:** 13 December 2026
+**Version:** 1.0
+**Scope:** The Nafeer contributor platform: joining, the editor, public profiles, and email.
+
+---
+
+## 1. Introduction
+
+Nafeer is a volunteer platform where contributors write the content of the Basheer app for students of the Sudanese secondary certificate: lessons, questions and concepts.
+
+This policy explains what we collect about you when you apply to Nafeer or work in it, why, who sees it, how long we keep it, and how you control it.
+
+It covers Nafeer's applicants and contributors. Students using the Basheer app are covered by the [Basheer privacy policy](/privacy).
+
+We do not sell your data, show ads, or send your data to any AI service.
+
+---
+
+## 2. Who Operates Nafeer
+
+Nafeer and the Basheer app are run by an individual developer based in Qatar: **Altyeb Abdaljalil Altyeb Ahmed** (publishing on Google Play as Zeer0). The project is not owned by a registered company; if that changes, we will update this policy and tell you.
+
+This policy calls him "the founder".
+
+For privacy questions or deletion requests:
+
+**Email:** [zool@nafeer4sudan.site](mailto:zool@nafeer4sudan.site)
+
+---
+
+## 3. Information We Collect
+
+### 3.1 Your application
+
+When you apply we ask for: your name, email, gender, age range, town, background and field of study, the subjects that interest you, how you relate to the subject, the hours you can give each week, whether you have a device and stable internet, and whether and which AI tools you use. Some roles ask for a link to your work.
+
+### 3.2 The interview
+
+If you are invited to the interview, we keep your answers, the short task you write, and a copy of the questions as you received them.
+
+### 3.3 Your account
+
+If you are accepted: your username, your password (stored with one-way hashing; we cannot read it), your photo and bio if you add them, your skills, and your subject and role.
+
+### 3.4 The buddy
+
+If you volunteer to guide newcomers, or have a buddy yourself: a WhatsApp number you choose to add, and a short hello line. The number is shown only to the person you guide or who guides you, never on your public profile.
+
+### 3.5 What you write
+
+The lessons, questions, concepts, feed cards and images you upload; review comments and notes; and the thanks, seals and lines you write for colleagues, and theirs about you.
+
+### 3.6 Your activity
+
+What you do in the editor and when (such as creating a lesson or adding a question), your last activity, the approximate time you spend in the editor, and your last sign-in. We use it for your stats and activity calendar, and so your team lead knows who may need support.
+
+### 3.7 Email
+
+We keep a log of the messages we send you: the subject, the kind of message, and whether it was sent. Our email provider tells us whether a message was delivered or bounced, and we use the delivery time to count the interview and acceptance link windows from the moment they reach you. We do not record whether you open our messages or click their links.
+
+### 3.8 Technical information
+
+- **IP address:** used in the moment to protect forms from abuse (rate limits). We store only a hashed fingerprint of it, deleted automatically when its window ends (one hour at most).
+- **Visit count:** we count site visits as a total and per day, with no identity attached, and delete the daily counts after 90 days.
+- **Server logs:** our hosting provider keeps standard technical logs for a short time.
+
+---
+
+## 4. How We Use Information
+
+- To decide on your application and send you the interview invitation and decision.
+- To run your account and protect access to it.
+- To review what you write, publish it in the Basheer app, and credit you.
+- To pair you with a buddy from another subject, or a newcomer with you.
+- To tell you what concerns you: review results, a daily summary for leads, the goodbye email.
+- To show your stats, honours and certificate.
+- To prevent abuse and keep the platform secure.
+
+We do not use it for anything else.
+
+---
+
+## 5. Who Sees What
+
+### 5.1 The public
+
+Once you are accepted and finish onboarding, you have a public profile on the internet: your name, username, photo, bio, subject and role, skills, stats and activity calendar, honours, what colleagues wrote about you (after you approve it), how often you were thanked, and the published lessons you wrote or contributed to.
+
+You can hide your stats, thanks, honours and colleagues' lines from your profile page. Profiles with a substantial bio may appear in search engine results.
+
+You can create a link to your certificate, visible to whoever you give it to, and revoke it at any time.
+
+### 5.2 Basheer students
+
+Your name and role (author, editor or reviewer) appear under the lessons you worked on inside the Basheer app.
+
+### 5.3 Your colleagues in Nafeer
+
+- Members see their colleagues' names and what they achieved together in «المسيرة» (the shared journey), and see thanks and announcements.
+- Your subject's team lead sees your activity, lessons and last activity, and can assign you a lesson or pause your editing for a while, with a stated reason.
+- Subject leads read your application and interview answers if the founder has given them the right to decide on applications.
+- Leads' decisions and their reasons are recorded in a log the founder sees.
+
+### 5.4 The founder
+
+The founder sees all of the above, to run the platform and decide on applications.
+
+### 5.5 Friends of Basheer and the talent pool
+
+If we cannot take you into the current cohort, we may offer you, from your application status page:
+- **The talent pool:** we keep your application to contact you when a fitting place opens.
+- **Friends of Basheer:** your name is listed among the initiative's friends on the home page.
+
+Both are by your consent alone, and you can leave either at any time.
+
+---
+
+## 6. Service Providers
+
+We rely on providers to run Nafeer, who process data on our behalf:
+
+- **Vercel:** website hosting (in Frankfurt, Germany).
+- **MongoDB Atlas:** the database.
+- **Supabase:** image storage, including your profile photo.
+- **Resend:** sending email.
+- **Google Firebase:** publishing content to the Basheer app, together with the names of those who worked on each lesson. Your email and application data are not sent there.
+
+Your data may be processed outside Sudan.
+
+---
+
+## 7. Cookies and Local Storage
+
+We use a single cookie to keep you signed in, protected from being read by pages, which expires after 7 days or when you sign out. Your browser also stores, locally, things that make your work easier, such as recently opened lessons and unsaved changes. We use no tracking or advertising cookies.
+
+---
+
+## 8. Data Retention
+
+- **While you are a member:** we keep your data for as long as you are a member.
+- **When you leave Nafeer:** your account closes at once, and we keep your data for 14 days, during which a link in the goodbye email can bring you back. After that we erase your personal data: your email, password, WhatsApp number, and your application and interview data. After that, the only way back is a new application.
+- **What stays after you leave:** what you wrote stays in the curriculum. If you chose to be remembered by name, your public profile and your name on your lessons stay. If you chose to be remembered as "a friend with no name", your public profile is hidden, your lessons are credited to «أحد أصدقاء بشير» (one of Basheer's friends), your photo is erased with the rest after 14 days, and we keep your name internally only so your certificate stays valid for whoever you give its link to.
+- **An application that was not accepted:** kept until you ask us to delete it.
+- **The talent pool:** until you leave it or ask us to delete your data.
+- **The email log:** until the founder clears it; after that only a monthly count of messages remains, with no addresses or names.
+- **The log of leads' decisions:** kept, as the basis of accountability in teams.
+- **IP fingerprints:** one hour at most. **Daily visit counts:** 90 days.
+
+---
+
+## 9. Your Rights
+
+- **Access and correction:** see and edit your data from your profile page. To correct your name or username, email us.
+- **Hiding:** hide parts of your public profile at any time.
+- **Leaving:** leave Nafeer yourself from the bottom of your profile page, without waiting for anyone's approval.
+- **Deletion:** ask us to delete your application or your data by email.
+- **Withdrawing consent:** leave the talent pool or Friends of Basheer from your application status page.
+- **Asking:** ask us what we hold about you; we answer within 30 days.
+
+---
+
+## 10. Minors
+
+Applicants may be under 18, which is why we ask for an age range. If you are under 18, please make sure your parent or guardian knows you have applied. A parent or guardian may email us to see the data of a minor in their care or ask for it to be deleted.
+
+---
+
+## 11. Security
+
+- Connections to the site are encrypted (HTTPS).
+- Passwords are stored with one-way hashing.
+- Every link we email expires. For password-reset and return links we store only a fingerprint, and each works once.
+- Your session ends at once if your account's status changes.
+- Each person sees only what their role needs: member, lead in their subject, founder.
+
+No system is perfectly secure. If we discover a breach that affects your data, we will tell you.
+
+---
+
+## 12. Changes to This Policy
+
+The effective date and version are shown at the top of this policy. If we change anything material, we will email contributors before it takes effect.
+
+---
+
+## 13. Contact
+
+For any question about your privacy:
+
+**Email:** [zool@nafeer4sudan.site](mailto:zool@nafeer4sudan.site)
