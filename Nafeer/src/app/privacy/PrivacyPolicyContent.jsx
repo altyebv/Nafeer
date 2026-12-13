@@ -191,7 +191,9 @@ function MarkdownContent({ content }) {
   return <div className="space-y-4">{blocks}</div>;
 }
 
-export default function PrivacyPolicyContent({ arabic, english }) {
+// `product` names whose policy this is: Basheer's at /privacy, Nafeer's at
+// /privacy/nafeer (docs/leaving.md asked for it).
+export default function PrivacyPolicyContent({ arabic, english, product = { ar: 'بشير', en: 'Basheer' } }) {
   const [language, setLanguage] = useState('ar');
   const isArabic = language === 'ar';
   const content = isArabic ? arabic : english;
@@ -247,7 +249,7 @@ export default function PrivacyPolicyContent({ arabic, english }) {
         >
           <div>
             <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              {isArabic ? 'مطوّر بشير' : 'Basheer developer'}
+              {isArabic ? `مطوّر ${product.ar}` : `${product.en} developer`}
             </p>
             <p className="text-sm font-semibold text-[var(--text-primary)]" dir="ltr">
               Altyeb Abdaljalil
@@ -275,7 +277,7 @@ export default function PrivacyPolicyContent({ arabic, english }) {
 
         <div className="mb-6 rounded-2xl border border-[var(--border-mid)] bg-[var(--bg-card)] px-5 py-5 sm:px-7">
           <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            {isArabic ? 'بشير · الخصوصية والبيانات' : 'Basheer · Privacy & data'}
+            {isArabic ? `${product.ar} · الخصوصية والبيانات` : `${product.en} · Privacy & data`}
           </p>
           <div className="grid gap-4 sm:grid-cols-3">
             {metadata.map(({ label, value }) => (
