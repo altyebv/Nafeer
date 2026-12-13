@@ -126,7 +126,7 @@ function NoteCard({ note, currentUser, onResolve, onDelete }) {
         </ul>
       )}
       {note.escalated?.at && state === 'open' && (
-        <p className="mr-9 text-[11px] text-sky-400 font-arabic">رُفعت لمالك المنصة ليحسمها</p>
+        <p className="mr-9 text-[11px] text-sky-400 font-arabic">رُفعت لمؤسس المنصة ليحسمها</p>
       )}
     </div>
   );
