@@ -77,7 +77,7 @@ export function canReturn(c, now = new Date()) {
  * passed. The email is freed (a fresh application may use it), and contact,
  * login, demographic and application data go. What credits their work stays:
  * the name (shown only when they chose 'named'), username and avatar, and the
- * certificate token.
+ * certificate token. A friend with no name also loses the photo (eraseLeft).
  */
 export function erasure(id, now = new Date()) {
   return {
@@ -167,7 +167,7 @@ export async function leavePreview(userId) {
  * response. Returns what the goodbye page shows.
  */
 export async function leave(user, body, now = new Date()) {
-  if (!user?.id || user.role === 'admin') throw new LeaveError('المالك لا يغادر من هنا', 403);
+  if (!user?.id || user.role === 'admin') throw new LeaveError('المؤسس لا يغادر من هنا', 403);
   const choices = cleanLeaveChoices(body);
   await connectDB();
 
@@ -339,11 +339,22 @@ export async function eraseLeft(now = new Date(), limit = 200) {
   await connectDB();
   const due = await Contributor.find({
     status: 'left', 'left.erasedAt': null, 'left.returnUntil': { $lte: now },
-  }).select('_id').limit(limit).lean();
+  }).select('_id left.remembered +avatarPath').limit(limit).lean();
   let n = 0;
   for (const c of due) {
-    const res = await Contributor.updateOne({ _id: c._id, status: 'left', 'left.erasedAt': null }, erasure(c._id, now));
+    const update = erasure(c._id, now);
+    // A friend with no name keeps no picture either (the privacy policy).
+    const friend = c.left?.remembered === 'friend';
+    if (friend) {
+      update.$set.avatarUrl = null;
+      update.$unset.avatarPath = 1;
+    }
+    const res = await Contributor.updateOne({ _id: c._id, status: 'left', 'left.erasedAt': null }, update);
     n += res.modifiedCount;
+    if (friend && c.avatarPath && res.modifiedCount) {
+      const { deleteFile, USERS_BUCKET } = await import('@/lib/supabase');
+      await deleteFile(USERS_BUCKET, c.avatarPath).catch((e) => console.warn('[erase avatar]', e.message));
+    }
   }
   return n;
 }
