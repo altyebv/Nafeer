@@ -20,14 +20,14 @@ export async function PATCH(request, { params }) {
     const { user, doc } = await requireLeadOfContent(Lesson, contentId, 'canReview');
     const isAdmin = user.role === 'admin';
     if (!isAdmin && isOwnWork(doc, user.id)) {
-      return err('لا تراجع عملك بنفسك — يراجعه القائد الآخر أو المالك', 403);
+      return err('لا تراجع عملك بنفسك — يراجعه القائد الآخر أو المؤسس', 403);
     }
 
     const { action, text } = await readBody(request);
     if (!ACTIONS.includes(action)) return err('إجراء غير صالح');
 
     const actor = isAdmin
-      ? { id: user.id, name: 'المالك', role: 'admin' }
+      ? { id: user.id, name: 'المؤسس', role: 'admin' }
       : { id: user.id, name: user.name || 'قائد الفريق', role: 'lead' };
     const note = await actOnLessonNote(contentId, noteId, action, {
       side: isAdmin ? 'owner' : 'reviewer', actor, text,
