@@ -28,7 +28,7 @@ const fail = (error, status = 400) => NextResponse.json({ ok: false, error }, { 
 
 const actorOf = (admin) => ({
   id:   admin.id || 'admin',
-  name: admin.displayName || admin.username || 'المالك',
+  name: admin.displayName || admin.username || 'المؤسس',
   kind: 'admin',
 });
 
