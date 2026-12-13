@@ -20,11 +20,11 @@ export async function POST(request) {
     const body = await request.json().catch(() => ({}));
     const { user, doc } = await requireLeadOfContent(Lesson, body.contentId, 'canIntervene');
     const isAdmin = user.role === 'admin';
-    const lead = { id: user.id, name: isAdmin ? 'المالك' : (user.name || 'قائد الفريق') };
+    const lead = { id: user.id, name: isAdmin ? 'المؤسس' : (user.name || 'قائد الفريق') };
     const actor = { ...lead, kind: isAdmin ? 'admin' : 'lead' };
 
     if (body.action === 'intervene') {
-      if (isAdmin) return err('المالك يعدّل أي درس دون تدخّل');
+      if (isAdmin) return err('المؤسس يعدّل أي درس دون تدخّل');
       const reason = validateAudit({ action: 'lesson.intervene', reason: body.reason });
       const { lesson, intervention } = await startIntervention(doc.contentId, { category: body.category, reason, lead });
       after(() => recordAudit(actor, {
@@ -42,7 +42,7 @@ export async function POST(request) {
     }
 
     if (body.action === 'takeover') {
-      if (isAdmin) return err('المالك يُسند الدرس من صفحة الفريق');
+      if (isAdmin) return err('المؤسس يُسند الدرس من صفحة الفريق');
       const reason = validateAudit({ action: 'lesson.takeover', reason: body.reason });
       const { lesson, from } = await takeOver(doc.contentId, { reason, lead });
       after(() => recordAudit(actor, {
