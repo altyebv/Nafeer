@@ -313,10 +313,108 @@ async function teamJourney(admin) {
   const heir = await person({ subject: 'PHYSICS' });
   const claim = await heir.post(`/api/content/lessons/${stuck.lessonId}/claim`, {});
   check(S, 'leaver-no-lead', 'medium', 'without a lead, a departed member’s lesson can be picked up', claim.status === 200, claim.body?.error);
+}
 
-  // Self-service departure.
-  const bye = await member.del('/api/contributors/me');
-  observe(S, 'leave', 'a member has no way to leave or ask to leave', bye.status);
+// ── Leaving (docs/leaving.md) ─────────────────────────────────────────────────
+// The goodbye email carries the one-time return link; read it from the log.
+const returnTokenFor = (email) => {
+  const log = readFileSync(LOG, 'utf8');
+  const at = log.lastIndexOf(`[dev, not sent] to ${email} — `);
+  return at < 0 ? null : log.slice(at).match(/return#token=([a-f\d]{64})/)?.[1] || null;
+};
+const leave = (who, body = {}) => who.post('/api/contributors/me/leave', body);
+const reopen = (token) => client().post('/api/leave/return', { token });
+
+async function leaveJourney(admin) {
+  // A member with a draft leaves.
+  const doc = await makeContributor({ name: 'عضو يغادر' });
+  const member = await sessionFor(doc);
+  const draft = await makeLesson(member, { title: 'مسودة المغادر' });
+  const preview = await member.get('/api/contributors/me/leave');
+  check(S, 'leave-preview', 'medium', 'the dialog lists their unfinished lesson and its fate',
+    preview.body?.data?.unfinished?.some((l) => l.contentId === draft.lessonId && l.fate === 'freed'), preview.body);
+
+  let n = mailCount();
+  const gone = await leave(member, { reason: 'time', note: 'شكراً', remembered: 'named' });
+  check(S, 'leave', 'high', 'a member can leave on their own', gone.status === 200, gone.body);
+  const m = await newMail(n);
+  check(S, 'leave-goodbye-mail', 'medium', 'they get the goodbye email', m.some((x) => x.to === doc.email), m);
+  const after = await member.get('/api/contributors/me');
+  check(S, 'leave-ends-session', 'critical', 'their session ends at once', after.status === 401, after.status);
+  const old = await sessionFor(doc); // a token signed before the leave
+  check(S, 'leave-old-token', 'critical', 'an old token is refused too', (await old.get('/api/contributors/me')).status === 401);
+
+  const heir = await person({ name: 'وريث المسودة' });
+  const claim = await heir.post(`/api/content/lessons/${draft.lessonId}/claim`, {});
+  check(S, 'leave-frees-drafts', 'high', 'their draft opens for the team to claim', claim.status === 200, claim.body?.error);
+
+  const profile = await client().get(`/contributor/${doc.username}`);
+  check(S, 'leave-named-profile', 'medium', 'remembered by name: the public profile stays', profile.status === 200, profile.status);
+
+  // Coming back within 14 days, once.
+  const token = returnTokenFor(doc.email);
+  const back = await reopen(token);
+  check(S, 'return', 'high', 'the email link reopens the account', back.status === 200, back.body);
+  check(S, 'return-once', 'high', 'the link works once', (await reopen(token)).status === 404);
+  const signin = await client().post('/api/auth/signin', { identifier: doc.email, password: PASSWORD });
+  check(S, 'return-signin', 'high', 'they can sign in again', signin.status === 200, signin.body);
+  check(S, 'return-claimed-stays', 'medium', 'a draft claimed meanwhile stays with its new owner',
+    String((await lessonDoc(draft.lessonId)).ownerId) === heir.id);
+
+  // Two leave requests at once leave once.
+  const twice = await sessionFor(await makeContributor());
+  const both = await Promise.all([leave(twice), leave(twice)]);
+  check(S, 'leave-once', 'medium', 'leaving twice at once counts once', both.filter((r) => r.status === 200).length === 1, both.map((r) => r.status));
+
+  // Past 14 days: no return, data erased, a fresh application only.
+  const late = await makeContributor({ name: 'غادر منذ زمن' });
+  await leave(await sessionFor(late), { remembered: 'friend' });
+  await newMail(0); // the goodbye email is printed after the response
+  const lateToken = returnTokenFor(late.email);
+  check(S, 'leave-return-link', 'medium', 'the goodbye email carries a return link', !!lateToken);
+  check(S, 'leave-friend-profile', 'medium', 'a friend with no name has no public profile',
+    (await client().get(`/contributor/${late.username}`)).status === 404);
+  await col('contributors').updateOne({ _id: late._id }, { $set: { 'left.returnUntil': new Date(Date.now() - 1000) } });
+  check(S, 'return-expired', 'high', 'after 14 days the link is refused', (await reopen(lateToken)).status === 410);
+  await client().get('/api/cron/daily', { authorization: `Bearer ${APP_ENV.CRON_SECRET}` });
+  const erased = await col('contributors').findOne({ _id: late._id });
+  check(S, 'erase-after-window', 'critical', 'their personal data is erased by the daily run',
+    !!erased.left?.erasedAt && erased.email !== late.email && !erased.passwordHash, { email: erased.email, erasedAt: erased.left?.erasedAt });
+  const roles = await col('contributorroles').find({ category: 'learning', isActive: true }).toArray();
+  const fresh = await client().post('/api/contributors/request', {
+    name: late.name, email: late.email, gender: 'male', age: '18-22', town: 'الأبيض', background: 'عاد بعد المغادرة',
+    hasPcOrTablet: true, internet: 'yes', weeklyHours: '5+', usesAiTools: false, roleId: String(roles[0]._id),
+    subjectsOfInterest: [G], subjectRelation: 'uni',
+  });
+  check(S, 'erase-fresh-application', 'high', 'the same email can apply again', fresh.status === 201, fresh.body);
+
+  // A lead leaves with reviews open: the co-lead takes them, and is told.
+  const L = 'HISTORY'; // a subject of its own, so this lead and co-lead are alone in it
+  if (!(await col('units').findOne({ subjectId: L }))) {
+    await col('units').insertOne({ contentId: uid(`${L}_U`), subjectId: L, title: 'وحدة', order: 1, createdAt: new Date(), updatedAt: new Date() });
+  }
+  const lead = await makeContributor({ subject: L, lead: ALL_PERMS, name: 'قائد يغادر' });
+  const colead = await person({ subject: L, lead: {}, name: 'قائدة مساعدة' });
+  const author = await person({ subject: L });
+  const waiting = await makeLesson(author, { subject: L, status: 'review', title: 'درس ينتظر' });
+  const leadPreview = await (await sessionFor(lead)).get('/api/contributors/me/leave');
+  check(S, 'lead-leave-preview', 'medium', 'the lead sees who takes the team',
+    leadPreview.body?.data?.lead?.coLead?.id === colead.id, leadPreview.body?.data?.lead);
+  n = mailCount();
+  await leave(await sessionFor(lead), { handoffNote: 'الدرس قريب من الاعتماد' });
+  const handoff = await newMail(n);
+  check(S, 'lead-leave-handoff-mail', 'medium', 'the co-lead is told, with the note', handoff.some((x) => x.to === colead.email), handoff);
+  const inbox = await colead.get('/api/lead/inbox');
+  check(S, 'lead-leave-reviews', 'high', 'the open review is in the co-lead’s inbox', inbox.text.includes('درس ينتظر'));
+  void waiting;
+
+  // A lead with no co-lead leaves: the owner sees the team has no lead.
+  const P = 'CHEMISTRY';
+  const solo = await makeContributor({ subject: P, lead: ALL_PERMS, name: 'قائد وحيد' });
+  await leave(await sessionFor(solo));
+  const overview = await admin.get('/api/admin/overview');
+  check(S, 'lead-leave-leaderless', 'high', 'the owner is shown a team left without a lead',
+    (overview.body?.data?.decisions?.leaderless || []).some((t) => t.subjectId === P), overview.body?.data?.decisions?.leaderless);
 }
 
 async function queueJourney(admin) {
@@ -375,6 +473,7 @@ export default async function flows() {
   await reviewJourney(admin);
   await scaffoldJourney();
   await teamJourney(admin);
+  await leaveJourney(admin);
   await queueJourney(admin);
 
 
