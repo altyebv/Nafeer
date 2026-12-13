@@ -97,7 +97,7 @@ export function ConversationList({ rows, selected, onSelect, doneDays = 7 }) {
                     <Badge size="sm" tone={r.tally.open ? 'neutral' : 'success'}>
                       حُسمت {formatNumber(r.tally.fixed + r.tally.dropped)} من {formatNumber(r.tally.total)}
                     </Badge>
-                    {r.tally.escalated > 0 && <Badge size="sm" tone="info">عند المالك</Badge>}
+                    {r.tally.escalated > 0 && <Badge size="sm" tone="info">عند المؤسس</Badge>}
                   </span>
                 )}
               </button>
@@ -274,7 +274,7 @@ function TurnNote({ thread, row, mine, author }) {
   const who = author || row.owner || 'صاحبه';
   let text;
   if (thread.status === 'approved') text = 'اعتُمد الدرس. أي تعديل بعد النشر يفتح جولة جديدة هنا.';
-  else if (thread.status === 'review') text = 'درسك بانتظار مراجعة غيرك: القائد الآخر للمادة أو مالك المنصة.';
+  else if (thread.status === 'review') text = 'درسك بانتظار مراجعة غيرك: القائد الآخر للمادة أو مؤسس المنصة.';
   else if (thread.returned && mine) text = 'أُعيد إليك. تعالج الملاحظات وتردّ عليها من محرر الدرس.';
   else if (thread.returned) {
     const t = thread.tally;
@@ -375,7 +375,7 @@ function NoteEvent({ e, thread, mine, endpoints, call, onChanged }) {
         <span className="flex items-center justify-between gap-2 flex-wrap">
           <span className="t-caption text-fg-accent">{e.anchor?.label || 'الدرس كله'}</span>
           <span className="flex items-center gap-1.5">
-            {e.escalated && <Badge size="sm" tone="info">عند المالك</Badge>}
+            {e.escalated && <Badge size="sm" tone="info">عند المؤسس</Badge>}
             {e.question
               ? <Badge size="sm" tone="info">{e.replies.some((r) => r.role === 'contributor') ? 'أجاب' : 'سؤال'}</Badge>
               : <Badge size="sm" tone={st.tone}>{st.label}</Badge>}
@@ -417,10 +417,10 @@ function NoteEvent({ e, thread, mine, endpoints, call, onChanged }) {
             </Button>
           )}
           {can('escalate') && e.replies.some((r) => r.role === 'contributor') && (
-            <ConfirmButton size="sm" variant="ghost" tone="accent" icon={ArrowUpLeft} title="رفع الملاحظة لمالك المنصة؟" align="end"
-              description="حين لا تتفقان: يقرأ المالك الملاحظة والردود ويحسمها."
+            <ConfirmButton size="sm" variant="ghost" tone="accent" icon={ArrowUpLeft} title="رفع الملاحظة لمؤسس المنصة؟" align="end"
+              description="حين لا تتفقان: يقرأ المؤسس الملاحظة والردود ويحسمها."
               confirmLabel="ارفعها" onConfirm={() => act('escalate')} disabled={!!busy}>
-              اسأل مالك المنصة
+              اسأل مؤسس المنصة
             </ConfirmButton>
           )}
         </div>
