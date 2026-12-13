@@ -27,7 +27,7 @@ export async function POST(request) {
   if (!admin) return fail('Unauthorized', 401);
   const body = await request.json().catch(() => ({}));
   if (typeof body.id !== 'string' || !/^[a-f\d]{24}$/i.test(body.id)) return fail('المعرّف غير صالح');
-  const by = { id: admin.id || 'admin', name: admin.displayName || admin.username || 'المالك', kind: 'admin' };
+  const by = { id: admin.id || 'admin', name: admin.displayName || admin.username || 'المؤسس', kind: 'admin' };
   try {
     const appeal = await resolveAppeal(body.id, { outcome: body.outcome, resolution: body.resolution, by });
     after(() => recordAudit(by, {
