@@ -342,7 +342,7 @@ export default function LessonEditorPage({
   // An escalated one waits on the owner, whoever answered last.
   const raisedToOwner = openList.filter((c) => c.escalated?.at).length;
   const awaitingReviewer = openList.filter((c) => !c.escalated?.at && c.replies?.at(-1)?.authorRole === 'contributor').length + raisedToOwner;
-  const reviewerName = raisedToOwner && raisedToOwner === awaitingReviewer ? 'مالك المنصة' : lesson?.reviewState?.returnedByName;
+  const reviewerName = raisedToOwner && raisedToOwner === awaitingReviewer ? 'مؤسس المنصة' : lesson?.reviewState?.returnedByName;
 
   const handleSubmitForReview = async () => {
     if (!subjectId) return;
