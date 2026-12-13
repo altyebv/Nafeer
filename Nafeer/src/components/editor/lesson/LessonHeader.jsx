@@ -43,7 +43,7 @@ function blockerText(open, awaiting, reviewer) {
   const yours = open - awaiting;
   if (!awaiting) return 'عالج كل ملاحظة وعلّمها «عولجت»، أو ردّ عليها إن لم توافق، ثم أعد الإرسال.';
   const theirs = awaiting === 1 ? 'واحدة رددت عليها وتنتظر' : `${formatNumber(awaiting)} رددت عليها وتنتظر`;
-  if (!yours) return `${theirs} ${who}: ${who === 'مالك المنصة' ? 'يحسمها' : 'يسقطها إن اقتنع، أو يردّ'}. يمكنك متابعة التعديل حتى ذلك.`;
+  if (!yours) return `${theirs} ${who}: ${who === 'مؤسس المنصة' ? 'يحسمها' : 'يسقطها إن اقتنع، أو يردّ'}. يمكنك متابعة التعديل حتى ذلك.`;
   return `منها ${theirs} ${who}، والباقي عليك: عالجه وعلّمه «عولجت».`;
 }
 
