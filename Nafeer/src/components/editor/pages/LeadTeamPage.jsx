@@ -254,7 +254,7 @@ function AwayDialog({ post, onClose, onDone }) {
   };
   return (
     <Dialog open onClose={onClose} title="وضع الغياب"
-      description="أثناء غيابك تذهب المراجعة إلى القائد الآخر للمادة إن وُجد، وإلا فإلى المالك. يمكنك إنهاؤه متى عدت."
+      description="أثناء غيابك تذهب المراجعة إلى القائد الآخر للمادة إن وُجد، وإلا فإلى المؤسس. يمكنك إنهاؤه متى عدت."
       footer={<>
         <Button variant="ghost" onClick={onClose} disabled={busy}>إلغاء</Button>
         <Button variant="primary" onClick={submit} loading={busy}>ابدأ الغياب</Button>
