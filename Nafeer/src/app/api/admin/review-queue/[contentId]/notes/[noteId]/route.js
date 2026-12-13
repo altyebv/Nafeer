@@ -22,7 +22,7 @@ export async function PATCH(request, { params }) {
 
     const note = await actOnLessonNote(contentId, noteId, action, {
       side:  'owner',
-      actor: { id: null, name: admin.displayName || admin.username || 'المالك', role: 'admin' },
+      actor: { id: null, name: admin.displayName || admin.username || 'المؤسس', role: 'admin' },
       text,
     });
     if (!note) return err('الملاحظة غير موجودة', 404);
