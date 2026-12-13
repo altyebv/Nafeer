@@ -61,7 +61,7 @@ export default function LeadReleasePage({ subjectId }) {
     <EditorPage width="content" className="flex flex-col gap-5 font-ui">
       <PageHeader
         title="النشر"
-        description={`${SUBJECTS_BY_ID[data.subjectId]?.nameAr || data.subjectId} · يُحجز الإصدار ${data.holdHours} ساعات قبل نشره، ويستطيع المالك إلغاءه خلالها.`}
+        description={`${SUBJECTS_BY_ID[data.subjectId]?.nameAr || data.subjectId} · يُحجز الإصدار ${data.holdHours} ساعات قبل نشره، ويستطيع المؤسس إلغاءه خلالها.`}
       />
 
       {data.held && (
@@ -118,12 +118,12 @@ export default function LeadReleasePage({ subjectId }) {
             {data.cooldownUntil && (
               <p className="t-label text-fg-subtle">إصدار واحد كل {data.cooldownHours} ساعة — يمكنك الطلب بعد {formatDate(data.cooldownUntil, 'shortDateTime')}.</p>
             )}
-            <Field label="ملاحظة للمالك (اختيارية)" hint="ما الذي يحمله هذا الإصدار؟ تصله مع طلبك.">
+            <Field label="ملاحظة للمؤسس (اختيارية)" hint="ما الذي يحمله هذا الإصدار؟ تصله مع طلبك.">
               <Textarea rows={2} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
             </Field>
             {actionError && <p role="alert" className="t-label text-danger">{actionError}</p>}
             <ConfirmButton variant="primary" size="md" tone="accent" confirmLabel="اطلب" align="start" className="self-start" disabled={!canRequest || busy}
-              title="طلب نشر المادة؟" description={`يُحجز ${data.holdHours} ساعات، ويُبلَّغ المالك فوراً. بعدها يصل إلى الطلاب في التطبيق.`}
+              title="طلب نشر المادة؟" description={`يُحجز ${data.holdHours} ساعات، ويُبلَّغ المؤسس فوراً. بعدها يصل إلى الطلاب في التطبيق.`}
               onConfirm={() => post({ action: 'request', note })}>
               اطلب النشر
             </ConfirmButton>
