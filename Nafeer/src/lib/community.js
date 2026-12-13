@@ -9,6 +9,7 @@ import { Thanks } from '@/lib/models/Thanks';
 import { Buddy } from '@/lib/models/Buddy';
 import { REAL_PEOPLE } from '@/lib/SeedActor';
 import { SUBJECTS_CATALOG } from '@/shared/curriculum';
+import { FRIEND_NAME } from '@/shared/leaving';
 
 // ─── The shared picture (docs/together.md C1) ─────────────────────────────────
 // Every subject's progress, the week in plain lines, moments and leads' lines,
@@ -109,7 +110,11 @@ export function weekOf(lessons, joined, now = new Date()) {
   return { lessons: week.length, subjects: new Set(week.map((l) => l.subjectId)).size, joined };
 }
 
-/** The newest community line of each subject's leads, newest first. */
+/**
+ * The newest community line of each subject's leads, newest first. A line
+ * whose author left as a friend with no name (`fromFriend`) is signed
+ * «أحد أصدقاء بشير» (docs/leaving.md).
+ */
 export function leadLinesOf(announcements) {
   const seen = new Set();
   const out = [];
@@ -117,7 +122,7 @@ export function leadLinesOf(announcements) {
     const subjectId = a.targetSubjects?.[0] || null;
     if (!subjectId || seen.has(subjectId)) continue;
     seen.add(subjectId);
-    out.push({ id: String(a._id), text: a.body, by: firstName(a.authorName), subjectId, at: a.createdAt });
+    out.push({ id: String(a._id), text: a.body, by: a.fromFriend ? FRIEND_NAME : firstName(a.authorName), subjectId, at: a.createdAt });
     if (out.length >= MAX_LEAD_LINES) break;
   }
   return out;
@@ -133,12 +138,19 @@ export async function buildCommunity(now = new Date()) {
     Unit.find({}).select('contentId title').lean(),
     Contributor.countDocuments({ status: 'approved', onboardedAt: { $gte: weekAgo }, ...REAL_PEOPLE }),
     Announcement.find({ community: true, createdAt: { $gte: new Date(now.getTime() - LEAD_LINE_DAYS * DAY_MS) } })
-      .sort({ createdAt: -1 }).limit(50).select('body authorName targetSubjects createdAt').lean(),
+      .sort({ createdAt: -1 }).limit(50).select('body authorName leadAuthorId targetSubjects createdAt').lean(),
     // First lessons reached with a buddy (C6), for «— بمرافقة».
     Buddy.find({ endReason: 'first-lesson', endedAt: { $gte: new Date(now.getTime() - MOMENT_DAYS * DAY_MS) } })
       .select('newcomerId buddyId').lean(),
   ]);
   const buddies = new Map(guided.map((b) => [String(b.newcomerId), String(b.buddyId)]));
+
+  // Lines by a lead who has since left as a friend lose the name.
+  const lineAuthors = [...new Set(announcements.map((a) => a.leadAuthorId).filter((id) => /^[a-f\d]{24}$/i.test(String(id || ''))))];
+  const friends = lineAuthors.length
+    ? new Set((await Contributor.find({ _id: { $in: lineAuthors }, status: 'left', 'left.remembered': 'friend' }).select('_id').lean()).map((c) => String(c._id)))
+    : new Set();
+  const lines = announcements.map((a) => (friends.has(String(a.leadAuthorId)) ? { ...a, fromFriend: true } : a));
 
   const counts = new Map();
   for (const l of lessons) {
@@ -169,7 +181,7 @@ export async function buildCommunity(now = new Date()) {
     subjects: subjectBars([...counts.values()]),
     week: weekOf(lessons, joined, now),
     moments: moments.map((m) => ({ ...m, claps: clapsOf.get(m.id) || 0 })),
-    leadLines: leadLinesOf(announcements),
+    leadLines: leadLinesOf(lines),
   };
   await CommunitySnapshot.replaceOne({ _id: SNAPSHOT_ID }, doc, { upsert: true });
   return { _id: SNAPSHOT_ID, ...doc };
