@@ -54,10 +54,10 @@ export async function POST(request) {
     const body = await request.json().catch(() => ({}));
     const { user, subjectId } = await requireLeadOfOwnSubject('canPublish', body.subjectId);
     const isAdmin = user.role === 'admin';
-    const actor = { id: user.id, name: isAdmin ? 'المالك' : (user.name || 'قائد الفريق'), kind: isAdmin ? 'admin' : 'lead' };
+    const actor = { id: user.id, name: isAdmin ? 'المؤسس' : (user.name || 'قائد الفريق'), kind: isAdmin ? 'admin' : 'lead' };
 
     if (body.action === 'request') {
-      if (isAdmin) return err('المالك ينشر مباشرة من قسم النشر');
+      if (isAdmin) return err('المؤسس ينشر مباشرة من قسم النشر');
       const release = await requestRelease(subjectId, { lead: actor, note: body.note });
       after(() => recordAudit(actor, {
         action: 'release.request', subjectId,
