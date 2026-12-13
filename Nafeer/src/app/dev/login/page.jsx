@@ -24,9 +24,9 @@ export default function DevLoginPage() {
         </header>
 
         <section className="flex flex-col gap-2">
-          <h2 className="t-title text-fg-strong">المالك</h2>
+          <h2 className="t-title text-fg-strong">المؤسس</h2>
           <a href="/api/dev/admin-login" className="p-3 rounded-card border border-line bg-raised hover:border-line-strong t-ui">
-            لوحة التحكم كمالك ←
+            لوحة التحكم كمؤسس ←
           </a>
         </section>
 
