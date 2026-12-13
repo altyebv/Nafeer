@@ -17,7 +17,7 @@ const MIN = 20;
 export function AppealButton({ kind, lessonId = null, size = 'sm', variant = 'ghost', className }) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
-  if (sent) return <span role="status" className="t-caption text-fg-subtle">أُرسل اعتراضك إلى المالك</span>;
+  if (sent) return <span role="status" className="t-caption text-fg-subtle">أُرسل اعتراضك إلى المؤسس</span>;
   return (
     <>
       <Button size={size} variant={variant} className={className} onClick={() => setOpen(true)}>اعتراض…</Button>
@@ -46,7 +46,7 @@ function AppealDialog({ kind, lessonId, onClose, onSent }) {
 
   return (
     <Dialog open onClose={onClose} title={TITLE[kind]}
-      description="يصل اعتراضك إلى مالك المنصة مباشرة، لا إلى قائد الفريق. يصلك ردّه في لوحتك."
+      description="يصل اعتراضك إلى مؤسس المنصة مباشرة، لا إلى قائد الفريق. يصلك ردّه في لوحتك."
       footer={<>
         <Button variant="ghost" onClick={onClose} disabled={busy}>إلغاء</Button>
         <Button variant="primary" onClick={submit} loading={busy} disabled={text.trim().length < MIN}>أرسل</Button>
