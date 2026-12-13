@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { MapPin } from 'lucide-react';
 
 export default function Footer() {
@@ -30,11 +31,17 @@ export default function Footer() {
           <div aria-hidden="true" className="ember-line w-12 opacity-40" />
         </div>
 
-        {/* Made in Sudan */}
-        <p dir="ltr" className="flex items-center gap-2 t-caption text-fg-muted">
-          <MapPin size={17} strokeWidth={1.9} className="text-fg-accent" aria-hidden="true" />
-          <span>made in sudan</span>
-        </p>
+        {/* Made in Sudan, and the two privacy policies */}
+        <div className="flex flex-col gap-3 items-start md:items-end">
+          <p dir="ltr" className="flex items-center gap-2 t-caption text-fg-muted">
+            <MapPin size={17} strokeWidth={1.9} className="text-fg-accent" aria-hidden="true" />
+            <span>made in sudan</span>
+          </p>
+          <nav aria-label="سياسات الخصوصية" className="flex gap-4 t-caption">
+            <Link href="/privacy/nafeer" className="text-fg-muted hover:text-fg-accent hover:underline">خصوصية نفير</Link>
+            <Link href="/privacy" className="text-fg-muted hover:text-fg-accent hover:underline">خصوصية بشير</Link>
+          </nav>
+        </div>
       </div>
     </footer>
   );
