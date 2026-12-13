@@ -169,7 +169,7 @@ export async function applyDueReleases(now = new Date(), limit = 2, onlyId = nul
       Announcement.create({
         title: $set.status === 'failed' ? 'تعذّر نشر الإصدار' : 'نُشر الإصدار',
         body: $set.status === 'failed'
-          ? `لم يُنشر إصدار ${subjectName(r.subjectId)}: ${$set.error}. أُبلغ المالك.`
+          ? `لم يُنشر إصدار ${subjectName(r.subjectId)}: ${$set.error}. أُبلغ المؤسس.`
           : `وصل إصدار ${subjectName(r.subjectId)}${$set.contentVersion ? ` (${$set.contentVersion})` : ''} إلى التطبيق.`,
         type: $set.status === 'failed' ? 'warning' : 'milestone',
         authorName: 'نفير',
@@ -211,7 +211,7 @@ export async function failStuckReleases(now = new Date()) {
     failed.push(r);
     await Promise.all([
       Announcement.create({
-        title: 'تعذّر نشر الإصدار', body: `لم يكتمل نشر ${subjectName(r.subjectId)}. أُبلغ المالك.`,
+        title: 'تعذّر نشر الإصدار', body: `لم يكتمل نشر ${subjectName(r.subjectId)}. أُبلغ المؤسس.`,
         type: 'warning', authorName: 'نفير', targetContributorIds: [r.requestedById],
       }).catch(() => {}),
       emailOwners(`انقطع نشر ${subjectName(r.subjectId)}`, `إصدار طلبه ${r.requestedByName} بدأ النشر ولم يكتمل بعد ${STUCK_MINUTES} دقيقة. ${error}.`),
