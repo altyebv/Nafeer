@@ -212,6 +212,10 @@ export async function leave(user, body, now = new Date()) {
     await Promise.all(pairs.map((p) => endPairing(p, 'replaced', { by: 'system' })));
   }
 
+  // «المسيرة» names people: rebuild it on its next read, without them.
+  const { markCommunityStale } = await import('@/lib/community');
+  await markCommunityStale();
+
   const { recordAudit } = await import('@/lib/audit');
   await recordAudit({ id: me._id, name: me.name, kind: 'member' }, {
     action: 'member.leave', subjectId: me.subject || '',
@@ -302,6 +306,9 @@ export async function reopen(token, now = new Date()) {
     { $set: { status: 'approved', left: null } },
   );
   if (!res.modifiedCount) throw new LeaveError('تغيّر الحساب للتو — حدّث الصفحة', 409);
+
+  const { markCommunityStale } = await import('@/lib/community');
+  await markCommunityStale();
 
   const { recordAudit } = await import('@/lib/audit');
   await recordAudit({ id: me._id, name: me.name, kind: 'member' }, {
