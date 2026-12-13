@@ -56,7 +56,7 @@ function Replies({ comment, reviewer, onReply }) {
           ))}
         </ul>
       )}
-      {comment.escalated?.at && state === 'open' && <Badge size="sm" tone="info">عند مالك المنصة ليحسمها</Badge>}
+      {comment.escalated?.at && state === 'open' && <Badge size="sm" tone="info">عند مؤسس المنصة ليحسمها</Badge>}
       {waiting && !comment.escalated?.at && <span className="t-caption text-info">تنتظر ردّ {reviewer || 'المراجِع'}</span>}
       {open ? (
         <div className="flex flex-col gap-2">
