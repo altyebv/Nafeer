@@ -112,7 +112,7 @@ export default function LeaveDialog({ open, onClose, onLeft }) {
         title={`من يتسلّم فريق ${lead.subjectName}؟`}
         description={taker
           ? 'أنت قائد الفريق. حين تغادر، يتسلّمه:'
-          : 'لا قائد مساعد في الفريق، فيتسلّمه المالك حتى يُعيَّن قائد جديد. المراجعات لن تتوقف.'}
+          : 'لا قائد مساعد في الفريق، فيتسلّمه المؤسس حتى يُعيَّن قائد جديد. المراجعات لن تتوقف.'}
         footer={<>
           <Button variant="secondary" onClick={onClose}>ابقَ معنا</Button>
           <Button variant="primary" onClick={() => setStep('confirm')}>التالي</Button>
@@ -132,14 +132,14 @@ export default function LeaveDialog({ open, onClose, onLeft }) {
             </div>
           )}
           <div className="flex flex-col gap-2">
-            <span className="t-caption text-fg-subtle">{taker ? `ينتقل إلى ${taker} فوراً` : 'ينتقل إلى المالك فوراً'}</span>
+            <span className="t-caption text-fg-subtle">{taker ? `ينتقل إلى ${taker} فوراً` : 'ينتقل إلى المؤسس فوراً'}</span>
             <ul className="flex flex-col gap-1.5 t-ui font-normal text-fg">
               <li className="t-num">{arCount(lead.moves.review, NOUNS.lesson, 'لا دروس')} في انتظار المراجعة</li>
               <li className="t-num">{arCount(lead.moves.applicants, REQUEST, 'لا طلبات انضمام')} في انتظار القرار</li>
             </ul>
           </div>
           {!taker && lead.nominees.length > 0 && (
-            <Field label="ترشّح من يخلفك؟ (اختياري)" hint="اقتراح يصل للمالك، والتعيين له وحده.">
+            <Field label="ترشّح من يخلفك؟ (اختياري)" hint="اقتراح يصل للمؤسس، والتعيين له وحده.">
               <Select value={nomineeId} onChange={(e) => setNomineeId(e.target.value)}>
                 <option value="">لا أرشّح أحداً</option>
                 {lead.nominees.map((n) => (
@@ -148,7 +148,7 @@ export default function LeaveDialog({ open, onClose, onLeft }) {
               </Select>
             </Field>
           )}
-          <Field label={taker ? `كلمة لـ${taker.split(/\s+/)[0]} (اختياري، تصله مع الخبر)` : 'كلمة للمالك (اختياري)'}>
+          <Field label={taker ? `كلمة لـ${taker.split(/\s+/)[0]} (اختياري، تصله مع الخبر)` : 'كلمة للمؤسس (اختياري)'}>
             <Textarea rows={3} maxLength={1000} value={handoffNote} onChange={(e) => setHandoffNote(e.target.value)}
               placeholder={taker ? 'مثلاً: درس قريب من الاعتماد، وعضو جديد يحتاج متابعة' : 'ما يحتاج أن يعرفه من بعدك'} />
           </Field>
@@ -174,7 +174,7 @@ export default function LeaveDialog({ open, onClose, onLeft }) {
       {lead && <Steps at={2} />}
       <div className="flex flex-col gap-5">
         <ul className="flex flex-col gap-2">
-          {lead && <Line>تنتهي قيادتك لفريق {lead.subjectName}، {taker ? `ويتسلّمه ${taker}` : 'ويتسلّمه المالك'}</Line>}
+          {lead && <Line>تنتهي قيادتك لفريق {lead.subjectName}، {taker ? `ويتسلّمه ${taker}` : 'ويتسلّمه المؤسس'}</Line>}
           <Line ok>دروسك وأسئلتك تبقى في المنهج</Line>
           <Line ok>شهادتك تبقى صالحة لمن يتحقق منها</Line>
           <Line>يُغلق حسابك فوراً، ولن تستطيع الدخول</Line>
@@ -227,7 +227,7 @@ export default function LeaveDialog({ open, onClose, onLeft }) {
         </fieldset>
 
         <div className="flex flex-col gap-2">
-          <span id="leave-reason" className="t-caption text-fg-subtle">لماذا؟ (اختياري، يصل للمالك وحده)</span>
+          <span id="leave-reason" className="t-caption text-fg-subtle">لماذا؟ (اختياري، يصل للمؤسس وحده)</span>
           <div role="group" aria-labelledby="leave-reason" className="flex flex-wrap gap-1.5">
             {REASONS.map(([value, label]) => (
               <button key={value} type="button" aria-pressed={reason === value}
