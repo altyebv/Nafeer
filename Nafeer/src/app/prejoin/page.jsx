@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Button, Card } from '@/components/ui';
+import NafeerPrivacyLink from '@/components/NafeerPrivacyLink';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -302,6 +303,9 @@ export default function PreJoinPage() {
             <Button as={Link} href="/join" variant="primary" size="lg">تقدّم الآن ←</Button>
             <Link href="/" className="t-label text-fg-muted hover:text-fg transition-colors">العودة للرئيسية</Link>
           </div>
+          <p className="mt-5 t-caption text-fg-muted">
+            قبل التقديم، يمكنك قراءة <NafeerPrivacyLink />.
+          </p>
         </Card>
       </section>
     </div>
