@@ -72,9 +72,16 @@ function renderInline(text, keyPrefix) {
     } else if (match[2]) {
       const href = match[3];
       const isExternal = href.startsWith('https://');
+      const isPrivacyPage = ['/privacy', '/privacy/nafeer'].includes(href);
       const isSafe = isExternal || href.startsWith('mailto:') || href.startsWith('#');
       nodes.push(
-        isSafe
+        isPrivacyPage
+          ? (
+            <Link href={href} key={key} className="text-[var(--accent)] underline underline-offset-2">
+              {match[2]}
+            </Link>
+          )
+          : isSafe
           ? (
             <a
               href={href}
@@ -200,6 +207,16 @@ export default function PrivacyPolicyContent({ arabic, english, product = { ar: 
   const sections = getSections(content);
   const metadata = getPolicyMetadata(content, isArabic);
   const contentsLabel = isArabic ? 'محتويات السياسة' : 'On this page';
+  const policyLinks = isArabic
+    ? [
+      { href: '/privacy/nafeer', label: 'خصوصية نفير' },
+      { href: '/privacy', label: 'خصوصية بشير' },
+    ]
+    : [
+      { href: '/privacy/nafeer', label: 'Nafeer privacy' },
+      { href: '/privacy', label: 'Basheer privacy' },
+    ];
+  const currentPolicyPath = product.en === 'Nafeer' ? '/privacy/nafeer' : '/privacy';
 
   return (
     <main
@@ -217,29 +234,45 @@ export default function PrivacyPolicyContent({ arabic, english, product = { ar: 
             {isArabic ? 'العودة إلى الرئيسية' : 'Back to home'}
           </Link>
 
-          <div
-            aria-label={isArabic ? 'اختر لغة سياسة الخصوصية' : 'Choose privacy policy language'}
-            className="inline-flex rounded-xl border border-[var(--border-mid)] bg-[var(--bg-card)] p-1"
-            role="group"
-          >
-            {[
-              { code: 'ar', label: 'العربية' },
-              { code: 'en', label: 'English' },
-            ].map(({ code, label }) => (
-              <button
-                key={code}
-                type="button"
-                aria-pressed={language === code}
-                onClick={() => setLanguage(code)}
-                className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors ${
-                  language === code
-                    ? 'bg-[var(--accent)] text-[var(--bg-primary)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-3">
+            <nav aria-label={isArabic ? 'سياسات الخصوصية' : 'Privacy policies'} className="flex gap-3 text-sm">
+              {policyLinks.map(({ href, label }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={href === currentPolicyPath ? 'page' : undefined}
+                  className={href === currentPolicyPath
+                    ? 'font-semibold text-[var(--text-primary)]'
+                    : 'text-[var(--accent)] underline underline-offset-2'}
+                >
+                  {label}
+                </Link>
+              ))}
+            </nav>
+            <div
+              aria-label={isArabic ? 'اختر لغة سياسة الخصوصية' : 'Choose privacy policy language'}
+              className="inline-flex rounded-xl border border-[var(--border-mid)] bg-[var(--bg-card)] p-1"
+              role="group"
+            >
+              {[
+                { code: 'ar', label: 'العربية' },
+                { code: 'en', label: 'English' },
+              ].map(({ code, label }) => (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={language === code}
+                  onClick={() => setLanguage(code)}
+                  className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors ${
+                    language === code
+                      ? 'bg-[var(--accent)] text-[var(--bg-primary)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         </header>
 
