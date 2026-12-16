@@ -75,6 +75,7 @@ LV2 decided: the co-lead learns by email only, no stored inbox notice; the
 team page's «غادروا مؤخراً» shows who left and their open drafts for 30 days.
 
 Privacy (2026-12-13): Nafeer's policy is at `/privacy/nafeer`
-(`Nafeer/public/nafeer-privacy.txt`), linked from the join form, the footer and
-the sitemap; `/privacy` stays Basheer's. It states the 14-day retention and
-erasure. A friend's photo is erased with the rest (`eraseLeft`).
+(`Nafeer/public/nafeer-privacy.txt`), linked from contributor application,
+account and recovery screens, the editor, the footer and the sitemap; `/privacy`
+stays Basheer's. It states the 14-day retention and erasure. A friend's photo is
+erased with the rest (`eraseLeft`).
