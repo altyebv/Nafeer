@@ -3,6 +3,7 @@ import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button, Card, Field, Input } from '@/components/ui';
+import NafeerPrivacyLink from '@/components/NafeerPrivacyLink';
 
 // ─── /signin ──────────────────────────────────────────────────────────────────
 // DS3: the shared Card, Field and Button on role tokens. Returns to the page
@@ -85,6 +86,7 @@ function SignIn() {
         <div className="flex flex-col items-center gap-2 t-label text-fg-muted text-center">
           <span>ليس لديك حساب؟ <Link href="/join" className="text-fg-accent hover:underline">قدّم طلب انضمام</Link></span>
           <span>قدّمت طلباً؟ <Link href="/join/status" className="text-fg-accent hover:underline">تابع حالته</Link></span>
+          <NafeerPrivacyLink />
         </div>
       </div>
     </div>
