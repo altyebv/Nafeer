@@ -6,6 +6,7 @@ import { Button, Field, Input, Textarea, cx } from '@/components/ui';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 import { SITE_URL } from '@/lib/seo';
 import { AvatarPicker } from '@/components/profile/AvatarPicker';
+import NafeerPrivacyLink from '@/components/NafeerPrivacyLink';
 
 // ─── /onboard?token=… ─────────────────────────────────────────────────────────
 // Account creation after approval (canvas board «حسابك ودرسك الأول"): one
@@ -146,6 +147,7 @@ function Onboard() {
 
                 {fieldErr.form && <p role="alert" className="t-label text-danger">{fieldErr.form}</p>}
                 <Button type="submit" variant="primary" size="lg" loading={busy} className="w-fit">{subjectId ? 'أنشئ حسابي وافتح الدرس ←' : 'أنشئ حسابي ←'}</Button>
+                <p className="t-caption text-fg-muted"><NafeerPrivacyLink /></p>
               </form>
 
               <aside className="flex flex-col gap-3">
