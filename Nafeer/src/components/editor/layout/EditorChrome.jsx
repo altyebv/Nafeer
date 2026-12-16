@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import NafeerPrivacyLink from '@/components/NafeerPrivacyLink';
 import { usePathname } from 'next/navigation';
 import { useEditorStore }  from '@/store/editorStore';
 import { useAtlasSync }    from '@/hooks/useAtlasSync';
@@ -83,6 +84,11 @@ export default function EditorChrome({ contributor, children }) {
         {contributor?.paused && <PausedBanner paused={contributor.paused} />}
         {notOpened && <NotOpenedBanner />}
         <ContributorContext.Provider value={contributor}>{children}</ContributorContext.Provider>
+        {!isLessonEditor && (
+          <footer className="mt-auto border-t border-line px-4 py-3 text-center t-caption text-fg-subtle">
+            <NafeerPrivacyLink />
+          </footer>
+        )}
       </main>
     </div>
   );
