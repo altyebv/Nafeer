@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { gsap } from 'gsap';
 import { Button, Card, Textarea, cx } from '@/components/ui';
+import NafeerPrivacyLink from '@/components/NafeerPrivacyLink';
 import { MAX_ANSWER } from '@/lib/limits';
 
 // ─── /interview?token=… ───────────────────────────────────────────────────────
@@ -280,7 +281,8 @@ function InterviewContent() {
 
         {phase === 'interview' && (
           <p className="text-center t-caption text-fg-subtle">
-            يمكنك التنقل بين الأسئلة قبل الإرسال، والإغلاق والعودة من الرابط في بريدك.
+            يمكنك التنقل بين الأسئلة قبل الإرسال، والإغلاق والعودة من الرابط في بريدك.{' '}
+            <NafeerPrivacyLink />
           </p>
         )}
       </div>
