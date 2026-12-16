@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Button, Field, Input, cx } from '@/components/ui';
+import NafeerPrivacyLink from '@/components/NafeerPrivacyLink';
 import { formatDate, formatRelative } from '@/lib/format';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 
@@ -37,6 +38,7 @@ function Status() {
           <Link href="/" className="t-title font-bold text-fg-accent">نفير</Link>
         </header>
         {error ? <Resend reason={error} /> : !data ? <p className="t-body text-fg-subtle">جارٍ التحميل…</p> : <Application d={data} token={token} justSent={justSent} />}
+        <p className="t-caption text-fg-subtle"><NafeerPrivacyLink /></p>
       </div>
     </div>
   );
