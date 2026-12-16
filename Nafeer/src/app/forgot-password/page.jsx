@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Button, Card, Field, Input } from '@/components/ui';
+import NafeerPrivacyLink from '@/components/NafeerPrivacyLink';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -70,6 +71,7 @@ export default function ForgotPasswordPage() {
         <p className="t-label text-fg-muted text-center">
           <Link href="/signin" className="text-fg-accent hover:underline">العودة إلى تسجيل الدخول</Link>
         </p>
+        <p className="t-caption text-fg-muted text-center"><NafeerPrivacyLink /></p>
       </div>
     </div>
   );
