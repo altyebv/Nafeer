@@ -15,9 +15,14 @@ import { REAL_PEOPLE } from '@/lib/SeedActor';
 import { SUBJECTS_CATALOG } from '@/shared/curriculum';
 import { dayKey, shiftKey } from '@/lib/activity';
 import { pipelineStage }   from '@/lib/adminPipeline';
+import { Buddy }           from '@/lib/models/Buddy';
+import { Need }            from '@/lib/models/Need';
+import { NEWCOMER_DAYS }   from '@/lib/buddy';
 
 const DAY_MS = 86_400_000;
 const QUIET_DAYS = 14;
+/** A board request open longer than this shows on «الناس». */
+const STALE_NEED_DAYS = 7;
 
 // ─── GET /api/admin/overview ──────────────────────────────────────────────────
 // Everything the overview screen shows, in one request (free tier: one round
@@ -43,6 +48,7 @@ export async function GET() {
     const [
       lessonAgg, contentLessons, dbSubjects, contributors,
       reviewCounts, activity, site, mailSent, mailFailed,
+      oldestReview, openPairs, approvedAuthors, staleNeeds,
     ] = await Promise.all([
       Lesson.aggregate([{ $group: { _id: { s: '$subjectId', st: '$status' }, n: { $sum: 1 } } }]),
       Section.aggregate([{ $group: { _id: { s: '$subjectId', l: '$lessonContentId' } } }, { $group: { _id: '$_id.s', n: { $sum: 1 } } }]),
@@ -56,6 +62,18 @@ export async function GET() {
       SiteSettings.findOne({}, 'visitCount supportCount').lean(),
       EmailLog.countDocuments({ status: 'sent' }),
       EmailLog.countDocuments({ status: 'failed' }),
+      // «الناس»: how people are doing, not how the content is.
+      Lesson.aggregate([
+        { $match: { status: 'review' } },
+        { $group: { _id: '$subjectId', at: { $min: '$reviewState.submittedAt' }, n: { $sum: 1 } } },
+      ]),
+      Buddy.find({ endedAt: null }).select('newcomerId').lean(),
+      Lesson.aggregate([
+        { $match: { $or: [{ status: 'approved' }, { revising: true }] } },
+        { $group: { _id: { $ifNull: ['$ownerId', '$createdBy'] } } },
+      ]),
+      Need.find({ status: 'open', at: { $lt: new Date(Date.now() - STALE_NEED_DAYS * DAY_MS) } })
+        .select('subjectId lessonTitle at').sort({ at: 1 }).limit(20).lean(),
     ]);
 
     // ── Subjects ──────────────────────────────────────────────────────────────
@@ -163,6 +181,7 @@ export async function GET() {
           .filter((c) => c.onboarded && (!c.stats?.lastActiveAt || Date.now() - new Date(c.stats.lastActiveAt) > QUIET_DAYS * DAY_MS))
           .map((c) => ({ id: String(c._id), name: c.name, subject: c.subject || null, lastActiveAt: c.stats?.lastActiveAt || null, joinedAt: c.createdAt }))
           .sort((a, b) => (a.lastActiveAt ? new Date(a.lastActiveAt) : 0) - (b.lastActiveAt ? new Date(b.lastActiveAt) : 0)),
+        care: careOf({ approved, oldestReview, openPairs, approvedAuthors, staleNeeds }),
         site: { visits: site?.visitCount ?? 0, support: site?.supportCount ?? 0 },
         mail: { sent: mailSent, failed: mailFailed },
       },
@@ -171,4 +190,26 @@ export async function GET() {
     console.error('[GET /api/admin/overview]', e);
     return NextResponse.json({ ok: false, error: 'خطأ في الخادم' }, { status: 500 });
   }
+}
+
+// «الناس» (docs/together.md): the oldest review wait per subject, newcomers
+// nobody is guiding, and board requests nobody has taken. The founder is the
+// backstop when a lead is slow or a newcomer slips through.
+function careOf({ approved, oldestReview, openPairs, approvedAuthors, staleNeeds }) {
+  const now = Date.now();
+  const paired = new Set(openPairs.map((p) => String(p.newcomerId)));
+  const hasApproved = new Set(approvedAuthors.map((a) => String(a._id)));
+  const newcomers = approved
+    .filter((c) => c.onboarded && c.subject && !(c.lead?.active && c.lead.subject === c.subject)
+      && now - new Date(c.createdAt) < NEWCOMER_DAYS * DAY_MS
+      && !hasApproved.has(String(c._id)) && !paired.has(String(c._id)))
+    .map((c) => ({ id: String(c._id), name: c.name, subject: c.subject, joinedAt: c.createdAt }));
+  return {
+    reviews: oldestReview
+      .filter((r) => r.at)
+      .map((r) => ({ subject: r._id, n: r.n, oldestAt: r.at }))
+      .sort((a, b) => new Date(a.oldestAt) - new Date(b.oldestAt)),
+    newcomers,
+    needs: staleNeeds.map((n) => ({ id: String(n._id), subject: n.subjectId, lessonTitle: n.lessonTitle || '', at: n.at })),
+  };
 }
