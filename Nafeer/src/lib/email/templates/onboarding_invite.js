@@ -13,13 +13,19 @@ import { ONBOARDING_PERIOD } from '../../applicationWindows';
  *
  * @param {{ gender?: string; isDirectInvite?: boolean; expiresIn?: string }} data
  */
-export function onboardingInviteDefaults({ gender, isDirectInvite = false, expiresIn } = {}) {
+export function onboardingInviteDefaults({ gender, isDirectInvite = false, expiresIn, invitedBy, skills } = {}) {
   const g = (m, f) => (gender === 'female' ? f : m);
   if (isDirectInvite) {
+    // A lead's specialist invite names who asked and for what (docs/together.md C4).
+    // «دعوة من …» needs no verb, so the inviter's gender never has to be guessed.
+    const who = invitedBy ? `دعوة من ${invitedBy}` : 'ندعوك';
+    const what = skills
+      ? `للانضمام إلى نفير في ${skills}: لا مادة لك، بل تساعد كل الفرق مما يُطلب على اللوحة، ويُذكر اسمك على الدرس الذي ساعدت فيه.`
+      : 'للانضمام كمساهم في منصة نفير التعليمية والمشاركة في بناء مستقبل التعليم العربي.';
     return {
-      subject: 'دعوة للانضمام إلى منصة نفير',
+      subject: invitedBy ? `دعوة من ${invitedBy} إلى نفير` : 'دعوة للانضمام إلى منصة نفير',
       body: [
-        'ندعوك للانضمام كمساهم في منصة نفير التعليمية والمشاركة في بناء مستقبل التعليم العربي.',
+        `${who} ${what}`,
         ['انقر على الزر أدناه لإعداد حسابك. الرابط صالح لمدة ', strong(expiresIn || ONBOARDING_PERIOD), ' من استلام الرسالة.'],
       ],
     };
@@ -48,9 +54,9 @@ export function onboardingInviteDefaults({ gender, isDirectInvite = false, expir
  * @param {{ name?: string; gender?: string; link: string; expiresIn?: string; body?: string; isDirectInvite?: boolean }} data
  * @returns {{ subject: string; html: string; text: string }}
  */
-export function onboardingInviteTemplate({ name, gender, link, expiresIn, body, isDirectInvite }) {
+export function onboardingInviteTemplate({ name, gender, link, expiresIn, body, isDirectInvite, invitedBy, skills }) {
   const greeting = name ? `مرحباً ${name}،` : 'مرحباً،';
-  const d = onboardingInviteDefaults({ gender, isDirectInvite, expiresIn });
+  const d = onboardingInviteDefaults({ gender, isDirectInvite, expiresIn, invitedBy, skills });
 
   if (isDirectInvite) {
     return {
