@@ -25,7 +25,7 @@ person did that concerns you, or something waiting on you. Nothing else.
 | Piece | Where | Role |
 |---|---|---|
 | Event points | `lib/reviewNotify.js`, `api/content/lessons/[id]` (send for review), `api/thanks`, `api/honours`, `lib/appeals.js`, `api/lead/team` (welcome, check-in), `lib/intervention.js`, `lib/releases.js` | Where `notify()` is called, next to the email or announcement already sent there |
-| Editor layout | `app/editor/layout.jsx` `standingOf` | Unread count joins its `Promise.all`: one more query, no new request |
+| Editor layout | `app/editor/layout.jsx` `standingOf` | Reads `notifAt` and `notifSeenAt` with what it already selects: no new query |
 | Dashboard data | `api/contributors/activity` | Refreshes the count when the dashboard reloads |
 | `after()` | Next 15 | Push is sent after the response, inside the request that caused it |
 | Announcements | `models/announcement.js` | Stay for broadcasts to a team or everyone. Personal ones (welcome, check-in) also go to the inbox (open decision 1) |
@@ -44,8 +44,11 @@ person did that concerns you, or something waiting on you. Nothing else.
 
 `Contributor` gains:
 
-- `notifSeenAt`: unread = `createdAt > notifSeenAt`. No per-row read flag, so
+- `notifSeenAt`: when they last opened the inbox. No per-row read flag, so
   opening the drawer is one write, not N.
+- `notifAt`: the newest notification's time, set by `notify()`. The dot is
+  `notifAt > notifSeenAt` (`shared/inbox.js`), two fields the layout already
+  reads, so it costs no query.
 - `push`: up to 3 `{ endpoint, keys, ua, at }` (one per device).
 - `notifMute`: kinds this person turned off for push (N3).
 
@@ -117,9 +120,21 @@ requested, conversation), `api/content/lessons/[id]` PATCH (requested),
 welcome, check-in), `lib/thanks.js`, `lib/honours.js`, `lib/appeals.js`,
 `lib/intervention.js`, `lib/needs.js`, `lib/releases.js`.
 
-### N1 — Bell and drawer
-Count in the layout and the activity response, the drawer, `notifSeenAt`.
-Stress check: a member with 200 notifications, a lead with 30 reviews.
+### N1 — Bell and drawer · built 2026-12-18
+The dot from the layout's read and the activity response, the bell, the
+drawer, `GET /api/notifications` (`openInbox`: newest 50, marks seen).
+
+- Desktop: the bell sits beside the theme toggle when the sidebar is open,
+  under the avatar on the rail.
+- Phone: a dot on «المزيد», and «الإشعارات» first in its sheet. The bottom
+  bar has no room for a sixth item.
+- The drawer is the shared `ui/Drawer` (side sheet, bottom sheet on a
+  phone), grouped «اليوم / هذا الأسبوع / أقدم» in Sudan days; new rows are
+  tinted with a dot; collapsed rows say «مرتان / 3 مرات».
+- Reopening with no new dot shows the list already loaded: no request.
+
+Files: `shared/inbox.js`, `store/inboxStore.js`,
+`components/editor/layout/Inbox.jsx`, `api/notifications/route.js`.
 
 ### N2 — Push
 `public/sw.js` (push and notificationclick only, no caching), `manifest.json`
