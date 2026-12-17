@@ -4,10 +4,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // notify() writes one row per real, approved recipient; rows on the same thing
 // collapse while unread; it never throws into the action that caused it.
 
-const db = vi.hoisted(() => ({ people: [], leads: [], writes: [], query: null, fail: false, lesson: null, mails: [], stamped: null, seenSet: null, rows: [] }));
+const db = vi.hoisted(() => ({ people: [], leads: [], writes: [], query: null, fail: false, lesson: null, mails: [], stamped: null, seenSet: null, rows: [], pushed: [], selected: null }));
 const lean = (v) => ({ lean: async () => v });
 
 vi.mock('@/lib/db', () => ({ connectDB: vi.fn(async () => {}) }));
+vi.mock('@/lib/push', () => ({ sendPush: vi.fn(async (people, n) => { db.pushed.push({ people, n }); return people.length; }) }));
 vi.mock('@/lib/SeedActor', () => ({ REAL_PEOPLE: { real: true } }));
 vi.mock('@/lib/email/emailService', () => ({ sendEmail: vi.fn(async (m) => { db.mails.push(m); return { ok: true }; }) }));
 vi.mock('@/lib/models/Lesson', () => ({ Lesson: { findOne: () => lean(db.lesson) } }));
@@ -16,7 +17,7 @@ vi.mock('@/lib/models/Contributor', () => ({
     find: (q) => {
       db.query = q;
       const rows = q['lead.active'] ? db.leads : db.people;
-      return { select: () => lean(rows), lean: async () => rows };
+      return { select: (f) => { db.selected = f; return lean(rows); }, lean: async () => rows };
     },
     updateMany: async (q, u) => { db.stamped = { q, u }; },
     findOneAndUpdate: (q, u) => { db.seenSet = { q, u }; return lean({ notifSeenAt: seen }); },
@@ -45,7 +46,7 @@ const seen = new Date('2026-12-17T10:00:00Z');
 
 beforeEach(() => {
   db.people = []; db.leads = []; db.writes = []; db.query = null; db.fail = false; db.lesson = null; db.mails = [];
-  db.stamped = null; db.seenSet = null; db.rows = [];
+  db.stamped = null; db.seenSet = null; db.rows = []; db.pushed = []; db.selected = null;
 });
 
 describe('the pure parts', () => {
@@ -104,6 +105,19 @@ describe('notify', () => {
     db.people = [];
     expect(await notify([A], { kind: 'thanks', title: 't' })).toBe(0);
     expect(db.writes).toHaveLength(0);
+  });
+
+  it('sends the push kinds to the phones of those who have one, and only those kinds', async () => {
+    db.people = [{ _id: A, push: [{ endpoint: 'https://p/1' }] }, { _id: B, push: [] }];
+    await notify([A, B], { kind: 'lesson.returned', title: 'أُعيد', ref: 'L1' }, { now });
+    expect(db.selected).toContain('+push');
+    expect(db.pushed).toHaveLength(1);
+    expect(db.pushed[0].people.map((p) => p._id)).toEqual([A]);
+    expect(db.pushed[0].n.title).toBe('أُعيد');
+
+    await notify([A], { kind: 'thanks', title: 'شكراً' }, { now });
+    expect(db.selected).not.toContain('+push');
+    expect(db.pushed).toHaveLength(1);
   });
 
   it('never throws when the database does', async () => {
