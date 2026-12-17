@@ -59,7 +59,7 @@ export async function PATCH(request) {
     // each swallows its own failure.
     after(() => Promise.all([
       type === 'lesson' && notifyLessonReviewed(contentId, status === 'approved' ? 'approved' : 'returned',
-        status === 'draft' ? { comments: result.comments } : undefined),
+        { by: reviewer.name, ...(status === 'draft' && { comments: result.comments }) }),
       !isAdmin && type === 'lesson' && creditLesson(contentId, { contributorId: user.id, name: reviewer.name, kind: 'reviewer' }),
       !isAdmin && trackStat(user.id, 'reviewsSubmitted'),
       !isAdmin && recordAudit({ id: user.id, name: reviewer.name, kind: 'lead' }, {
