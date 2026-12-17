@@ -76,3 +76,17 @@ describe('comments reach the store', () => {
     expect(fromServerLesson(bare)).not.toHaveProperty('comments');
   });
 });
+
+describe('inReviewItems', () => {
+  it('lists my lessons with the reviewer, oldest first, and nothing else', async () => {
+    const { inReviewItems } = await import('@/lib/waiting');
+    const lessons = [
+      { id: 'a', owner: 'me', title: 'أ', atlasStatus: 'review', reviewState: { submittedAt: '2026-12-15' } },
+      { id: 'b', owner: 'me', title: 'ب', atlasStatus: 'review', reviewState: { submittedAt: '2026-12-10' } },
+      { id: 'c', owner: 'me', title: 'ج', atlasStatus: 'draft' },
+      { id: 'd', owner: 'other', title: 'د', atlasStatus: 'review' },
+    ];
+    expect(inReviewItems(lessons, 'me').map((i) => i.lessonId)).toEqual(['b', 'a']);
+    expect(inReviewItems(lessons, null)).toEqual([]);
+  });
+});
