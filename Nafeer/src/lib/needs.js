@@ -11,6 +11,7 @@ import { openImageRequests } from '@/lib/imageRequests';
 import { submitCode, codeDecided } from '@/lib/widgets';
 import { recordAudit } from '@/lib/audit';
 import { awardMark } from '@/lib/honours';
+import { notify } from '@/lib/notify';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 
 // ─── The board (docs/together.md C3) ──────────────────────────────────────────
@@ -106,6 +107,14 @@ async function lessonFor(lessonId) {
     .select('contentId title subjectId createdBy ownerId').lean();
 }
 
+// A request changed hands: tell the other side (docs/notifications.md).
+// Rows on one request collapse.
+const tellAboutNeed = (need, toId, title, body, by) => notify([toId], {
+  kind: 'request.status', title, body, link: '/editor/board', ref: String(need._id), actorName: by?.name || '',
+}, { skip: by?.id });
+
+const onLesson = (need) => (need.lessonTitle ? ` على «${need.lessonTitle}»` : '');
+
 async function needFor(id) {
   if (typeof id !== 'string' || !OBJECT_ID.test(id)) return null;
   return Need.findById(id).lean();
@@ -147,7 +156,9 @@ export async function takeNeed(user, id) {
     { _id: need._id, status: 'open' },
     { $set: { status: 'taken', takenBy: user.id, takenName: user.name || '', takenAt: new Date(), returnNote: '' } },
   );
-  return r.modifiedCount ? { ok: true } : fail('أخذه غيرك', 409, 'taken');
+  if (!r.modifiedCount) return fail('أخذه غيرك', 409, 'taken');
+  await tellAboutNeed(need, need.postedBy, `طلبك${onLesson(need)} صار في يد ${user.name || 'زميل'}`, need.text, user);
+  return { ok: true };
 }
 
 const hasSkill = (user, skill) => !!skill && (user?.skills || []).includes(skill);
@@ -232,7 +243,9 @@ export async function deliverNeed(user, id, { delivery, link, mediaId }) {
     { _id: need._id, status: 'taken', takenBy: user.id },
     { $set: { status: 'delivered', delivery: words, link: href, mediaId: media?.contentId || null, deliveredAt: new Date() } },
   );
-  return r.modifiedCount ? { ok: true } : fail('لم تأخذ هذا الطلب', 409);
+  if (!r.modifiedCount) return fail('لم تأخذ هذا الطلب', 409);
+  await tellAboutNeed(need, need.postedBy, `سُلّم طلبك${onLesson(need)}`, words, user);
+  return { ok: true };
 }
 
 /** Accept a delivery (credits the helper) or send it back with a line on why. */
@@ -250,6 +263,7 @@ export async function decideNeed(user, id, { decision, note }) {
     if (why.length < 5) return fail('اكتب سطراً عمّا ينقص');
     await Need.updateOne({ _id: need._id, status: 'delivered' }, { $set: { status: 'taken', returnNote: why } });
     if (need.kind === 'widget') await codeDecided(need._id, 'return');
+    await tellAboutNeed(need, need.takenBy, `أُعيد إليك ما سلّمته${onLesson(need)}`, why, user);
     return { ok: true };
   }
 
@@ -259,6 +273,7 @@ export async function decideNeed(user, id, { decision, note }) {
   );
   if (!r.modifiedCount) return fail('قُرّر من قبل', 409);
   if (lesson) await creditLesson(lesson.contentId, { contributorId: need.takenBy, name: need.takenName, kind: creditKindOf(need) });
+  await tellAboutNeed(need, need.takenBy, `قُبل ما سلّمته${onLesson(need)}`, 'صار اسمك بين من ساهموا في الدرس.', user);
   if (need.kind === 'widget') await codeDecided(need._id, 'accept');
   // An accepted image goes into the subject's library, ready for the block.
   if (need.kind === 'image' && need.mediaId) {
