@@ -1,0 +1,155 @@
+# Notifications — an inbox and phone push
+
+**Decided (2026-12-18):** option 1 (an in-app inbox in Mongo) plus option 2
+(web push), nothing more. No realtime, no hosted vendor, no WhatsApp yet.
+Email stays for applicants, the daily digests and anyone without push.
+
+## Why, and why only this
+
+Today "what is waiting for you" is computed on each visit (NowCard, the
+announcement strip, the digests). That is right and stays. What it can't do:
+
+- tell someone who isn't on the site (only email does, and email is slow and
+  easy to miss);
+- show what happened while they were away (it shows the present, not a history).
+
+The inbox adds the history; push adds the reach. Both cost $0 a month and add
+no request to any page load.
+
+**Principles** (from docs/together.md): no counters to chase, no "you haven't
+visited in a while", no badges for activity. A notification is something a
+person did that concerns you, or something waiting on you. Nothing else.
+
+## What exists and is reused
+
+| Piece | Where | Role |
+|---|---|---|
+| Event points | `lib/reviewNotify.js`, `api/content/lessons/[id]` (send for review), `api/thanks`, `api/honours`, `lib/appeals.js`, `api/lead/team` (welcome, check-in), `lib/intervention.js`, `lib/releases.js` | Where `notify()` is called, next to the email or announcement already sent there |
+| Editor layout | `app/editor/layout.jsx` `standingOf` | Unread count joins its `Promise.all`: one more query, no new request |
+| Dashboard data | `api/contributors/activity` | Refreshes the count when the dashboard reloads |
+| `after()` | Next 15 | Push is sent after the response, inside the request that caused it |
+| Announcements | `models/announcement.js` | Stay for broadcasts to a team or everyone. Personal ones (welcome, check-in) also go to the inbox (open decision 1) |
+
+## Model
+
+`Notification` (new collection):
+
+- `to` (Contributor id), `kind`, `title`, `body` (one line), `link`,
+  `actorName`, `ref` (what it's about, e.g. a lesson contentId), `createdAt`.
+- TTL index: deleted after **90 days**.
+- Index `{ to: 1, createdAt: -1 }`.
+- **Collapse:** a new one with the same `to + kind + ref` newer than the
+  person's last look replaces the older one instead of stacking ("3 notes on
+  «الخرائط»", not three rows).
+
+`Contributor` gains:
+
+- `notifSeenAt`: unread = `createdAt > notifSeenAt`. No per-row read flag, so
+  opening the drawer is one write, not N.
+- `push`: up to 3 `{ endpoint, keys, ua, at }` (one per device).
+- `notifMute`: kinds this person turned off for push (N3).
+
+## Kinds
+
+| Kind | To | Inbox | Push |
+|---|---|---|---|
+| `lesson.returned` | Lesson owner | ✓ | ✓ |
+| `lesson.approved` | Lesson owner | ✓ | open decision 2 |
+| `lesson.assigned` | The member a lead assigned it to | ✓ | — |
+| `lesson.intervention` | Lesson owner, when a lead steps in or takes over | ✓ | — |
+| `review.requested` | Subject's lead(s) | ✓ | ✓ |
+| `review.reply` | The other side of a review conversation | ✓ | — |
+| `checkin` | The quiet member | ✓ | ✓ |
+| `welcome` | The newcomer | ✓ | — |
+| `thanks` | Who was thanked | ✓ | — |
+| `honour` | Who received a seal, an ijazah, or an event mark (bridge, buddy) | ✓ | — |
+| `appeal.decided` | Who appealed | ✓ | — |
+| `request.status` | The board: the poster when it's taken or delivered, the helper when it's accepted or sent back | ✓ | — |
+| `release.done` / `release.failed` | The lead who asked | ✓ | — |
+
+Not notified: the work marks the daily cron awards in bulk (first lesson,
+unit, reached); they show on the profile. Lines name the actor as a noun
+(«شكرٌ من سارة», «سؤال من عمر») so they read right for anyone.
+
+Push is kept to four kinds on purpose: waiting on you, or a person asking
+after you.
+
+## Delivery
+
+`lib/notify.js`: `notify(toIds, { kind, title, body, link, ref, actorName })`
+
+1. Upserts the inbox rows (collapse rule above). One `bulkWrite`.
+2. For push kinds: loads the recipients' `push` and `notifMute`, skips quiet
+   hours (**23:00–07:00 Sudan time**, inbox only), sends with `web-push`
+   inside `after()`. A `404`/`410` from the push service deletes that
+   subscription.
+3. The push `tag` is `kind:ref`, so a second push on the same lesson replaces
+   the first on the phone instead of piling up.
+
+Never throws into the caller: a failed notification never fails the action.
+
+## UI
+
+- **Bell** in the editor sidebar with a dot when unread (no number, per the
+  principles). Count from the layout.
+- **Drawer**: newest first, grouped «اليوم / هذا الأسبوع / أقدم». Each row is
+  a link. Opening it is one request: `GET /api/notifications` returns the list
+  and sets `notifSeenAt`.
+- **Asking for push**, never on page load. Offered once, at a moment it makes
+  sense: after the first «أرسله للمراجعة» («نخبرك على هاتفك حين يردّ
+  المراجِع؟»), and for a lead on first opening the review inbox. Always
+  available from the drawer's footer. «ليس الآن» is remembered.
+- **iPhone**: push works only from a home-screen app (iOS 16.4+). The offer
+  says so and shows how, instead of failing silently.
+
+## Phases
+
+Each phase ends at a review gate, as before.
+
+### N0 — Inbox model and `notify()` · built 2026-12-18
+Model, TTL, collapse, `lib/notify.js` (inbox only), wired into every kind
+above. No UI. Tests: `tests/notify.test.js`; collapse and the TTL index
+also checked on a real Mongo.
+
+Where each kind is sent: `lib/reviewNotify.js` (returned, approved,
+requested, conversation), `api/content/lessons/[id]` PATCH (requested),
+`lib/api/lessons.js` (questions and replies), `api/lead/team` (assigned,
+welcome, check-in), `lib/thanks.js`, `lib/honours.js`, `lib/appeals.js`,
+`lib/intervention.js`, `lib/needs.js`, `lib/releases.js`.
+
+### N1 — Bell and drawer
+Count in the layout and the activity response, the drawer, `notifSeenAt`.
+Stress check: a member with 200 notifications, a lead with 30 reviews.
+
+### N2 — Push
+`public/sw.js` (push and notificationclick only, no caching), `manifest.json`
+for iPhone, VAPID keys in env, subscribe/unsubscribe route, the offers, quiet
+hours, dead-subscription cleanup. CSP gains `worker-src 'self'`; push is sent
+from the server, so `connect-src` doesn't change.
+
+### N3 — Control and the signal
+Per-kind mute in the profile settings. On the founder overview: median time
+from «أُعيد» to the next edit, the number that says whether people see
+returns. Turning off the review email for people who have push (open
+decision 3).
+
+## Free-tier cost
+
+| | Cost |
+|---|---|
+| Page loads | +0 requests. The count rides the layout and activity queries |
+| Drawer open | +1 request |
+| Subscribe / unsubscribe | +1 request, once per device |
+| Push sending | 0 extra: runs in `after()` of the request that caused it |
+| Storage | ~300 bytes a row; 60 people × ~30 a month ≈ 0.5 MB, held 90 days |
+| Vendor | none. Browser push services are free; `web-push` is a library |
+
+## Open decisions
+
+1. Welcome and check-in: inbox **and** the dashboard strip (both), or the
+   inbox only? Proposed: both; the strip is where they're read, the inbox is
+   the record.
+2. Push on approval: good news, but not waiting on anyone. Proposed: yes; it's
+   the moment people most want to hear.
+3. Once someone has push, keep the review email too? Proposed: keep it until
+   N3's signal says push alone is enough.
