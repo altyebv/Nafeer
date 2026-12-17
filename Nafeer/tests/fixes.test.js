@@ -54,6 +54,18 @@ describe('pickNextStep — only my lessons', () => {
     expect(pickNextStep([row('omar', 'omar')], [], 'me')).toBeNull();
   });
 
+  it('a started draft of mine comes before a fresh one, even if this browser never opened it', () => {
+    const all = [row('fresh', 'me'), row('started', 'me', {}, { done: 3, counts: { sections: 2 } })];
+    const step = pickNextStep(all, [], 'me');
+    expect(step.x.lesson.id).toBe('started');
+    expect(step.kicker).toBe('درسك ينتظرك');
+  });
+
+  it('a fresh lesson is named by its title, unless it is the scaffold\'s «الدرس N»', () => {
+    expect(pickNextStep([row('x', 'me', { title: 'الأنهار في السودان' })], [], 'me').title).toBe('ابدأ «الأنهار في السودان»');
+    expect(pickNextStep([row('x', 'me', { title: 'الدرس 3' })], [], 'me').title).toBe('ابدأ الدرس 1 من الوحدة 1');
+  });
+
   it('the owner (no id) sees every lesson, as before', () => {
     expect(pickNextStep([row('omar', 'omar', { reviewState: { returned: true } })], [], null).x.lesson.id).toBe('omar');
   });
