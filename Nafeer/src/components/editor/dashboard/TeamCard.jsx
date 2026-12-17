@@ -21,6 +21,10 @@ import { WelcomeDialog } from './WelcomeDialog';
 // counted by the inbox request the «الآن» card already makes.
 
 const QUIET_DAYS = 7;
+/** «جديد» on the roster: joined this recently, active or not. */
+const NEW_DAYS = 7;
+/** A lead may ask after the same member once in this many days (api/lead/team). */
+const CHECKIN_DAYS = 7;
 const SHOWN = 5;
 const DAY_MS = 86_400_000;
 const days = (n) => arCount(n, { one: 'يوم', two: 'يومين', few: 'أيام', many: 'يوماً' });
@@ -33,8 +37,17 @@ function describe(member, lesson, now) {
     : 'لم يتولّ درساً بعد';
   if (member.paused) return { rank: 4, what, when: 'موقوف', tone: 'text-fg-muted' };
   if (state === 'submitted') return { rank: 0, what, when: formatRelative(member.lastActiveAt), tone: 'text-success' };
-  if (since === null) return { rank: 2, what, when: 'جديد', tone: 'text-fg-accent' };
-  if (since >= QUIET_DAYS && lesson) return { rank: 1, what, when: `هادئ منذ ${days(since)}`, tone: 'text-warn' };
+  // New by when they joined, not by whether they were ever active: opening
+  // the editor once used to drop them from «رحّب به» before anyone could.
+  const joined = member.joinedAt ? Math.floor((now - new Date(member.joinedAt)) / DAY_MS) : null;
+  if (since === null || (joined !== null && joined < NEW_DAYS)) {
+    const verb = member.female ? 'انضمت' : 'انضم';
+    return { rank: 2, what, when: joined === null ? 'جديد' : `جديد · ${verb} ${joined === 0 ? 'اليوم' : `منذ ${days(joined)}`}`, tone: 'text-fg-accent' };
+  }
+  if (since >= QUIET_DAYS && lesson) {
+    const asked = member.checkedInAt && now - new Date(member.checkedInAt) < CHECKIN_DAYS * DAY_MS;
+    return { rank: 1, what, when: `هادئ منذ ${days(since)}`, tone: 'text-warn', quiet: true, asked };
+  }
   // Recent activity reads green; anything older is just a date.
   const recent = since < QUIET_DAYS;
   return { rank: 3, what, when: since === 0 ? 'نشط اليوم' : formatRelative(member.lastActiveAt), tone: recent ? 'text-success' : 'text-fg-muted', at: member.lastActiveAt };
@@ -43,7 +56,7 @@ function describe(member, lesson, now) {
 export function TeamCard({ me, subject, applicants = null }) {
   const [team, setTeam] = useState(null);
   const [failed, setFailed] = useState(false);
-  const [welcoming, setWelcoming] = useState(null);
+  const [welcoming, setWelcoming] = useState(null);   // { member, kind: 'welcome' | 'checkin' }
   const [sent, setSent] = useState(() => new Set());
   const lessons = useDataStore(useShallow((s) => s.lessons));
 
@@ -81,7 +94,7 @@ export function TeamCard({ me, subject, applicants = null }) {
         <p className="t-label font-normal text-fg-muted">لا أحد في الفريق غيرك بعد.</p>
       ) : (
         <ul className="flex flex-col">
-          {shown.map(({ m, what, when, tone, rank }) => (
+          {shown.map(({ m, what, when, tone, rank, quiet, asked }) => (
             <li key={m.id} className="flex items-center gap-3 py-2.5 border-b border-line last:border-b-0">
               {m.avatarUrl
                 ? <img src={m.avatarUrl} alt="" className="w-8 h-8 rounded-full object-cover shrink-0" />
@@ -91,8 +104,19 @@ export function TeamCard({ me, subject, applicants = null }) {
                 <span className="block t-caption text-fg-muted truncate">{what}</span>
               </span>
               {rank === 2 && !m.welcomed && !sent.has(m.id) ? (
-                <button type="button" onClick={() => setWelcoming(m)}
-                  className="t-caption font-semibold text-fg-accent hover:underline shrink-0 touch-target">رحّب به</button>
+                <span className="flex flex-col items-end shrink-0">
+                  <span className={cx('t-caption', tone)}>{when}</span>
+                  <button type="button" onClick={() => setWelcoming({ member: m, kind: 'welcome' })}
+                    className="t-caption font-semibold text-fg-accent hover:underline touch-target">{m.female ? 'رحّب بها' : 'رحّب به'}</button>
+                </span>
+              ) : quiet ? (
+                <span className="flex flex-col items-end shrink-0">
+                  <span className={cx('t-caption', tone)}>{when}</span>
+                  {asked || sent.has(m.id)
+                    ? <span className="t-caption text-fg-subtle">{m.female ? 'اطمأننت عليها' : 'اطمأننت عليه'}</span>
+                    : <button type="button" onClick={() => setWelcoming({ member: m, kind: 'checkin' })}
+                        className="t-caption font-semibold text-fg-accent hover:underline touch-target">{m.female ? 'اطمئن عليها' : 'اطمئن عليه'}</button>}
+                </span>
               ) : (
                 <span className={cx('t-caption shrink-0', tone)}>{rank === 2 && (m.welcomed || sent.has(m.id)) ? 'رُحّب به' : when}</span>
               )}
@@ -114,7 +138,7 @@ export function TeamCard({ me, subject, applicants = null }) {
           <span className="text-fg-accent shrink-0">افتح الطلبات ←</span>
         </Link>
       )}
-      <WelcomeDialog member={welcoming} subject={SUBJECTS_BY_ID[subject]?.nameAr}
+      <WelcomeDialog member={welcoming?.member || null} kind={welcoming?.kind} subject={SUBJECTS_BY_ID[subject]?.nameAr}
         onClose={() => setWelcoming(null)}
         onSent={(id) => { setSent((s) => new Set(s).add(id)); setWelcoming(null); }} />
     </Card>
