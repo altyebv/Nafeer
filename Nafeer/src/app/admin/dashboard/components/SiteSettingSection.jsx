@@ -59,6 +59,48 @@ function SettingRow({ label, description, checked, onChange, loading }) {
   );
 }
 
+// ── «نفير HQ»: the contributors' WhatsApp group (lib/hq.js) ───────────────────
+// Kept in the database, not the code: the repository is public.
+function HqLinkRow({ value, onSaved, showToast }) {
+  const [link, setLink] = useState(value || '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { setLink(value || ''); }, [value]);
+  const save = async () => {
+    setBusy(true); setError('');
+    const res = await fetch('/api/admin/site-setting', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hqWhatsapp: link }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (data.ok) { onSaved(data.data.hqWhatsapp || ''); showToast(link.trim() ? 'تم الحفظ ✓' : 'أُزيل الرابط'); }
+    else setError(data.error || 'لم يُحفظ');
+  };
+  return (
+    <div className="px-5 py-4 rounded-xl space-y-3" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div>
+        <p className="text-sm font-arabic text-ink-100 font-medium">مجموعة «نفير HQ» على واتساب</p>
+        <p className="text-xs text-ink-500 mt-0.5 leading-relaxed">
+          للتعريف والاستقبال. يراه كل مساهم معتمد في لوحته، والجدد بارزاً في أسبوعيهم الأولين. لا يظهر للعامة ولا في الصفحة الرئيسية.
+        </p>
+      </div>
+      <div className="flex gap-2">
+        <input type="url" dir="ltr" value={link} onChange={(e) => setLink(e.target.value)}
+          placeholder="https://chat.whatsapp.com/…"
+          className="flex-1 min-w-0 px-3 py-2 rounded-lg text-sm bg-transparent text-ink-100"
+          style={{ border: '1px solid rgba(255,255,255,0.12)' }} />
+        <button type="button" onClick={save} disabled={busy || link.trim() === (value || '')}
+          className="px-4 py-2 rounded-lg text-sm font-arabic font-semibold disabled:opacity-40"
+          style={{ background: 'var(--accent, #d4891e)', color: '#0e0c09' }}>
+          {busy ? '…' : 'احفظ'}
+        </button>
+      </div>
+      {error && <p className="text-xs text-red-400 font-arabic">{error}</p>}
+    </div>
+  );
+}
+
 // ── Main section ──────────────────────────────────────────────────────────────
 export function SiteSettingsSection() {
   const [settings, setSettings] = useState({ showContributorsOnLanding: true, showFriendsOnLanding: false });
@@ -155,6 +197,13 @@ export function SiteSettingsSection() {
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* ── Contributors' community ── */}
+            <div>
+              <p className="text-sm font-arabic font-semibold text-ink-400 mb-3">مجتمع المساهمين</p>
+              <HqLinkRow value={settings.hqWhatsapp} showToast={showToast}
+                onSaved={(v) => setSettings((s) => ({ ...s, hqWhatsapp: v }))} />
             </div>
 
             {/* ── Landing page toggles ── */}
