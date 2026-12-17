@@ -21,6 +21,10 @@ const SiteSettingsSchema = new mongoose.Schema(
     // Off until the owner turns it on.
     showFriendsOnLanding:      { type: Boolean, default: false },
 
+    // «نفير HQ»: the contributors' WhatsApp invite link (lib/hq.js). Shown
+    // only to signed-in contributors; never returned by the public route.
+    hqWhatsapp: { type: String, default: '', trim: true },
+
     // Analytics — cumulative
     visitCount:   { type: Number, default: 0 },
     supportCount: { type: Number, default: 0 },
