@@ -71,9 +71,9 @@ describe('thanks rules', () => {
     db.people = [{ _id: B, name: 'سارة علي' }];
     const r = await giveThanks(me, { kind: 'block', id: 'b1', text: ' سهّل الفكرة ' });
     expect(r).toEqual({ ok: true, to: ['سارة'] });
-    // And in their inbox, gathered with their other unread thanks.
+    // And in their inbox, gathered with this person's other unread thanks only.
     expect(db.told.at(-1)).toMatchObject({
-      to: [B], n: { kind: 'thanks', ref: 'thanks', body: 'سهّل الفكرة', link: '/editor/profile' }, o: { skip: A },
+      to: [B], n: { kind: 'thanks', ref: `thanks:${A}`, body: 'سهّل الفكرة', link: '/editor/profile' }, o: { skip: A },
     });
     expect(db.told.at(-1).n.title).toContain('القلب مضخة');
     expect(db.created[0]).toMatchObject({
