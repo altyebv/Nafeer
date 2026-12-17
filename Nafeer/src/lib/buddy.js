@@ -27,6 +27,8 @@ export const QUIET_DAYS = 7;
 /** The invitation to write about one's buddy stays this long. */
 export const INVITE_DAYS = 30;
 export const HELLO_MAX = 140;
+/** On the lead's list, «new» means joined this recently (or still paired). */
+export const NEWCOMER_DAYS = 30;
 
 const fail = (error, status = 400, code = null) => ({ ok: false, status, error, code });
 const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || '';
@@ -54,6 +56,8 @@ export const waLink = (digits, text = '') =>
   (digits ? `https://wa.me/${digits}${text ? `?text=${encodeURIComponent(text)}` : ''}` : null);
 
 /** Who may be a newcomer: a member of a subject who is not a lead. */
+const isRecent = (at, now) => !!at && now.getTime() - new Date(at).getTime() < NEWCOMER_DAYS * DAY_MS;
+
 export const canBeNewcomer = (c) =>
   !!c && c.status === 'approved' && !!c.subject && !normaliseLead(c.lead, c.subject);
 
@@ -238,12 +242,24 @@ export async function buddyForDashboard(userId, now = new Date()) {
   const me = await Contributor.findById(userId)
     .select('name subject status lead onboarded stats.blocksAdded buddy').lean();
   if (!me) return null;
-  const out = { mine: null, guiding: [], invite: null, welcomes: !!me.buddy?.welcomes };
+  const out = { mine: null, guiding: [], invite: null, ask: false, welcomes: !!me.buddy?.welcomes };
 
   if (canBeNewcomer(me)) out.mine = await newcomerSide(me, now);
   out.guiding = await buddySide(me, now);
   out.invite = await inviteFor(me, now);
+  out.ask = await shouldAsk(me);
   return out;
+}
+
+/**
+ * «تحب ترحّب بالجدد؟», asked once, of someone who knows the way: a lead, or
+ * a member with an approved lesson. Without it nobody volunteers, and every
+ * newcomer would wait for a buddy who never comes.
+ */
+async function shouldAsk(me) {
+  if (me.status !== 'approved' || !me.subject || me.buddy?.welcomes || me.buddy?.askedAt) return false;
+  if (normaliseLead(me.lead, me.subject)) return true;
+  return !!(await approvedLessonOf(me._id));
 }
 
 async function newcomerSide(me, now) {
@@ -326,6 +342,15 @@ async function inviteFor(me, now) {
 
 /** End it («أنهِ المرافقة»), or put the invitation away. */
 export async function buddyAction(user, { action, pairId }) {
+  // The answer to «تحب ترحّب بالجدد؟»: yes turns on «أرحّب بالجدد» (the same
+  // switch as in «ملفي»); either way they are not asked again.
+  if (action === 'welcome' || action === 'not-now') {
+    await connectDB();
+    await Contributor.updateOne({ _id: user.id }, { $set: {
+      'buddy.askedAt': new Date(), ...(action === 'welcome' && { 'buddy.welcomes': true }),
+    } });
+    return { ok: true };
+  }
   if (!/^[a-f\d]{24}$/i.test(String(pairId || ''))) return fail('المعرّف غير صالح');
   await connectDB();
   const pair = await Buddy.findById(pairId).lean();
@@ -354,8 +379,12 @@ export async function buddyAction(user, { action, pairId }) {
 export async function teamBuddies(subjectId, now = new Date()) {
   await connectDB();
   const people = await Contributor.find({ subject: subjectId, status: 'approved', onboarded: true, ...REAL_PEOPLE })
-    .select('name subject status lead').lean();
-  const candidates = people.filter(canBeNewcomer);
+    .select('name subject status lead paused onboardedAt createdAt').lean();
+  // Not everyone without an approved lesson is new: a paused member is not,
+  // nor someone who joined weeks ago (unless a buddy still guides them).
+  const paired = new Set((await Buddy.find({ endedAt: null }).select('newcomerId').lean()).map((p) => idOf(p.newcomerId)));
+  const candidates = people.filter((p) => canBeNewcomer(p) && !isPaused(p.paused, now)
+    && (paired.has(idOf(p._id)) || isRecent(p.onboardedAt || p.createdAt, now)));
   if (!candidates.length) return { newcomers: [], volunteers: [] };
 
   const ids = candidates.map((p) => p._id);
