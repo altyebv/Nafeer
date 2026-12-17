@@ -109,3 +109,25 @@ describe('failStuckReleases', () => {
     expect(sendEmail).not.toHaveBeenCalled();
   });
 });
+
+describe('daysAway', () => {
+  it('counts only a gap of a week or more', async () => {
+    const { daysAway } = await import('@/lib/nextStep');
+    const now = Date.parse('2026-12-17T12:00:00Z');
+    expect(daysAway(new Date(now - 12 * 86_400_000), now)).toBe(12);
+    expect(daysAway(new Date(now - 3 * 86_400_000), now)).toBe(0);
+    expect(daysAway(null, now)).toBe(0);
+  });
+});
+
+describe('board requests on the requester\'s dashboard', () => {
+  it('says where each one is, and a delivery asks them to look', async () => {
+    const { requestCell } = await import('@/components/editor/dashboard/NowCard');
+    const base = { lessonTitle: 'التضاريس', kind: 'example', at: new Date() };
+    expect(requestCell({ ...base, status: 'open' }).label).toMatch(/^طلبك على اللوحة · مفتوح/);
+    expect(requestCell({ ...base, status: 'taken', takenName: 'لينا', takenAt: new Date() }).label).toMatch(/^طلبك عند لينا/);
+    const d = requestCell({ ...base, status: 'delivered', takenName: 'لينا' });
+    expect(d.tone).toBe('warn');
+    expect(d.text).toBe('«التضاريس» · مثال');
+  });
+});
