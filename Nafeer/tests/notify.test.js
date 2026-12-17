@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // notify() writes one row per real, approved recipient; rows on the same thing
 // collapse while unread; it never throws into the action that caused it.
 
-const db = vi.hoisted(() => ({ people: [], leads: [], writes: [], query: null, fail: false, lesson: null, mails: [] }));
+const db = vi.hoisted(() => ({ people: [], leads: [], writes: [], query: null, fail: false, lesson: null, mails: [], stamped: null, seenSet: null, rows: [] }));
 const lean = (v) => ({ lean: async () => v });
 
 vi.mock('@/lib/db', () => ({ connectDB: vi.fn(async () => {}) }));
@@ -18,6 +18,8 @@ vi.mock('@/lib/models/Contributor', () => ({
       const rows = q['lead.active'] ? db.leads : db.people;
       return { select: () => lean(rows), lean: async () => rows };
     },
+    updateMany: async (q, u) => { db.stamped = { q, u }; },
+    findOneAndUpdate: (q, u) => { db.seenSet = { q, u }; return lean({ notifSeenAt: seen }); },
   },
 }));
 vi.mock('@/lib/models/Notification', () => ({
@@ -27,10 +29,12 @@ vi.mock('@/lib/models/Notification', () => ({
       db.writes.push(...ops);
       return {};
     }),
+    find: () => ({ sort: () => ({ limit: () => ({ select: () => lean(db.rows) }) }) }),
   },
 }));
 
-const { notify, notificationOps, recipientIds, clip, reviewersOf, KINDS } = await import('@/lib/notify');
+const { notify, notificationOps, recipientIds, clip, reviewersOf, openInbox, KINDS } = await import('@/lib/notify');
+const { hasUnread, inboxGroups } = await import('@/shared/inbox');
 const { notifyLessonReviewed, notifyReviewRequested, notifyConversation, notesCount } = await import('@/lib/reviewNotify');
 
 const A = 'a'.repeat(24);
@@ -41,6 +45,7 @@ const seen = new Date('2026-12-17T10:00:00Z');
 
 beforeEach(() => {
   db.people = []; db.leads = []; db.writes = []; db.query = null; db.fail = false; db.lesson = null; db.mails = [];
+  db.stamped = null; db.seenSet = null; db.rows = [];
 });
 
 describe('the pure parts', () => {
@@ -87,6 +92,8 @@ describe('notify', () => {
     expect(n).toBe(2);
     expect(db.query).toMatchObject({ _id: { $in: [A, B] }, status: 'approved', real: true });
     expect(db.writes).toHaveLength(2);
+    // The dot's date moves for them, and only them.
+    expect(db.stamped).toEqual({ q: { _id: { $in: [A, B] } }, u: { $set: { notifAt: now } } });
   });
 
   it('writes nothing for nobody, an unknown kind or no title', async () => {
@@ -161,5 +168,41 @@ describe('review notifications', () => {
     expect(db.writes[0].updateOne.update.$set).toMatchObject({ title: 'سؤال من سارة عن «الخرائط»', body: 'ما مصدر الخريطة؟' });
     await notifyConversation({ lesson, toId: B, by: { id: B, name: 'سارة' }, text: 'x' });
     expect(db.writes).toHaveLength(1); // never to yourself
+  });
+});
+
+describe('the dot', () => {
+  it('is on when something came after the last look', () => {
+    expect(hasUnread({ notifAt: now, notifSeenAt: seen })).toBe(true);
+    expect(hasUnread({ notifAt: now, notifSeenAt: null })).toBe(true);
+    expect(hasUnread({ notifAt: seen, notifSeenAt: now })).toBe(false);
+    expect(hasUnread({ notifAt: null, notifSeenAt: null })).toBe(false);
+    expect(hasUnread()).toBe(false);
+  });
+});
+
+describe('opening the inbox', () => {
+  it('lists the newest and marks them seen, returning the look before', async () => {
+    db.rows = [{ _id: 'n1', kind: 'thanks', title: 'شكرٌ من سارة', count: 2, at: now }];
+    const r = await openInbox(A, now);
+    expect(db.seenSet).toEqual({ q: { _id: A }, u: { $set: { notifSeenAt: now } } });
+    expect(r.seenAt).toEqual(seen);
+    expect(r.items).toEqual([{ id: 'n1', kind: 'thanks', title: 'شكرٌ من سارة', body: '', link: '', actorName: '', count: 2, at: now }]);
+  });
+
+  it('groups by Sudan day and marks what was new', () => {
+    const at = (iso) => ({ at: new Date(iso) });
+    const groups = inboxGroups([
+      { id: 1, ...at('2026-12-18T08:00:00Z') },
+      { id: 2, ...at('2026-12-17T21:30:00Z') }, // 23:30 in Khartoum: yesterday
+      { id: 3, ...at('2026-12-14T09:00:00Z') },
+      { id: 4, ...at('2026-11-01T09:00:00Z') },
+    ], seen, now);
+    expect(groups.map((g) => [g.label, g.items.map((i) => i.id)])).toEqual([
+      ['اليوم', [1]], ['هذا الأسبوع', [2, 3]], ['أقدم', [4]],
+    ]);
+    expect(groups[0].items[0].unread).toBe(true);
+    expect(groups[1].items.map((i) => i.unread)).toEqual([true, false]);
+    expect(inboxGroups([], null, now)).toEqual([]);
   });
 });
