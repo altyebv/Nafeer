@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { Check, CircleAlert, Search, TriangleAlert } from 'lucide-react';
 import { Badge, Button, Dialog, Input, Segmented, Select, Tabs, Textarea, cx } from '@/components/ui';
 import { useWidgetStore } from '@/store/widgetStore';
+import { useSubjectStore } from '@/store/subjectStore';
+import { useAtlasSync } from '@/hooks/useAtlasSync';
 import WidgetStage from '@/components/widgets/WidgetStage';
 import {
   KIND_LABEL, TASK_DONE_MAX, TASK_TEXT_MAX, TITLE_MAX, checkWidgetBlock, setParam, stillFor, stillUrl, widgetMeta,
@@ -580,6 +582,8 @@ function RequestForm({ block, meta, lessonId, update, patchMeta, onCancel, onPic
   const [sketch, setSketch] = useState(r.sketch || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const { syncAll } = useAtlasSync();
+  const subjectId = useSubjectStore((s) => s.subject?.id);
   // Kept in the block as it is typed, so a reload loses nothing.
   useEffect(() => {
     const t = setTimeout(() => patchMeta({ request: { does, learns, sketch } }), 500);
@@ -594,6 +598,9 @@ function RequestForm({ block, meta, lessonId, update, patchMeta, onCancel, onPic
       const d = await post('/api/board', { action: 'need', kind: 'widget', lessonId, blockId: block.id, text, sketch: sketch.trim() });
       patchMeta({ request: { does: does.trim(), learns: learns.trim(), sketch: sketch.trim(), needId: d.id } });
       useWidgetStore.getState().setRequest(block.id, { needId: d.id, blockId: block.id, status: 'open', takenBy: null, returnNote: '', code: null });
+      // The request names this block: save it now, not after the autosave
+      // pause, so it exists on the server even if the phone closes the tab.
+      if (subjectId) syncAll(lessonId, subjectId, { auto: true }).catch(() => {});
     } catch (e) { setError(e.message); }
     setBusy(false);
   };
