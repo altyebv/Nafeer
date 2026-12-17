@@ -343,7 +343,7 @@ function PickLessonDialog({ onClose, onPick }) {
   );
 }
 
-function LessonReader({ need, onClose }) {
+export function LessonReader({ need, onClose }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => {
@@ -380,7 +380,12 @@ export default function BoardPage() {
   const act = async (body) => {
     if (body.open) { setDialog({ kind: body.open, need: body.need }); return; }
     setError(null);
-    try { await call(body); load(); } catch (e) { setError(e.message); }
+    try {
+      await call(body);
+      load();
+      // Taken: it now lives under «معي», with its next step («اكتب التجربة», «سلّمه»).
+      if (body.action === 'take' || body.action === 'take-image') setTab('mine');
+    } catch (e) { setError(e.message); }
   };
   const decideBridge = (id, decision) => act({ action: 'bridge-decide', id, decision });
   const decideWork = (id, decision) => act({ action: 'work-decide', id, decision });
