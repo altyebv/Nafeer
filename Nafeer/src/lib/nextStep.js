@@ -39,3 +39,16 @@ export function pickNextStep(everything, recent, me) {
   return null;
 }
 
+
+/** Back after this long, the dashboard says «أهلاً بعودتك». */
+export const AWAY_DAYS = 7;
+
+/**
+ * Days away, read from when they were last seen before this visit, or 0 when
+ * it was recent (or unknown). Pure.
+ */
+export function daysAway(lastSeenAt, now = Date.now()) {
+  if (!lastSeenAt) return 0;
+  const days = Math.floor((now - new Date(lastSeenAt).getTime()) / 86_400_000);
+  return days >= AWAY_DAYS ? days : 0;
+}
