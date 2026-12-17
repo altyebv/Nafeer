@@ -2,7 +2,13 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Button, Card, ConfirmButton, EmptyState, PageHeader, Segmented, Stat } from '@/components/ui';
-import { formatNumber, formatRelative } from '@/lib/format';
+import { arCount, formatNumber, formatRelative } from '@/lib/format';
+
+// The verb agrees with the count: «أمر واحد ينتظر»، «أمران ينتظران»، «3 أمور تنتظر».
+const waitingLine = (n) => (n === 1 ? 'أمر واحد ينتظر قرارك.' : n === 2 ? 'أمران ينتظران قرارك.'
+  : n <= 10 ? `${formatNumber(n)} أمور تنتظر قرارك.` : `${formatNumber(n)} أمراً ينتظر قرارك.`);
+const answeredLine = (n) => (n === 1 ? 'متقدم واحد أجاب عن المقابلة' : n === 2 ? 'متقدمان أجابا عن المقابلة'
+  : `${arCount(n, { one: '', two: '', few: 'متقدمين', many: 'متقدماً' })} أجابوا عن المقابلة`);
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 import { ScreenBody } from './AdminFrame';
 import { useOverview } from './useOverview';
@@ -41,7 +47,7 @@ export function OverviewScreen({ onOpen }) {
   const waiting = d.review + d.answered + d.newRequests + (d.expired || 0) + leaderless.length;
   const inbox = [
     { key: 'review', kicker: 'المراجعة', value: d.review, text: 'عناصر بانتظار مراجعتك', go: 'review', link: 'افتح الطابور' },
-    { key: 'join', kicker: 'الانضمام', value: d.answered + d.newRequests, text: d.answered ? `${d.answered} أجابوا على المقابلة` : 'طلبات انضمام جديدة', go: 'contributors', link: 'افتح المسار' },
+    { key: 'join', kicker: 'الانضمام', value: d.answered + d.newRequests, text: d.answered ? answeredLine(d.answered) : 'طلبات انضمام جديدة', go: 'contributors', link: 'افتح المسار' },
     { key: 'nobody', kicker: 'التغطية', value: d.nobody.length, text: 'مواد بلا أي مساهم', hint: names(d.nobody), tone: 'warn', go: 'contributors', link: 'ادعُ مساهمين' },
     { key: 'unseeded', kicker: 'المنهج', value: d.unseeded.length, text: 'في المنهج وليست في قاعدة البيانات', hint: names(d.unseeded), tone: 'danger', href: d.unseeded[0] && `/admin/dashboard/subjects/${d.unseeded[0]}`, link: 'ابذرها' },
     // Only while it is true: a team whose lead left with no co-lead (docs/leaving.md).
@@ -58,7 +64,7 @@ export function OverviewScreen({ onOpen }) {
     <ScreenBody>
       <PageHeader
         title="نظرة عامة"
-        description={waiting ? `${waiting} أمر ينتظر قرارك.` : 'لا شيء ينتظر موافقتك الآن.'}
+        description={waiting ? waitingLine(waiting) : 'لا شيء ينتظر موافقتك الآن.'}
       />
 
       <section aria-label="ينتظر قرارك" className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
@@ -150,6 +156,7 @@ export function OverviewScreen({ onOpen }) {
           </Card>
 
           {data.expired?.length > 0 && <ExpiredCard people={data.expired} />}
+          <CareCard care={data.care} />
           {data.quiet?.length > 0 && <QuietCard people={data.quiet} />}
 
           <Card title="الموقع والبريد">
@@ -222,6 +229,57 @@ function ExpiredCard({ people }) {
 const NUDGE_TITLE = 'نفتقدك في نفير';
 const nudgeBody = (name, subject) =>
   `مرحباً ${name.split(' ')[0]}، لم نرك منذ مدة${subject ? ` في ${subject}` : ''}. إن كان وقتك ضيقاً فلا بأس — حتى درس واحد في الشهر يصنع فرقاً لطالب. وإن كان شيء يعيقك في المحرر، ردّ على هذه الرسالة وسنساعدك.`;
+
+// «الناس»: how people are doing (api/admin/overview `care`). Only what is
+// off: a review waiting two days or more, a newcomer nobody guides, a board
+// request nobody took in a week. Nothing off, no card.
+const REVIEW_WARN_DAYS = 2;
+const daysSince = (at) => Math.floor((Date.now() - new Date(at)) / 86_400_000);
+const dayWord = (n) => arCount(n, { one: 'يوم', two: 'يومين', few: 'أيام', many: 'يوماً' });
+const subjectAr = (id) => SUBJECTS_BY_ID[id]?.nameAr || id;
+
+function CareCard({ care }) {
+  if (!care) return null;
+  const reviews = care.reviews.filter((r) => daysSince(r.oldestAt) >= REVIEW_WARN_DAYS);
+  if (!reviews.length && !care.newcomers.length && !care.needs.length) return null;
+  return (
+    <Card title="الناس" actions={<span className="t-caption text-fg-subtle">ما يحتاج نظرتك</span>}>
+      <ul className="flex flex-col gap-3">
+        {reviews.map((r) => (
+          <li key={`r-${r.subject}`} className="flex items-center justify-between gap-3">
+            <span className="flex flex-col min-w-0">
+              <span className="t-label text-fg-strong">مراجعة تنتظر في {subjectAr(r.subject)}</span>
+              <span className="t-caption text-fg-subtle">
+                {arCount(r.n, { one: 'درس واحد', two: 'درسان', few: 'دروس', many: 'درساً' })} · {r.n > 1 ? 'أقدمها' : 'أُرسل'} منذ {dayWord(daysSince(r.oldestAt))}
+              </span>
+            </span>
+            <Link href={`/admin/dashboard/subjects/${r.subject}`} className="t-caption text-fg-accent hover:underline shrink-0">افتح المادة ←</Link>
+          </li>
+        ))}
+        {care.newcomers.length > 0 && (
+          <li className="flex flex-col gap-1">
+            <span className="t-label text-fg-strong">{arCount(care.newcomers.length, { one: 'جديد واحد', two: 'جديدان', few: 'جدد', many: 'جديداً' })} بلا مرافق</span>
+            <span className="t-caption text-fg-subtle">
+              {care.newcomers.slice(0, 4).map((n) => `${n.name} (${subjectAr(n.subject)})`).join('، ')}
+              {care.newcomers.length > 4 ? ` و${care.newcomers.length - 4} غيرهم` : ''} · المتطوعون يأتون من «تحب ترحّب بالجدد؟»
+            </span>
+          </li>
+        )}
+        {care.needs.length > 0 && (
+          <li className="flex flex-col gap-1">
+            <span className="t-label text-fg-strong">
+              {arCount(care.needs.length, { one: 'طلب واحد', two: 'طلبان', few: 'طلبات', many: 'طلباً' })} على اللوحة
+              {care.needs.length === 1 ? ' لم يأخذه' : care.needs.length === 2 ? ' لم يأخذهما' : ' لم يأخذها'} أحد منذ أسبوع
+            </span>
+            <span className="t-caption text-fg-subtle">
+              {care.needs.slice(0, 3).map((n) => `«${n.lessonTitle || 'درس'}» · ${subjectAr(n.subject)} · ${formatRelative(n.at)}`).join(' — ')}
+            </span>
+          </li>
+        )}
+      </ul>
+    </Card>
+  );
+}
 
 function QuietCard({ people }) {
   const [sent, setSent] = useState({});

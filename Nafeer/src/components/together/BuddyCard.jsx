@@ -52,16 +52,10 @@ function EndButton({ pairId, onEnded, label = 'أنهِ المرافقة' }) {
 function MyBuddy({ mine, showSteps }) {
   const [ended, setEnded] = useState(false);
   if (ended) return null;
-  if (mine.none) {
-    if (mine.none === 'declined') return null;
-    return (
-      <Card padding="lg">
-        <p className="t-label font-normal text-fg-muted">
-          نبحث لك عن مرافق من مادة أخرى تسأله عن المحرر والمراجعة. لا أحد متاح الآن، ونخبرك هنا حين يتوفر.
-        </p>
-      </Card>
-    );
-  }
+  // No buddy (declined, or no volunteer free): say nothing. «لا أحد متاح»
+  // on every dashboard read as a promise nobody keeps; the card appears
+  // the day a volunteer is matched.
+  if (mine.none) return null;
   const b = mine.buddy;
   return (
     <Card padding="lg" className="border-line-accent">
@@ -184,12 +178,46 @@ function Invite({ invite }) {
   );
 }
 
+// «تحب ترحّب بالجدد؟»: asked once, of a lead or someone whose lesson was
+// approved. Yes is the «أرحّب بالجدد» switch of «ملفي».
+function Ask() {
+  const [state, setState] = useState('ask');
+  const answer = async (action) => {
+    setState(action === 'welcome' ? 'yes' : 'gone');
+    await post('/api/buddy', { action }).catch(() => {});
+  };
+  if (state === 'gone') return null;
+  return (
+    <Card padding="lg" className="border-line-accent">
+      {state === 'yes' ? (
+        <p role="status" className="t-label font-normal text-fg">
+          شكراً لك. نخبرك هنا حين يصلك عضو جديد. أضف رقم واتساب وسطر ترحيب من{' '}
+          <Link href="/editor/profile" className="text-fg-accent hover:underline">«ملفي»</Link> ليسهل عليه سؤالك.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <span className="t-caption text-fg-accent">صرت تعرف الطريق</span>
+          <p className="t-body text-fg">
+            تحب ترافق عضواً جديداً من مادة أخرى حتى يُعتمد أول درس له؟ يسألك عن المحرر والمراجعة، لا عن مادته.
+            لا ترافق أكثر من اثنين معاً، وتُنهي المرافقة متى شئت.
+          </p>
+          <span className="flex flex-wrap gap-2 justify-end">
+            <Button variant="ghost" onClick={() => answer('not-now')}>ليس الآن</Button>
+            <Button variant="primary" onClick={() => answer('welcome')}>نعم، أرحّب بالجدد</Button>
+          </span>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 /** Nothing until the dashboard's request returns; nothing at all when no buddy applies. */
 export default function BuddyCard({ buddy, firstDay = false }) {
   if (!buddy) return null;
   return (
     <>
       {buddy.invite && <Invite invite={buddy.invite} />}
+      {buddy.ask && !buddy.invite && <Ask />}
       {buddy.mine && <MyBuddy mine={buddy.mine} showSteps={!firstDay} />}
       {buddy.guiding?.length > 0 && <Guiding guiding={buddy.guiding} />}
     </>

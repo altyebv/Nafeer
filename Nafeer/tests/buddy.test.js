@@ -76,3 +76,18 @@ describe('sent, even when returned', () => {
     expect(steps.find((s) => s.key === 'sent').done).toBe(true);
   });
 });
+
+describe('«تحب ترحّب بالجدد؟»', () => {
+  it('yes turns on welcomes; either answer is remembered, so it is asked once', async () => {
+    const { buddyAction } = await import('@/lib/buddy');
+    const { Contributor } = await import('@/lib/models/Contributor');
+    const spy = vi.spyOn(Contributor, 'updateOne').mockResolvedValue({});
+    expect((await buddyAction({ id: 'u1' }, { action: 'welcome' })).ok).toBe(true);
+    expect(spy.mock.calls[0][1].$set).toMatchObject({ 'buddy.welcomes': true });
+    expect(spy.mock.calls[0][1].$set['buddy.askedAt']).toBeInstanceOf(Date);
+    await buddyAction({ id: 'u1' }, { action: 'not-now' });
+    expect(spy.mock.calls[1][1].$set['buddy.welcomes']).toBeUndefined();
+    expect(spy.mock.calls[1][1].$set['buddy.askedAt']).toBeInstanceOf(Date);
+    spy.mockRestore();
+  });
+});

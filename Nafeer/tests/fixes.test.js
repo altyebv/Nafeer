@@ -54,6 +54,18 @@ describe('pickNextStep — only my lessons', () => {
     expect(pickNextStep([row('omar', 'omar')], [], 'me')).toBeNull();
   });
 
+  it('a started draft of mine comes before a fresh one, even if this browser never opened it', () => {
+    const all = [row('fresh', 'me'), row('started', 'me', {}, { done: 3, counts: { sections: 2 } })];
+    const step = pickNextStep(all, [], 'me');
+    expect(step.x.lesson.id).toBe('started');
+    expect(step.kicker).toBe('درسك ينتظرك');
+  });
+
+  it('a fresh lesson is named by its title, unless it is the scaffold\'s «الدرس N»', () => {
+    expect(pickNextStep([row('x', 'me', { title: 'الأنهار في السودان' })], [], 'me').title).toBe('ابدأ «الأنهار في السودان»');
+    expect(pickNextStep([row('x', 'me', { title: 'الدرس 3' })], [], 'me').title).toBe('ابدأ الدرس 1 من الوحدة 1');
+  });
+
   it('the owner (no id) sees every lesson, as before', () => {
     expect(pickNextStep([row('omar', 'omar', { reviewState: { returned: true } })], [], null).x.lesson.id).toBe('omar');
   });
@@ -95,5 +107,27 @@ describe('failStuckReleases', () => {
     Release.find.mockReturnValueOnce(q([{ _id: 'r1' }]));
     expect(await failStuckReleases(NOW)).toEqual([]);
     expect(sendEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe('daysAway', () => {
+  it('counts only a gap of a week or more', async () => {
+    const { daysAway } = await import('@/lib/nextStep');
+    const now = Date.parse('2026-12-17T12:00:00Z');
+    expect(daysAway(new Date(now - 12 * 86_400_000), now)).toBe(12);
+    expect(daysAway(new Date(now - 3 * 86_400_000), now)).toBe(0);
+    expect(daysAway(null, now)).toBe(0);
+  });
+});
+
+describe('board requests on the requester\'s dashboard', () => {
+  it('says where each one is, and a delivery asks them to look', async () => {
+    const { requestCell } = await import('@/components/editor/dashboard/NowCard');
+    const base = { lessonTitle: 'التضاريس', kind: 'example', at: new Date() };
+    expect(requestCell({ ...base, status: 'open' }).label).toMatch(/^طلبك على اللوحة · مفتوح/);
+    expect(requestCell({ ...base, status: 'taken', takenName: 'لينا', takenAt: new Date() }).label).toMatch(/^طلبك عند لينا/);
+    const d = requestCell({ ...base, status: 'delivered', takenName: 'لينا' });
+    expect(d.tone).toBe('warn');
+    expect(d.text).toBe('«التضاريس» · مثال');
   });
 });

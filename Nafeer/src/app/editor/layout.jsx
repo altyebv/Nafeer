@@ -26,13 +26,18 @@ async function standingOf(user) {
   if (!user?.id) return { lead: null, paused: null };
   try {
     await connectDB();
-    const c = await Contributor.findById(user.id).select('lead subject skills paused buddy').lean();
+    const c = await Contributor.findById(user.id).select('lead subject skills paused buddy onboardedAt createdAt stats.lastActiveAt').lean();
     return {
       // From the database, not the JWT: the owner may give a subject or skills later.
       subject: c?.subject || '',
       skills:  c?.skills || [],
       // Their own buddy settings, for «ملفي» (docs/together.md C6).
       buddy:   { welcomes: !!c?.buddy?.welcomes, whatsapp: c?.buddy?.whatsapp || '', hello: c?.buddy?.hello || '' },
+      // For the dashboard: the share note is a first-week thing, and someone
+      // back after a long gap is welcomed back. lastSeenAt is read before this
+      // visit's heartbeat moves it.
+      joinedAt:   c?.onboardedAt || c?.createdAt || null,
+      lastSeenAt: c?.stats?.lastActiveAt || null,
       lead:   normaliseLead(c?.lead, c?.subject),
       paused: isPaused(c?.paused)
         ? { until: c.paused.until || null, reason: c.paused.reason || '', byName: c.paused.byName || '' }

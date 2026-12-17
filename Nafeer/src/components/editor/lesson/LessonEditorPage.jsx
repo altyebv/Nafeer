@@ -136,9 +136,12 @@ export default function LessonEditorPage({
   useEffect(() => {
     try { setLivePreview(localStorage.getItem(LIVE_PREVIEW_KEY) === '1'); } catch { /* storage blocked */ }
   }, []);
-  // The home screen's list links here with ?notes=1 to open the comments.
+  // The home screen links here with ?notes=1 to open the comments, and with
+  // ?review=1 (a returned lesson) to open the reviewer's notes.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('notes') === '1') setShowNotes(true);
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('notes') === '1') setShowNotes(true);
+    if (q.get('review') === '1') setShowReadiness(true);
   }, [lessonId]);
   // Feeds the lessons list's «تابع من حيث توقفت» strip — browser only.
   useEffect(() => { if (lessonId) rememberLessonOpened(lessonId); }, [lessonId]);
@@ -531,7 +534,9 @@ export default function LessonEditorPage({
         {/* Returned with comments: the author may contest the return itself. */}
         {access?.via === 'owner' && lesson.reviewState?.returned && (
           <div className="flex flex-wrap items-center gap-2 t-caption text-fg-subtle">
-            <span>أُعيد الدرس بملاحظات. إن رأيت الإعادة غير منصفة:</span>
+            <span>أُعيد الدرس بملاحظات{lesson.reviewState.returnedByName ? ` من ${lesson.reviewState.returnedByName}` : ''}.</span>
+            <button type="button" onClick={() => setShowReadiness(true)} className="text-fg-accent font-semibold hover:underline">اقرأ الملاحظات</button>
+            <span className="ms-auto">إن رأيت الإعادة غير منصفة:</span>
             <AppealButton kind="return" lessonId={lessonId} />
           </div>
         )}

@@ -35,7 +35,7 @@ export async function getTeam(subjectId, now = new Date()) {
   const since = new Date(now.getTime() - TEAM_WINDOW_DAYS * DAY_MS);
 
   const people = await Contributor.find({ subject: subjectId, status: 'approved', ...REAL_PEOPLE })
-    .select('name username avatarUrl lead paused stats.lastActiveAt stats.editsMade stats.reviewsSubmitted')
+    .select('name username avatarUrl gender lead paused onboardedAt createdAt stats.lastActiveAt stats.editsMade stats.reviewsSubmitted')
     .sort({ name: 1 })
     .lean();
   const ids = people.map((p) => p._id);
@@ -57,9 +57,11 @@ export async function getTeam(subjectId, now = new Date()) {
     }).select('meta.waitedMs').lean(),
     Announcement.find({ targetSubjects: subjectId, leadAuthorId: { $ne: null } })
       .sort({ createdAt: -1 }).limit(20).lean(),
-    // Who a lead has already welcomed (the dashboard's «رحّب به»).
+    // Who a lead has already welcomed (the dashboard's «رحّب به») or asked
+    // after («اطمئن عليه»): one read for both.
     ids.length
-      ? Announcement.find({ type: 'welcome', targetContributorIds: { $in: ids } }).select('targetContributorIds').lean()
+      ? Announcement.find({ type: { $in: ['welcome', 'checkin'] }, targetContributorIds: { $in: ids } })
+        .select('type targetContributorIds createdAt').lean()
       : [],
     Contributor.find({ subject: subjectId, status: 'left', 'left.at': { $gte: since }, ...REAL_PEOPLE })
       .select('name left.at').sort({ 'left.at': -1 }).lean(),
@@ -71,7 +73,13 @@ export async function getTeam(subjectId, now = new Date()) {
         $or: [{ ownerId: { $in: leavers.map((l) => l._id) } }, { ownerId: null, createdBy: { $in: leavers.map((l) => l._id) } }],
       }).select('contentId title ownerId createdBy').lean()
     : [];
-  const welcomed = new Set(welcomes.flatMap((w) => (w.targetContributorIds || []).map(String)));
+  const welcomed = new Set(welcomes.filter((w) => w.type === 'welcome').flatMap((w) => (w.targetContributorIds || []).map(String)));
+  const checkedIn = {};
+  for (const w of welcomes.filter((x) => x.type === 'checkin')) {
+    for (const t of w.targetContributorIds || []) {
+      if (!checkedIn[t] || checkedIn[t] < w.createdAt) checkedIn[String(t)] = w.createdAt;
+    }
+  }
 
   const eventsOf = Object.fromEntries(activity.map((a) => [String(a._id), a.n]));
   const ownedOf = {};
@@ -92,6 +100,9 @@ export async function getTeam(subjectId, now = new Date()) {
       isLead:       !!lead,
       lastActiveAt: p.stats?.lastActiveAt || null,
       welcomed:     welcomed.has(id),
+      joinedAt:     p.onboardedAt || p.createdAt || null,
+      female:       p.gender === 'female',
+      checkedInAt:  checkedIn[id] || null,
       events30d:    eventsOf[id] || 0,
       edits:        p.stats?.editsMade || 0,
       reviews:      p.stats?.reviewsSubmitted || 0,

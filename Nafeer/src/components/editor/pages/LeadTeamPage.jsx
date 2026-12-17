@@ -10,6 +10,7 @@ import { arCount, formatDate, formatRelative } from '@/lib/format';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 import InviteSpecialist from '@/components/together/InviteSpecialist';
 import TeamBuddies from '@/components/together/TeamBuddies';
+import { WelcomeDialog } from '@/components/editor/dashboard/WelcomeDialog';
 
 // ─── The lead's team page (docs/team-leads.md L2) ─────────────────────────────
 // Who is on the subject and how they are doing, from one request
@@ -89,7 +90,8 @@ export default function LeadTeamPage({ subjectId, viewerId }) {
                 <MemberRow key={m.id} m={m} isMe={m.id === viewerId}
                   onPause={() => setDialog({ kind: 'pause', member: m })}
                   onUnpause={() => post({ action: 'unpause', contributorId: m.id }).then(load)}
-                  onAssign={() => setDialog({ kind: 'assign', member: m })} />
+                  onAssign={() => setDialog({ kind: 'assign', member: m })}
+                  onCheckin={() => setDialog({ kind: 'checkin', member: m })} />
               ))}
             </ul>
           )}
@@ -109,6 +111,8 @@ export default function LeadTeamPage({ subjectId, viewerId }) {
       {dialog?.kind === 'pause'  && <PauseDialog post={post} member={dialog.member} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'assign' && <AssignDialog post={post} member={dialog.member} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'away'   && <AwayDialog post={post} onClose={() => setDialog(null)} onDone={done} />}
+      <WelcomeDialog kind="checkin" member={dialog?.kind === 'checkin' ? dialog.member : null}
+        onClose={() => setDialog(null)} onSent={() => { setDialog(null); load(); }} />
     </EditorPage>
   );
 }
@@ -145,9 +149,13 @@ function LeftRecently({ people, windowDays }) {
   );
 }
 
-function MemberRow({ m, isMe, onPause, onUnpause, onAssign }) {
+const CHECKIN_DAYS = 7;   // as api/lead/team: one check-in per member a week
+
+function MemberRow({ m, isMe, onPause, onUnpause, onAssign, onCheckin }) {
+  const asked = m.checkedInAt && Date.now() - new Date(m.checkedInAt) < CHECKIN_DAYS * 86_400_000;
   const items = [
     { id: 'assign', label: 'أسند إليه درساً', onSelect: onAssign },
+    { id: 'checkin', label: asked ? `اطمأننت عليه ${formatRelative(m.checkedInAt)}` : 'اطمئن عليه…', onSelect: onCheckin, disabled: isMe || !!m.paused || asked },
     m.paused
       ? { id: 'unpause', label: 'ارفع الإيقاف', onSelect: onUnpause }
       : { id: 'pause', label: 'أوقف التعديل…', onSelect: onPause, disabled: m.isLead || isMe },

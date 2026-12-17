@@ -5,18 +5,23 @@ import { Button, IconButton } from '@/components/ui';
 import { ShareCardDialog } from './ShareCardDialog';
 
 // ─── «شارك اللحظة»: the joining moment, offered once (docs/share-cards.md) ────
-// A quiet note on the dashboard until the contributor shares their card or
-// closes the note. Remembered per browser; the card stays on /editor/profile.
+// A quiet note on the dashboard in the first week, until the contributor
+// shares their card or closes the note. Remembered per browser; the card
+// stays on /editor/profile. Without a join date it is not shown: an old
+// member has no joining moment to share.
 
 const KEY = 'nafeer.moment.join';
+export const JOIN_MOMENT_DAYS = 7;
+export const isJoinWeek = (joinedAt, now = Date.now()) =>
+  !!joinedAt && now - new Date(joinedAt).getTime() < JOIN_MOMENT_DAYS * 86_400_000;
 
 export function JoinMoment({ contributor }) {
   const [show, setShow] = useState(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    try { setShow(!!contributor?.username && !localStorage.getItem(KEY)); } catch { /* storage off */ }
-  }, [contributor?.username]);
+    try { setShow(!!contributor?.username && isJoinWeek(contributor.joinedAt) && !localStorage.getItem(KEY)); } catch { /* storage off */ }
+  }, [contributor?.username, contributor?.joinedAt]);
 
   const done = () => {
     try { localStorage.setItem(KEY, String(Date.now())); } catch { /* storage off */ }

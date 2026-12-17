@@ -9,6 +9,8 @@ import { markCommunityStale } from '@/lib/community';
 import { buildPause, MAX_AWAY_DAYS, normaliseLead } from '@/lib/leads';
 import { AuditError, recordAudit, validateAudit } from '@/lib/audit';
 import { setBuddy, teamBuddies } from '@/lib/buddy';
+import { sendNotice } from '@/lib/email/notify';
+import { appUrl } from '@/lib/appUrl';
 
 // ─── /api/lead/team (docs/team-leads.md L2) ───────────────────────────────────
 //   GET  ?subjectId=   → the team page (lib/api/leadTeam.js); subjectId only
@@ -21,6 +23,8 @@ import { setBuddy, teamBuddies } from '@/lib/buddy';
 //     unannounce { id }
 //     away       { days|null }                     the lead's own away mode
 //     buddy      { contributorId, buddyId }        a newcomer's buddy (docs/together.md C6)
+//     checkin    { to, body }                      «اطمئن عليه»: a word to a quiet member,
+//                                                  on their dashboard and by email
 //
 // Everything but `away` needs canManageTeam on the subject. Every change goes
 // to the audit log; pausing needs a reason.
@@ -29,6 +33,8 @@ const OBJECT_ID = /^[a-f\d]{24}$/i;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const fail = (message, status = 400) => err(message, status);
+/** One check-in per member per this many days, from any lead: a nudge, not a chase. */
+const CHECKIN_DAYS = 7;
 
 export async function GET(request) {
   try {
@@ -186,6 +192,36 @@ const ACTIONS = {
       target: to ? { kind: 'contributor', id: to._id, label: to.name } : { kind: 'announcement', id: a._id, label: title },
     }));
     return ok({ id: String(a._id) });
+  },
+
+  // «اطمئن عليه»: someone has gone quiet. The note lands on their dashboard
+  // and, because a quiet member is not looking at it, in their email too.
+  async checkin({ body, user, subjectId, actor }) {
+    const text = typeof body.body === 'string' ? body.body.trim() : '';
+    if (text.length < 10 || text.length > 1000) return fail('اكتب رسالتك (10 إلى 1000 حرف)');
+    if (!OBJECT_ID.test(String(body.to || ''))) return fail('العضو غير صالح');
+    const to = await Contributor.findOne({ _id: body.to, subject: subjectId, status: 'approved' }).select('_id name email').lean();
+    if (!to) return fail('ليس من فريقك', 404);
+    if (String(to._id) === String(user.id)) return fail('لا يمكنك أن تطمئن على نفسك');
+    const recent = await Announcement.exists({
+      type: 'checkin', targetContributorIds: to._id, createdAt: { $gte: new Date(Date.now() - CHECKIN_DAYS * DAY_MS) },
+    });
+    if (recent) return fail('اطمأن عليه أحد القادة هذا الأسبوع. أعطه وقتاً.', 409);
+
+    // The strip already shows who wrote it; the email subject names them.
+    const title = 'سؤال عن حالك';
+    await Announcement.create({
+      title, body: text, type: 'checkin', authorName: actor.name,
+      targetContributorIds: [to._id], leadAuthorId: String(user.id),
+    });
+    after(() => Promise.all([
+      to.email && sendNotice({
+        to: to.email, name: to.name, subject: `${actor.name}: ${title}`,
+        message: [text, '', `لوحتك على نفير: ${appUrl('/editor')}`].join('\n'),
+      }),
+      recordAudit(actor, { action: 'team.checkin', subjectId, target: { kind: 'contributor', id: to._id, label: to.name } }),
+    ]).catch((e) => console.warn('[checkin]', e.message)));
+    return ok({ at: new Date() });
   },
 
   async unannounce({ body, user, subjectId, actor }) {
