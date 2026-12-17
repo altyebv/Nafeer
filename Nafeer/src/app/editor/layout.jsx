@@ -2,6 +2,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { connectDB } from '@/lib/db';
 import { Contributor } from '@/lib/models/Contributor';
+import { SiteSettings } from '@/lib/models/SiteSettings';
 import { isPaused, normaliseLead } from '@/lib/leads';
 import EditorChrome from '@/components/editor/layout/EditorChrome';
 import { hasUnread } from '@/shared/inbox';
@@ -30,7 +31,11 @@ async function standingOf(user) {
   if (!user?.id) return { lead: null, paused: null };
   try {
     await connectDB();
-    const c = await Contributor.findById(user.id).select('lead subject skills paused buddy onboardedAt createdAt stats.lastActiveAt notifAt notifSeenAt').lean();
+    const [c, site] = await Promise.all([
+      Contributor.findById(user.id).select('lead subject skills paused buddy onboardedAt createdAt stats.lastActiveAt notifAt notifSeenAt').lean(),
+      // «نفير HQ» (lib/hq.js): one small read beside the contributor's.
+      SiteSettings.findOne({ key: 'global' }).select('hqWhatsapp').lean(),
+    ]);
     return {
       // From the database, not the JWT: the owner may give a subject or skills later.
       subject: c?.subject || '',
@@ -44,6 +49,7 @@ async function standingOf(user) {
       lastSeenAt: c?.stats?.lastActiveAt || null,
       // The inbox's dot (docs/notifications.md): two fields of this same read.
       unread: hasUnread(c || {}),
+      hq:         site?.hqWhatsapp || '',
       lead:   normaliseLead(c?.lead, c?.subject),
       paused: isPaused(c?.paused)
         ? { until: c.paused.until || null, reason: c.paused.reason || '', byName: c.paused.byName || '' }
