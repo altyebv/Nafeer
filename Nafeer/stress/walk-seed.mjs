@@ -11,6 +11,9 @@ for (const u of ['dev_lead', 'dev_colead', 'dev_member', 'dev_member2', 'dev_pau
 const now = Date.now();
 const log = (label, r) => console.log(`${r.status < 300 ? 'ok ' : 'ERR'} ${r.status} ${label}${r.status >= 300 ? ' ' + r.text.slice(0, 160) : ''}`);
 
+// The dev personas have been around for two months.
+await col('contributors').updateMany({ username: /^dev_/ }, { $set: { createdAt: new Date(now - 60 * DAY), onboardedAt: new Date(now - 60 * DAY) } });
+
 // A newcomer approved today, onboarded, nothing written yet.
 const newcomer = await makeContributor({ name: 'ليلى الجديدة', extra: { createdAt: new Date(now - 2 * 3600e3) } });
 await col('contributors').updateOne({ _id: newcomer._id }, { $set: { username: 'walk_newcomer' } });
