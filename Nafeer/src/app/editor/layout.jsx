@@ -4,6 +4,7 @@ import { connectDB } from '@/lib/db';
 import { Contributor } from '@/lib/models/Contributor';
 import { isPaused, normaliseLead } from '@/lib/leads';
 import EditorChrome from '@/components/editor/layout/EditorChrome';
+import { hasUnread } from '@/shared/inbox';
 
 // ─── Editor layout ────────────────────────────────────────────────────────────
 // Auth is already enforced for /editor/:path* by src/middleware.js; this just
@@ -26,7 +27,7 @@ async function standingOf(user) {
   if (!user?.id) return { lead: null, paused: null };
   try {
     await connectDB();
-    const c = await Contributor.findById(user.id).select('lead subject skills paused buddy onboardedAt createdAt stats.lastActiveAt').lean();
+    const c = await Contributor.findById(user.id).select('lead subject skills paused buddy onboardedAt createdAt stats.lastActiveAt notifAt notifSeenAt').lean();
     return {
       // From the database, not the JWT: the owner may give a subject or skills later.
       subject: c?.subject || '',
@@ -38,6 +39,8 @@ async function standingOf(user) {
       // visit's heartbeat moves it.
       joinedAt:   c?.onboardedAt || c?.createdAt || null,
       lastSeenAt: c?.stats?.lastActiveAt || null,
+      // The inbox's dot (docs/notifications.md): two fields of this same read.
+      unread: hasUnread(c || {}),
       lead:   normaliseLead(c?.lead, c?.subject),
       paused: isPaused(c?.paused)
         ? { until: c.paused.until || null, reason: c.paused.reason || '', byName: c.paused.byName || '' }
