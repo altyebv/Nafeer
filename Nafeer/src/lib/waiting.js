@@ -76,3 +76,16 @@ export function waitingItems(lessons, me, now = Date.now()) {
   return items.sort((a, b) =>
     WAITING_KINDS.indexOf(a.kind) - WAITING_KINDS.indexOf(b.kind) || time(a.at) - time(b.at));
 }
+
+/**
+ * The member's lessons sent for review and not answered yet, oldest first:
+ * [{ lessonId, title, at }]. Not a «ينتظرك» item — nothing to do — so it
+ * stays out of the sidebar count; the dashboard says it quietly.
+ */
+export function inReviewItems(lessons, me) {
+  if (!me) return [];
+  return lessons
+    .filter((l) => l.owner === me && l.atlasStatus === 'review')
+    .map((l) => ({ lessonId: l.id, title: l.title, at: l.reviewState?.submittedAt || null }))
+    .sort((a, b) => time(a.at) - time(b.at));
+}
