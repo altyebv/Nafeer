@@ -1,6 +1,7 @@
 // ─── notify.js (docs/notifications.md) ────────────────────────────────────────
 // The one way a notification is made. Writes the members' inbox rows
-// (models/Notification.js); N2 adds the phone push here too.
+// (models/Notification.js) and, for the push kinds, sends to their phones
+// (lib/push.js).
 //
 //   await notify([ownerId], { kind: 'lesson.returned', title, body, link, ref, actorName }, { skip: actorId });
 //
@@ -13,6 +14,7 @@ import { Notification } from '@/lib/models/Notification';
 import { Contributor } from '@/lib/models/Contributor';
 import { REAL_PEOPLE } from '@/lib/SeedActor';
 import { normaliseLead, isLeadAvailable } from '@/lib/leads';
+import { sendPush } from '@/lib/push';
 
 // Every kind there is. `push`: also sent to the phone once N2 is built; kept to
 // what waits on the person, or a person asking after them.
@@ -90,12 +92,14 @@ export async function notify(toIds, n, { skip = null, now = new Date() } = {}) {
     const ids = recipientIds(toIds, skip);
     if (!ids.length) return 0;
     await connectDB();
+    const pushing = KINDS[n.kind].push;
     const people = await Contributor.find({ _id: { $in: ids }, status: 'approved', ...REAL_PEOPLE })
-      .select('_id notifSeenAt').lean();
+      .select(pushing ? '_id notifSeenAt +push' : '_id notifSeenAt').lean();
     if (!people.length) return 0;
     await Notification.bulkWrite(notificationOps(people, n, now), { ordered: false });
     // The dot in the editor compares this with notifSeenAt (shared/inbox.js).
     await Contributor.updateMany({ _id: { $in: people.map((p) => p._id) } }, { $set: { notifAt: now } });
+    if (pushing) await sendPush(people.filter((p) => p.push?.length), n, now);
     return people.length;
   } catch (e) {
     console.warn('[notify]', n?.kind, e.message);
