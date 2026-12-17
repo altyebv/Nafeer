@@ -110,7 +110,7 @@ export async function giveThanks(user, { kind, id, text }) {
     title: `شكرٌ من ${firstName(user.name) || 'زميل'}${target.label ? ` على «${target.label}»` : ''}`,
     body: cleanThanksText(text),
     link: '/editor/profile',
-    ref: 'thanks',
+    ref: `thanks:${user.id}`, // each person's thanks collapse only with their own
     actorName: user.name || '',
   }, { skip: user.id });
   return { ok: true, to: people.map((p) => firstName(p.name)) };
