@@ -186,6 +186,9 @@ const ContributorSchema = new mongoose.Schema(
     // ── The inbox (docs/notifications.md) ────────────────────────────────────
     // When they last opened it: notifications newer than this are unread.
     notifSeenAt:         { type: Date,    default: null },
+    // The newest notification's time (lib/notify.js), so the editor's dot is
+    // a comparison of two fields it already reads, not a query.
+    notifAt:             { type: Date,    default: null },
 
     // ── The public profile (docs/together.md C2) ─────────────────────────────
     // Each part can be hidden by its owner; all show by default.
