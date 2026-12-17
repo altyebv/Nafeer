@@ -15,6 +15,9 @@ import { hasUnread } from '@/shared/inbox';
 export const metadata = {
   title:  'أداة التحرير',
   robots: { index: false, follow: false },
+  // Added to a phone's home screen, the editor opens as an app; on an iPhone
+  // that is what lets push reach it (docs/notifications.md N2).
+  manifest: '/nafeer.webmanifest',
 };
 
 // Whether the contributor leads their subject, and whether a lead has paused
