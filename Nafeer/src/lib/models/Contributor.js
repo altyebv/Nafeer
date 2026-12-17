@@ -183,6 +183,10 @@ const ContributorSchema = new mongoose.Schema(
     // When they finished onboarding: «انضم 3 أعضاء» in «المسيرة» (docs/together.md C1).
     onboardedAt:         { type: Date,    default: null },
 
+    // ── The inbox (docs/notifications.md) ────────────────────────────────────
+    // When they last opened it: notifications newer than this are unread.
+    notifSeenAt:         { type: Date,    default: null },
+
     // ── The public profile (docs/together.md C2) ─────────────────────────────
     // Each part can be hidden by its owner; all show by default.
     profileHidden: {
