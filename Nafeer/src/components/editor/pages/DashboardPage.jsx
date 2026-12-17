@@ -38,7 +38,9 @@ export default function DashboardPage({ contributor }) {
 }
 
 function MemberDashboard({ contributor }) {
-  const lead = useContext(ContributorContext)?.lead;
+  // The layout's read (fresh from the database): lead, join date, last seen.
+  const standing = useContext(ContributorContext);
+  const lead = standing?.lead;
   // { days, summary, stats, team, thanks, community } — null until loaded.
   const [activity, setActivity] = useState(null);
   // A lead's inbox: the «الآن» card's queue and the team card's applicants.
@@ -74,8 +76,8 @@ function MemberDashboard({ contributor }) {
   return (
     <EditorPage width="content" className="flex flex-col gap-5 font-ui">
       <DashboardHeader contributor={contributor} stats={stats} streak={activity?.summary?.streak} />
-      <JoinMoment contributor={contributor} />
-      <NowCard me={me} firstDay={firstDay} inbox={inbox} inboxFailed={inboxFailed} />
+      <JoinMoment contributor={{ ...contributor, joinedAt: standing?.joinedAt }} />
+      <NowCard me={me} firstDay={firstDay} inbox={inbox} inboxFailed={inboxFailed} requests={activity?.requests} />
       <BuddyCard buddy={activity?.buddy} firstDay={firstDay} />
       <AnnouncementStrip />
       <CommunityStrip community={activity?.community} />
