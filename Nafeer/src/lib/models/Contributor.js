@@ -58,6 +58,8 @@ const ContributorSchema = new mongoose.Schema(
       welcomes: { type: Boolean, default: false },
       whatsapp: { type: String, default: '', trim: true },
       hello:    { type: String, default: '', trim: true, maxlength: 140 },
+      // When they answered «تحب ترحّب بالجدد؟» (yes or not now): asked once.
+      askedAt:  { type: Date, default: null },
     },
 
     // ── Application / demographic fields ─────────────────────────────────────
