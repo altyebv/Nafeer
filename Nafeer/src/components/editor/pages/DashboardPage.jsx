@@ -15,6 +15,7 @@ import { waitingOwner } from './DashboardWaiting';
 import SpecialistHome from '@/components/together/SpecialistHome';
 import BuddyCard from '@/components/together/BuddyCard';
 import { useInboxStore } from '@/store/inboxStore';
+import HqCard from '@/components/together/HqCard';
 
 // ─── /editor: the dashboard (canvas «Dashboard: now → us → me») ───────────────
 //
@@ -81,6 +82,7 @@ function MemberDashboard({ contributor }) {
       <DashboardHeader contributor={contributor} stats={stats} streak={activity?.summary?.streak} />
       <JoinMoment contributor={{ ...contributor, joinedAt: standing?.joinedAt }} />
       <NowCard me={me} firstDay={firstDay} inbox={inbox} inboxFailed={inboxFailed} requests={activity?.requests} />
+      <HqCard placement="main" link={standing?.hq} joinedAt={standing?.joinedAt} />
       <BuddyCard buddy={activity?.buddy} firstDay={firstDay} />
       <AnnouncementStrip />
       <CommunityStrip community={activity?.community} />
@@ -92,6 +94,7 @@ function MemberDashboard({ contributor }) {
             ? <TeamCard me={contributor?.id ? String(contributor.id) : null} subject={contributor?.subject} applicants={inbox?.applicants} />
             : <ImpactCard stats={stats} activity={activity} username={contributor?.username} />}
           <ThanksCard thanks={activity?.thanks} />
+          <HqCard placement="side" link={standing?.hq} joinedAt={standing?.joinedAt} />
         </div>
       </div>
     </EditorPage>
