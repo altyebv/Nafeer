@@ -1,14 +1,16 @@
 'use client';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Award, Bell, CircleCheck, ClipboardList, HandHeart, Heart, Inbox as InboxIcon,
-  MessageCircle, Rocket, Scale, ShieldAlert, Undo2, UserPlus, X,
+  BellRing, MessageCircle, Rocket, Scale, ShieldAlert, Smartphone, Undo2, UserPlus, X,
 } from 'lucide-react';
 import Drawer from '@/components/ui/Drawer';
 import { IconButton } from '@/components/ui/Button';
 import { useInboxStore } from '@/store/inboxStore';
 import { inboxGroups } from '@/shared/inbox';
 import { arCount, formatRelative } from '@/lib/format';
+import { pushState, turnOffPush, turnOnPush } from '@/lib/pushClient';
 
 // ─── The inbox (docs/notifications.md N1) ─────────────────────────────────────
 // A bell with a dot (never a number: nothing to chase), and a drawer listing
@@ -74,6 +76,8 @@ export function InboxDrawer() {
         <IconButton icon={X} size="sm" label="إغلاق" onClick={close} />
       </div>
 
+      <PushOffer />
+
       <div className="flex-1 min-h-0 overflow-y-auto" aria-busy={loading}>
         {loading && !items && <p className="px-4 py-6 t-label text-fg-muted">لحظة…</p>}
 
@@ -112,6 +116,55 @@ export function InboxDrawer() {
         )}
       </div>
     </Drawer>
+  );
+}
+
+// ─── Push on this device (N2) ────────────────────────────────────────────────
+// Offered here, where the member already chose to look at notifications, never
+// as a prompt on load. Only what matters most reaches the phone (lib/notify.js
+// KINDS.push), never at night.
+function PushOffer() {
+  const [state, setState] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [fail, setFail] = useState('');
+  useEffect(() => { pushState().then(setState).catch(() => setState('unsupported')); }, []);
+  if (!state || state === 'off' || state === 'unsupported') return null;
+
+  const act = (fn) => async () => {
+    setBusy(true); setFail('');
+    try { setState(await fn()); } catch (e) { setFail(e.message || 'تعذّر ذلك'); }
+    setBusy(false);
+  };
+
+  const line = {
+    ask: 'تنبيه على هاتفك حين يُعاد درسك أو يُقبل، أو يُطلب منك شيء. لا شيء ليلاً.',
+    on: 'التنبيهات مفعّلة على هذا الجهاز.',
+    denied: 'المتصفح يمنع التنبيهات هنا. تُفعَّل من إعدادات الموقع في المتصفح.',
+    'ios-install': 'على الآيفون: أضف نفير إلى الشاشة الرئيسية من زر المشاركة، ثم افتحه من هناك لتصلك التنبيهات.',
+  }[state];
+
+  return (
+    <div className="flex items-start gap-3 px-4 py-3 border-b border-line bg-sunken shrink-0">
+      {state === 'ios-install'
+        ? <Smartphone size={16} strokeWidth={1.8} className="mt-0.5 shrink-0 text-fg-muted" aria-hidden="true" />
+        : <BellRing size={16} strokeWidth={1.8} className="mt-0.5 shrink-0 text-fg-muted" aria-hidden="true" />}
+      <div className="flex-1 min-w-0 flex flex-col items-start gap-1.5">
+        <p className="t-caption text-fg-muted">{line}</p>
+        {fail && <p role="alert" className="t-caption text-fg-accent">{fail}</p>}
+        {state === 'ask' && (
+          <button type="button" disabled={busy} onClick={act(turnOnPush)}
+            className="t-label font-semibold text-fg-accent underline-offset-4 hover:underline disabled:opacity-60">
+            {busy ? 'لحظة…' : 'فعّل التنبيهات على هذا الجهاز'}
+          </button>
+        )}
+        {state === 'on' && (
+          <button type="button" disabled={busy} onClick={act(turnOffPush)}
+            className="t-caption text-fg-subtle underline-offset-4 hover:underline disabled:opacity-60">
+            {busy ? 'لحظة…' : 'أوقفها'}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 
