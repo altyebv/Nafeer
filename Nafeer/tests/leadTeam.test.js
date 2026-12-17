@@ -43,6 +43,7 @@ vi.mock('@/lib/models/SubjectGuide', async () => ({
   MAX_HANDBOOK_LENGTH: 20000, MAX_CHECKLIST_ITEMS: 15, MAX_CHECKLIST_ITEM_LENGTH: 200,
 }));
 vi.mock('@/lib/api/leadTeam', () => ({ getTeam: vi.fn(async (subjectId) => ({ subjectId })) }));
+vi.mock('@/lib/email/notify', () => ({ sendNotice: vi.fn(async () => ({ ok: true })) }));
 vi.mock('@/lib/audit', async (importOriginal) => ({
   ...(await importOriginal()),
   recordAudit: vi.fn(async () => null),
@@ -183,6 +184,28 @@ describe('announcements', () => {
   it('the owner may remove any lead\'s announcement in the subject', async () => {
     signInAsAdmin();
     expect((await act({ action: 'unannounce', id: ID(11), subjectId: 'PHYSICS' })).status).toBe(200);
+  });
+});
+
+describe('«اطمئن عليه»', () => {
+  it('reaches the member on their dashboard and by email, once a week', async () => {
+    const { sendNotice } = await import('@/lib/email/notify');
+    byId(MEMBER).email = 'mona@example.com';
+    as(LEAD);
+    expect((await act({ action: 'checkin', to: MEMBER, body: 'افتقدناك، كيف حالك؟' })).status).toBe(200);
+    expect(Announcement.create).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'checkin', targetContributorIds: [MEMBER], authorName: 'سارة', leadAuthorId: LEAD,
+    }));
+    expect(sendNotice).toHaveBeenCalledWith(expect.objectContaining({ to: 'mona@example.com', subject: 'سارة: سؤال عن حالك' }));
+    Announcement.exists.mockResolvedValueOnce({ _id: 'x' });
+    expect((await act({ action: 'checkin', to: MEMBER, body: 'مرة ثانية في نفس الأسبوع' })).status).toBe(409);
+  });
+
+  it('refuses another subject\'s member, yourself, and an empty note', async () => {
+    as(LEAD);
+    expect((await act({ action: 'checkin', to: OTHER, body: 'افتقدناك، كيف حالك؟' })).status).toBe(404);
+    expect((await act({ action: 'checkin', to: LEAD, body: 'افتقدناك، كيف حالك؟' })).status).toBe(400);
+    expect((await act({ action: 'checkin', to: MEMBER, body: 'قصير' })).status).toBe(400);
   });
 });
 
