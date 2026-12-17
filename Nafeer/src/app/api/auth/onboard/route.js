@@ -114,6 +114,10 @@ export async function GET(request) {
       subject:            contributor.subject,
       subjectsOfInterest: interests,
       needsSubjectChoice,
+      // A specialist (skills, no subject) works from the board, not a lesson;
+      // someone invited directly never applied, so «قُبل طلبك» would be wrong.
+      skills:             contributor.skills || [],
+      applied:            interests.length > 0 || !!contributor.interviewEmailId || !!contributor.interviewDeliveredAt,
     },
   });
 }
