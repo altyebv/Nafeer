@@ -82,7 +82,7 @@ after you.
 `lib/notify.js`: `notify(toIds, { kind, title, body, link, ref, actorName })`
 
 1. Upserts the inbox rows (collapse rule above). One `bulkWrite`.
-2. For push kinds: loads the recipients' `push` and `notifMute`, skips quiet
+2. For push kinds: loads the recipients' `push` (`notifMute` comes in N3), skips quiet
    hours (**23:00–07:00 Sudan time**, inbox only), sends with `web-push`
    inside `after()`. A `404`/`410` from the push service deletes that
    subscription.
@@ -132,15 +132,44 @@ drawer, `GET /api/notifications` (`openInbox`: newest 50, marks seen).
   phone), grouped «اليوم / هذا الأسبوع / أقدم» in Sudan days; new rows are
   tinted with a dot; collapsed rows say «مرتان / 3 مرات».
 - Reopening with no new dot shows the list already loaded: no request.
+- Fixed in the browser check: the route reads the member session (a founder
+  also signed in as admin got an empty inbox), and thanks collapse per person
+  (`thanks:<id>`), so «شكرٌ من عمر · مرتان» is really Omar twice.
 
 Files: `shared/inbox.js`, `store/inboxStore.js`,
 `components/editor/layout/Inbox.jsx`, `api/notifications/route.js`.
 
-### N2 — Push
-`public/sw.js` (push and notificationclick only, no caching), `manifest.json`
-for iPhone, VAPID keys in env, subscribe/unsubscribe route, the offers, quiet
-hours, dead-subscription cleanup. CSP gains `worker-src 'self'`; push is sent
-from the server, so `connect-src` doesn't change.
+### N2 — Push · built 2026-12-18
+`lib/push.js` sends with `web-push` from inside `notify()` for the push kinds
+(returned, approved, review requested, check-in), so it runs in the `after()`
+the caller already uses. Quiet hours 23:00–07:00 Sudan time (inbox only); a
+push undelivered in 12 hours is dropped (`TTL`); `404`/`410` removes the
+device. Up to 3 devices a member (`Contributor.push`, not selected by default).
+
+- `public/sw.js`: push and notificationclick only, no caching, no fetch
+  handler. A tap focuses an open editor tab and goes to the link.
+- `public/nafeer.webmanifest`, linked from the editor layout only: the
+  home-screen app an iPhone needs for push.
+- `POST/DELETE /api/notifications/push`: keep or forget this device.
+- The offer is a strip at the top of the inbox drawer: «فعّل التنبيهات على
+  هذا الجهاز», or «أوقفها» once on, or how to add to the home screen on an
+  iPhone in Safari, or how to undo a browser «لا». Nothing on page load.
+- CSP unchanged: `worker-src` falls back to `script-src 'self'`, and the
+  sending is server-side.
+
+**Differs from the plan above:** the offer lives only in the drawer for now.
+The moment-based offers (after the first «أرسله للمراجعة», a lead's first
+review inbox) and «ليس الآن» are left for N3 with the mutes.
+
+**To turn it on in production** (off until then; the inbox works without it):
+`npx web-push generate-vapid-keys`, then in Vercel set
+`NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and
+`VAPID_SUBJECT=mailto:…`, and redeploy (the public key is built in). Changing
+the keys later drops every subscription.
+
+Files: `lib/push.js`, `lib/pushClient.js`, `public/sw.js`,
+`public/nafeer.webmanifest`, `api/notifications/push/route.js`.
+Tests: `tests/push.test.js`.
 
 ### N3 — Control and the signal
 Per-kind mute in the profile settings. On the founder overview: median time
