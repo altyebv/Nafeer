@@ -1,18 +1,19 @@
 'use client';
 import { useEffect, useState } from 'react';
 import NafeerPrivacyLink from '@/components/NafeerPrivacyLink';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEditorStore }  from '@/store/editorStore';
 import { useAtlasSync }    from '@/hooks/useAtlasSync';
 import { ContributorContext } from './ContributorContext';
 import { useLayout }       from '@/hooks/useBreakpoint';
 import EditorSidebar       from '@/components/editor/layout/EditorSidebar';
 import SyncBanner          from '@/components/editor/layout/SyncBanner';
-import { activeNavId }     from '@/components/editor/layout/nav';
+import { activeNavId, specialistCanOpen } from '@/components/editor/layout/nav';
 import { formatDate }      from '@/lib/format';
 import { AppealButton }    from '@/components/appeals/AppealButton';
 import { InboxDrawer }     from '@/components/editor/layout/Inbox';
 import { useInboxStore }   from '@/store/inboxStore';
+import { claimCache } from '@/store/cacheOwner';
 
 // Must match the constants in EditorSidebar.
 const RAIL_W     = 60;
@@ -33,6 +34,13 @@ const EXPANDED_W = 260;
  */
 export default function EditorChrome({ contributor, children }) {
   const pathname = usePathname();
+  const router = useRouter();
+  // A specialist (skills, no subject) on a subject's page by URL would get a
+  // spinner that never ends: send them home, where their work is.
+  const specialist = !!contributor && contributor.role !== 'admin' && !contributor.subject && !contributor.lead?.active;
+  useEffect(() => {
+    if (specialist && !specialistCanOpen(pathname)) router.replace('/editor');
+  }, [specialist, pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   const { bootstrapSubject } = useAtlasSync();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -50,6 +58,8 @@ export default function EditorChrome({ contributor, children }) {
   useEffect(() => {
     try {
       if (contributor?.username) localStorage.setItem('nafeer.me', contributor.username);
+      // Another account's cached subject and drafts: clear them, start clean.
+      if (claimCache(contributor?.username)) window.location.reload();
     } catch { /* storage off */ }
   }, [contributor?.username]);
 
