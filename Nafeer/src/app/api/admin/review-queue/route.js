@@ -79,14 +79,14 @@ export async function PATCH(request) {
         { comments: comments ?? [], summary: note || '' },
         { id: admin.id, name: admin.displayName || admin.username || 'المراجِع' },
       );
-      after(() => notifyLessonReviewed(contentId, 'returned', { comments: result.comments }));
+      after(() => notifyLessonReviewed(contentId, 'returned', { comments: result.comments, by: 'المؤسس' }));
       return ok(result);
     }
 
     if (type === 'lesson' && status === 'approved' && typeof seen !== 'string') return err(STALE_APPROVAL, 409);
 
     const result = await approveOrReject(contentId, type, status, admin.id, note || '', { seen });
-    if (type === 'lesson' && status === 'approved') after(() => notifyLessonReviewed(contentId, 'approved'));
+    if (type === 'lesson' && status === 'approved') after(() => notifyLessonReviewed(contentId, 'approved', { by: 'المؤسس' }));
     return ok(result);
   } catch (e) {
     if (e instanceof ReviewError) return err(e.message, REVIEW_ERROR_STATUS[e.code] || 400);
