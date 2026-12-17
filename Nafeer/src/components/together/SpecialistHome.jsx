@@ -8,6 +8,7 @@ import { Badge, Button, Card, EmptyState, PageHeader } from '@/components/ui';
 import { formatRelative } from '@/lib/format';
 import { SKILL_LABEL } from '@/shared/skills';
 import LogWorkDialog from './LogWorkDialog';
+import HqCard from './HqCard';
 
 // ─── A specialist's home (docs/together.md C4) ────────────────────────────────
 // Someone with skills and no subject: no lesson editor in their way. What
@@ -16,17 +17,22 @@ import LogWorkDialog from './LogWorkDialog';
 
 const WORK_STATUS = { pending: ['ينتظر التأكيد', 'neutral'], confirmed: ['مؤكَّد', 'success'], declined: ['لم يؤكَّد', 'warn'] };
 
-function Row({ title, sub, badge }) {
+function Row({ title, sub, badge, note, href }) {
   return (
     <li className="flex items-start gap-3 p-3 rounded-control bg-sunken">
       <span className="flex flex-col gap-0.5 min-w-0 flex-1">
         <span className="t-label text-fg-strong line-clamp-2">{title}</span>
         <span className="t-caption text-fg-subtle">{sub}</span>
+        {note && <span className="t-caption text-warn">أُعيد بملاحظة: {note}</span>}
+        {href && <Link href={href} className="t-caption text-fg-accent underline underline-offset-2 w-fit">افتحه</Link>}
       </span>
       {badge}
     </li>
   );
 }
+
+// Where a taken need is worked on: a widget has its workshop, the rest the board.
+const workHref = (n) => (n.kind === 'widget' ? `/editor/board/widget/${n.id}` : '/editor/board');
 
 export default function SpecialistHome() {
   const me = useContext(ContributorContext);
@@ -53,6 +59,10 @@ export default function SpecialistHome() {
       <PageHeader title={`أهلاً ${me?.name?.split(' ')[0] || ''}`}
         description="تساعد كل الفرق من اللوحة: تأخذ ما يناسب مهاراتك، وتسلّمه، ويُذكر اسمك على الدرس."
         actions={<Button as={Link} href="/editor/board" variant="primary" size="sm" icon={Handshake}>افتح اللوحة</Button>} />
+
+      {/* «نفير HQ» (lib/hq.js): one of the two forms shows. */}
+      <HqCard placement="main" link={me?.hq} joinedAt={me?.joinedAt} />
+      <HqCard placement="side" link={me?.hq} joinedAt={me?.joinedAt} />
 
       <div className="flex items-center gap-2 flex-wrap">
         <span className="t-caption text-fg-muted">مهاراتك:</span>
@@ -86,6 +96,7 @@ export default function SpecialistHome() {
               <ul className="flex flex-col gap-2">
                 {taken.map((n) => (
                   <Row key={n.id} title={n.text} sub={`${n.subject} · «${n.lessonTitle}»`}
+                    note={n.returnNote} href={workHref(n)}
                     badge={<Badge size="sm" tone={n.returnNote ? 'warn' : 'neutral'}>{n.returnNote ? 'أُعيد' : 'تعمل عليه'}</Badge>} />
                 ))}
                 {delivered.map((n) => (
