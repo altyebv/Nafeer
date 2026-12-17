@@ -25,6 +25,7 @@ const LABEL = {
   'team.announce':     'نشر إعلاناً',
   'team.unannounce':   'حذف إعلاناً',
   'team.welcome':      'رحّب بعضو جديد',
+  'team.checkin':      'اطمأن على عضو هادئ',
   'guide.edit':        'عدّل دليل المادة',
   'lead.away':         'غيّر وضع الغياب',
   'release.request':   'طلب نشر إصدار',
