@@ -19,8 +19,12 @@ describe('privacy policy links', () => {
 
     expect(nafeerMarkup).toContain('href="/privacy/nafeer"');
     expect(nafeerMarkup).toContain('href="/privacy"');
+    expect(nafeerMarkup).toContain('خصوصية نفير');
+    expect(nafeerMarkup).toContain('خصوصية بشير');
+    expect(nafeerMarkup).toMatch(/aria-current="page"[^>]*href="\/privacy\/nafeer"/);
     expect(basheerMarkup).toContain('href="/privacy/nafeer"');
     expect(basheerMarkup).toContain('href="/privacy"');
+    expect(basheerMarkup).toMatch(/aria-current="page"[^>]*href="\/privacy"/);
   });
 
   it('renders the Nafeer policy’s Basheer cross-reference as a link', () => {
