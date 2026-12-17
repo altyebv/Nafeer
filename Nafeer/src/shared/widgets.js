@@ -278,3 +278,39 @@ export function checkWidgetFiles(name, files, { catalogue = new Set(), taken = n
   }
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1));
 }
+
+/**
+ * What changed in each draft file since the round the reviewer returned:
+ * lines added and removed, counted as multisets (order ignored, which is
+ * enough to say where to look). Files that did not change are left out.
+ */
+export function roundChanges(previous, files) {
+  if (!previous || !files) return [];
+  const count = (text) => {
+    const m = new Map();
+    for (const l of String(text || '').split('\n')) { const k = l.trim(); if (k) m.set(k, (m.get(k) || 0) + 1); }
+    return m;
+  };
+  const out = [];
+  for (const { key, file } of DRAFT_FILES) {
+    if ((previous[key] || '') === (files[key] || '')) continue;
+    const a = count(previous[key]), b = count(files[key]);
+    let added = 0, removed = 0;
+    for (const [k, n] of b) added += Math.max(0, n - (a.get(k) || 0));
+    for (const [k, n] of a) removed += Math.max(0, n - (b.get(k) || 0));
+    out.push({ key, file, added, removed });
+  }
+  return out;
+}
+
+/** Where a requested widget is, for the collapsed block (the editor's lesson read fills the store). */
+export function requestLine(r) {
+  const who = r?.takenBy || 'المطوّر';
+  switch (r?.status) {
+    case 'open':      return 'على اللوحة، لم يأخذها أحد بعد.';
+    case 'taken':     return r.returnNote ? `أُعيدت إلى ${who} بملاحظة، ويعدّلها.` : `يكتبها ${who} في نفير.`;
+    case 'delivered': return `سلّمها ${who}، وتنتظر المراجعة.`;
+    case 'accepted':  return 'قُبلت. افتح العنصر واضبطها.';
+    default:          return 'تُكتب في نفير، ولا تظهر للطلاب حتى تُختار.';
+  }
+}
