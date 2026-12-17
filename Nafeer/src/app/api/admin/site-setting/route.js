@@ -2,6 +2,7 @@ import { NextResponse }     from 'next/server';
 import { verifyAdminToken } from '@/lib/adminAuth';
 import { connectDB }        from '@/lib/db';
 import { SiteSettings }     from '@/lib/models/SiteSettings';
+import { cleanHqLink }      from '@/lib/hq';
 
 function unauthorized() {
   return NextResponse.json({ ok: false, error: 'غير مصرح' }, { status: 401 });
@@ -25,6 +26,14 @@ export async function PATCH(request) {
 
   for (const key of ['showContributorsOnLanding', 'showFriendsOnLanding']) {
     if (typeof body[key] === 'boolean') update[key] = body[key];
+  }
+
+  if ('hqWhatsapp' in body) {
+    const link = cleanHqLink(body.hqWhatsapp);
+    if (link === null) {
+      return NextResponse.json({ ok: false, error: 'رابط مجموعة واتساب غير صالح (https://chat.whatsapp.com/…)' }, { status: 400 });
+    }
+    update.hqWhatsapp = link;
   }
 
   if (!Object.keys(update).length) {
