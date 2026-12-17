@@ -216,6 +216,21 @@ describe('buildLeadDigest', () => {
     expect(d.message).toContain('متقدم واحد');
     expect(d.message).not.toContain('إصدار');
   });
+
+  it('greets once (the template does) and agrees the verb with the count', () => {
+    const one = buildLeadDigest({ name: 'سارة', subjectId: 'PHYSICS', applicants: 1 });
+    expect(one.message).not.toContain('صباح الخير');
+    expect(one.message).toContain('متقدم واحد أجاب عن المقابلة ولم يُقرَّر فيه');
+    expect(buildLeadDigest({ subjectId: 'PHYSICS', applicants: 2 }).message).toContain('متقدمان أجابا');
+  });
+
+  it('says how long the oldest lesson waited, from two days on', () => {
+    const now = new Date('2026-12-17T08:00:00Z');
+    const at = (d) => new Date(now - d * 86_400_000);
+    expect(buildLeadDigest({ subjectId: 'PHYSICS', review: 1, oldestAt: at(5), now }).message).toContain('درس واحد بانتظار مراجعتك، أُرسل منذ 5 أيام.');
+    expect(buildLeadDigest({ subjectId: 'PHYSICS', review: 3, oldestAt: at(2), now }).message).toContain('أقدمها منذ يومين');
+    expect(buildLeadDigest({ subjectId: 'PHYSICS', review: 1, oldestAt: at(1), now }).message).toContain('درس واحد بانتظار مراجعتك.');
+  });
 });
 
 describe('/api/lead/releases', () => {
