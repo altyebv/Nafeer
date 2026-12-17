@@ -1,5 +1,5 @@
 'use client';
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, CircleCheck, Eye, MessageCircle, PenLine, Sparkles, Undo2 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
@@ -9,6 +9,7 @@ import { ContributorContext } from '@/components/editor/layout/ContributorContex
 import { lessonHref, NAV_BY_ID } from '@/components/editor/layout/nav';
 import { useSubjectProgress } from '@/components/editor/pages/DashboardNext';
 import { useWaiting } from '@/components/editor/pages/DashboardWaiting';
+import { inReviewItems } from '@/lib/waiting';
 import { recentLessons } from '@/lib/lessonReadiness';
 import { pickNextStep } from '@/lib/nextStep';
 import { arCount, formatRelative } from '@/lib/format';
@@ -68,10 +69,10 @@ function NowFrame({ tone = 'accent', icon: Icon, kicker, title, body, cta, href,
 function fromWaiting(i) {
   const href = lessonHref(i.lessonId);
   if (i.kind === 'returned') return {
-    tone: 'warn', icon: Undo2, kicker: 'الآن · أُعيد إليك', href, cta: 'افتح الملاحظات',
+    tone: 'warn', icon: Undo2, kicker: 'الآن · أُعيد إليك', href: `${href}?review=1`, cta: 'افتح الملاحظات',
     title: i.count ? `«${i.title}» ينتظر ${notes(i.count)}` : `«${i.title}» جاهز لإعادة الإرسال`,
     body: [i.by && `من ${i.by}`, i.count ? 'عالجها ثم أعد الإرسال.' : 'عولجت الملاحظات كلها.'].filter(Boolean).join(' · '),
-    cell: { tone: 'warn', label: 'أُعيد إليك', text: `«${i.title}»`, href },
+    cell: { tone: 'warn', label: 'أُعيد إليك', text: `«${i.title}»`, href: `${href}?review=1` },
   };
   if (i.kind === 'reply') return {
     tone: 'info', icon: MessageCircle, kicker: `الآن · ${i.flag ? 'تنبيه' : 'تعليق'} على درسك`,
@@ -87,7 +88,7 @@ function fromWaiting(i) {
 }
 
 function fromStep(step) {
-  const href = lessonHref(step.x.lesson.id);
+  const href = lessonHref(step.x.lesson.id) + (step.x.lesson.reviewState?.returned ? '?review=1' : '');
   return {
     tone: 'accent', icon: PenLine, kicker: `خطوتك التالية · ${step.kicker}`, href, cta: step.cta,
     title: step.title, body: `الوحدة ${step.x.unitN} · الدرس ${step.x.n} · ${step.body}`,
@@ -95,15 +96,25 @@ function fromStep(step) {
   };
 }
 
+// A lesson with the reviewer: nothing to do, but the member should know it
+// was not forgotten. Only ever a cell, never the headline.
+function fromInReview(i) {
+  return {
+    cell: { tone: 'info', label: i.at ? `عند المراجِع · أُرسل ${formatRelative(i.at)}` : 'عند المراجِع', text: `«${i.title}»`, href: lessonHref(i.lessonId) },
+  };
+}
+
 function useMyNow(me) {
   const progress = useSubjectProgress();
   const items = useWaiting(me);
+  const lessons = useDataStore(useShallow((s) => s.lessons));
+  const inReview = useMemo(() => inReviewItems(lessons, me).map(fromInReview), [lessons, me]);
   const [recent, setRecent] = useState([]);
   useEffect(() => { setRecent(recentLessons()); }, []);
   if (!progress) return null;
   const listed = new Set(items.filter((i) => i.kind === 'returned').map((i) => i.lessonId));
   const step = pickNextStep(progress.all.filter((x) => !listed.has(x.lesson.id)), recent, me);
-  return { progress, items: items.map(fromWaiting), step: step && fromStep(step), raw: step };
+  return { progress, items: items.map(fromWaiting), step: step && fromStep(step), raw: step, inReview };
 }
 
 const FIRST_STEPS = [
@@ -115,14 +126,15 @@ const FIRST_STEPS = [
 function ContributorNow({ me, firstDay }) {
   const now = useMyNow(me);
   if (!now) return null;
-  const { items, step, progress } = now;
+  const { items, step, progress, inReview } = now;
 
   // Nothing came back and nothing is left to write.
   if (!items.length && !step) {
     return (
       <NowFrame icon={Sparkles} kicker="الآن"
         title={`لا شيء ينتظرك في ${progress.subject.nameAr}`}
-        body="دروسك أُرسلت أو اعتُمدت، ولا درس بلا صاحب. شكراً لك." />
+        body="دروسك أُرسلت أو اعتُمدت، ولا درس بلا صاحب. شكراً لك."
+        cells={inReview.slice(0, 3).map((x) => x.cell)} />
     );
   }
 
@@ -145,7 +157,7 @@ function ContributorNow({ me, firstDay }) {
   }
 
   const [head, ...rest] = items.length ? items : [step];
-  const cells = [...rest, ...(items.length && step ? [step] : [])].slice(0, 3).map((x) => x.cell);
+  const cells = [...rest, ...inReview, ...(items.length && step ? [step] : [])].slice(0, 3).map((x) => x.cell);
   return <NowFrame {...head} cells={cells} />;
 }
 
