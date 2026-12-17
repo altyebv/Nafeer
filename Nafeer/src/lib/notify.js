@@ -94,11 +94,36 @@ export async function notify(toIds, n, { skip = null, now = new Date() } = {}) {
       .select('_id notifSeenAt').lean();
     if (!people.length) return 0;
     await Notification.bulkWrite(notificationOps(people, n, now), { ordered: false });
+    // The dot in the editor compares this with notifSeenAt (shared/inbox.js).
+    await Contributor.updateMany({ _id: { $in: people.map((p) => p._id) } }, { $set: { notifAt: now } });
     return people.length;
   } catch (e) {
     console.warn('[notify]', n?.kind, e.message);
     return 0;
   }
+}
+
+export const INBOX_LIMIT = 50;
+
+/**
+ * Opening the inbox (GET /api/notifications): the newest rows, and it is now
+ * seen. One read and one write. `seenAt` is the time before this opening, so
+ * the drawer can still mark what was new.
+ */
+export async function openInbox(userId, now = new Date()) {
+  await connectDB();
+  const [me, rows] = await Promise.all([
+    Contributor.findOneAndUpdate({ _id: userId }, { $set: { notifSeenAt: now } }, { projection: { notifSeenAt: 1 } }).lean(),
+    Notification.find({ to: userId }).sort({ at: -1 }).limit(INBOX_LIMIT)
+      .select('kind title body link actorName count at').lean(),
+  ]);
+  return {
+    seenAt: me?.notifSeenAt || null,
+    items: rows.map((r) => ({
+      id: String(r._id), kind: r.kind, title: r.title, body: r.body || '', link: r.link || '',
+      actorName: r.actorName || '', count: r.count || 1, at: r.at,
+    })),
+  };
 }
 
 /**
