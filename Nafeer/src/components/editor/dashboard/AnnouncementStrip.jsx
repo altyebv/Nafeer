@@ -43,7 +43,8 @@ export function AnnouncementStrip() {
     <ul aria-label="إعلانات" className="flex flex-col gap-2">
       {list.map((a) => {
         // A lead's welcome is personal: it reads in the accent, not as a notice.
-        const welcome = a.type === 'welcome';
+        // So is a lead asking after them («اطمئن عليه», type 'checkin').
+        const welcome = a.type === 'welcome' || a.type === 'checkin';
         const Icon = welcome ? HandHeart : a.pinned ? Pin : Megaphone;
         const ink = welcome ? 'text-fg-accent' : 'text-info';
         return (
