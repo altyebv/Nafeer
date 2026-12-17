@@ -3,7 +3,7 @@ import { PlainItem, FamilyBlock, Icons } from './margin';
 import { readVerseMeta, isQuran, verseLines } from '@/lib/verse';
 import { useEffect, useState } from 'react';
 import { useWidgetStore } from '@/store/widgetStore';
-import { stillFor, stillUrl, widgetMeta } from '@/shared/widgets';
+import { requestLine, stillFor, stillUrl, widgetMeta } from '@/shared/widgets';
 import WidgetStage from '@/components/widgets/WidgetStage';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -114,6 +114,7 @@ export function WidgetBlock({ block }) {
   const [trying, setTrying] = useState(false);
   const catalogue = useWidgetStore((s) => s.catalogue);
   const meta = widgetMeta(block.metadata);
+  const request = useWidgetStore((s) => s.requests?.[block.id]);
   const known = !!(meta.widget && catalogue?.widgets?.[meta.widget]);
   // Only the catalogue's stills are served; a widget written in Nafeer shows none until it is added.
   const still = known ? stillUrl(meta.still || stillFor(meta.widget)) : null;
@@ -130,7 +131,7 @@ export function WidgetBlock({ block }) {
           <p style={{ ...small, color: 'var(--b-ink)', fontWeight: 700 }}>{meta.title || meta.widget || (meta.request ? 'تجربة مطلوبة' : 'تجربة')}</p>
           {block.content && <p style={small}>{block.content}</p>}
           {meta.task?.text && <p style={{ ...small, marginTop: 4, color: 'var(--b-accent-text)' }}>{meta.task.text}</p>}
-          {!meta.widget && <p style={{ ...small, marginTop: 4 }}>{meta.request?.needId ? 'تُكتب في نفير — لا تظهر للطلاب حتى تُختار.' : 'لم تُختر التجربة بعد.'}</p>}
+          {!meta.widget && <p style={{ ...small, marginTop: 4 }}>{meta.request?.needId ? requestLine(request) : 'لم تُختر التجربة بعد.'}</p>}
           {known && (
             <button type="button" onClick={() => setTrying((v) => !v)}
               style={{ ...small, marginTop: 8, padding: '4px 12px', borderRadius: 999, border: '1px solid var(--b-rule-strong)', background: 'transparent', color: 'var(--b-ink)', cursor: 'pointer' }}>
