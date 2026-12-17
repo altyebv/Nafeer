@@ -37,6 +37,7 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "sharp": "^0.35.5",
+    "web-push": "^4.0.0",
     "zustand": "^5.0.10"
   },
   "devDependencies": {
