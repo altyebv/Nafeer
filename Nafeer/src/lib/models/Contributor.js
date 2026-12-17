@@ -189,6 +189,19 @@ const ContributorSchema = new mongoose.Schema(
     // The newest notification's time (lib/notify.js), so the editor's dot is
     // a comparison of two fields it already reads, not a query.
     notifAt:             { type: Date,    default: null },
+    // Phones and browsers they turned push on for (lib/push.js), newest first,
+    // at most 3. A device the browser dropped is removed on the next send.
+    push: {
+      type: [{
+        _id:      false,
+        endpoint: { type: String, required: true },
+        keys:     { p256dh: String, auth: String },
+        ua:       { type: String, default: '' },
+        at:       { type: Date, default: Date.now },
+      }],
+      default: [],
+      select: false,
+    },
 
     // ── The public profile (docs/together.md C2) ─────────────────────────────
     // Each part can be hidden by its owner; all show by default.
