@@ -69,3 +69,10 @@ export function activeNavId(pathname) {
 }
 
 export const lessonHref = (lessonId) => `/editor/lessons/${encodeURIComponent(lessonId)}`;
+
+/**
+ * Pages a specialist can use: home, the board (and its widget workshop), their
+ * profile, «معاً». The subject's pages need a subject and would only spin.
+ */
+export const specialistCanOpen = (pathname) =>
+  pathname === '/editor' || /^\/editor\/(board|profile|together)(\/|$)/.test(pathname || '');
