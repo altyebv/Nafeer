@@ -85,3 +85,51 @@ Each person and what they see:
 - M3: «جديد · انضم اليوم» with «رحّب به/بها» now depends on the join date (under 7 days), not on whether the person was ever active. Before, opening the editor once hid it.
 - M4: the founder overview has a «الناس» card: reviews waiting 2 days or more (per subject, oldest first), newcomers with no buddy, and board requests nobody has taken in 7 days. It appears only when one of these is true.
 - M5: the requester's «الآن» card shows each of their board requests: «طلبك على اللوحة · مفتوح منذ 9 أيام», «طلبك عند لينا», or «سلّمك لينا ما طلبت · راجعه». The data comes with the dashboard's existing request.
+- M6: «نفير HQ», one WhatsApp group for everyone, for onboarding and orientation. The founder pastes the invite in admin settings («مجتمع المساهمين»). Only a chat.whatsapp.com invite link is accepted. It is stored in SiteSettings and never in the repo, which is public. Signed-in contributors and specialists get it through the editor layout's existing read; the public /api/site-setting does not return it. In the first 14 days it is a card under «الآن» («انضم للمجموعة» / «انضممت»); after that, or once they say they joined, it is a quiet line in the side column. There is no per-team link yet.
+
+## Developer role and widgets (2026-12-18)
+
+Walked once from start to finish: سارة invites يوسف (برمجة) → he onboards → عمر asks for a contour widget on «التضاريس الكبرى» → يوسف takes it, writes it, sends it → سارة returns it with a note → round 2 → accepted → عمر sets it up → the founder downloads the zip and marks it added. Every step works, and the data is right: the credit is `developer`, and the zip holds the round-2 files.
+
+Works great
+- The checks in the workshop are live: a hard-coded colour, `fetch`, or a bad folder name each shows a line with a «widget.js:2» jump link. The server checks them again when the widget is sent.
+- The workshop starts from a running kit template with the request text above it. The developer's home and the board both say «يناسب مهاراتك».
+- The review panel explains what each choice does. The returned note shows up in the developer's workshop. The founder's «تجارب تنتظر بشير» zip is right.
+- The block is honest about the app: «لم تصل التطبيق بعد: لا تُنشر حتى تُضاف لبشير».
+
+Broken
+- D1 After the first save the workshop says «لم تُحفظ بعد», even though it saved; a reload shows «حُفظت الآن». The cause is that `data.code.savedAt` isn't refreshed after a save (WidgetWorkshop.jsx:157).
+- D2 Specialist onboarding is written for a subject member: «✓ قُبل طلبك» (he never applied), «ثم درسك الأول», and «مادتك · ننقلك إلى أول درس فارغ في مادتك». He has no subject.
+- D3 Editor caches (`basheer-subject`, `basheer-content`, `basheer-quiz`…) survive sign-out and account switches. On a shared device the next person sees the previous user's subject and any unsaved drafts. The server refuses every write, so this is a privacy problem, not a security one.
+
+Annoying
+- D4 Nobody is told anything. The board and widget flow (`lib/needs.js`, `lib/widgets.js`) sends no email and posts no notice: not to the developer when a request appears or comes back, not to the lead when it's delivered, not to the founder when it's accepted. The lead's dashboard and review page don't mention a delivered widget at all. It shows only on the board's «معي» tab.
+- D5 The collapsed widget block still says «تجربة مطلوبة · تُكتب في نفير» after acceptance; only opening it shows «قُبلت · اضبطها».
+- D6 The request can be posted before the block itself is saved; autosave takes about 16 seconds. An author who leaves straight away, on a device they don't come back to, leaves a request that points at nothing.
+- D7 «آخذه» makes the card vanish with no word about where it went («معي» → «اكتب التجربة»).
+- D8 The developer's home shows «أُعيد» without the note. In round 2 the lead sees «الجولة 2» but no diff from the round she returned.
+- D9 Widget settings and help are raw English from widget.json («aMin», «the plot shows −xMax..xMax»).
+- D10 The developer's public profile has only lesson, question and card counts, with no mention of a widget. The «استُخدمت في …» line is still to do (together.md C5).
+- D11 The invite email is generic («كمساهم… مستقبل التعليم العربي»). It doesn't name سارة or say the invite is for programming widgets.
+- D12 The lead review text says «يضيفها المشرف إلى بشير»; elsewhere the app says «المؤسس».
+- D13 None of the 23 widgets fit geography, so the first widget each humanities subject wants will always be a request.
+
+Not covered
+- The live preview (iframe) in the workshop and the block. The in-app browser blocks the framed page (`ERR_BLOCKED_BY_CLIENT`), so I couldn't watch `ready()`, and I sent through the same API calls the button makes. The server headers are right (200, SAMEORIGIN, sandbox CSP), and the widget runs as a page on its own. This needs one check in a normal browser.
+- Approving and publishing a lesson whose widget is accepted but not yet in the catalogue.
+
+Harness: `stress/prepare.mjs` now runs `scripts/serve-widget-kit.mjs` before `next build`, which skips npm's prebuild. Production uses `npm run build`, so it isn't affected.
+
+### Fixed (2026-12-18), checked on the stress server
+- D1 The save line follows the save it just made.
+- D2 A specialist's onboarding says «✓ دُعيت للانضمام · برمجة», «ثم اللوحة», and three steps through the board.
+- D3 The editor cache records its owner (`store/cacheOwner.js`). Another account clears the `basheer-*` keys and reloads once. A cache with no recorded owner is kept, so nobody loses drafts made before this.
+- D5 The collapsed block says where the request is: on the board, being written, delivered, returned or accepted.
+- D6 Posting a request saves the lesson at once; the status went straight to «محفوظ».
+- D7 «آخذه» switches the board to «معي».
+- D8 The developer's home shows «أُعيد بملاحظة: …» with «افتحه». In round 2 the lead sees «تغيّر منذ أعدتها: widget.js (+n −m)».
+- D11 A lead's invite says «دعوة من سارة … في برمجة: لا مادة لك، بل تساعد كل الفرق…». The wording avoids a verb, so the inviter's gender never needs guessing.
+- D12 «المؤسس».
+- Found while fixing: a specialist who opened a subject page by URL got a spinner forever. They are now sent home. The workshop's «افتح الدرس» gave them 403, so they get «اقرأ الدرس» (read-only) instead.
+
+Still open: D4 (the notifications session), D9 (needs Basheer's widget.json labels), D10 (C5), and the phone preview showing widget blocks as «[WIDGET]».
