@@ -1,13 +1,15 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Check, CircleAlert, ExternalLink, Save, Send, TriangleAlert, Undo2 } from 'lucide-react';
 import EditorPage from '@/components/editor/layout/EditorPage';
 import { lessonHref } from '@/components/editor/layout/nav';
 import { Badge, Button, EmptyState, Field, Input, PageHeader, Segmented, Tabs, Textarea, cx } from '@/components/ui';
 import WidgetStage from '@/components/widgets/WidgetStage';
+import { ContributorContext } from '@/components/editor/layout/ContributorContext';
+import { LessonReader } from './BoardPage';
 import { useWidgetStore } from '@/store/widgetStore';
-import { DRAFT_FILES, KIND_LABEL, WIDGET_NAME, checkWidgetFiles, entryFromDraft } from '@/shared/widgets';
+import { DRAFT_FILES, KIND_LABEL, WIDGET_NAME, checkWidgetFiles, entryFromDraft, roundChanges } from '@/shared/widgets';
 import { draftTemplate } from '@/shared/widgetTemplate';
 import { formatNumber, formatRelative } from '@/lib/format';
 
@@ -68,11 +70,16 @@ function Workshop({ data, needId, reload }) {
   const [files, setFiles] = useState(start.files);
   const [file, setFile] = useState('js');
   const [saved, setSaved] = useState(JSON.stringify(start));
+  const [savedAt, setSavedAt] = useState(data.code?.savedAt || null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [delivery, setDelivery] = useState('');
   const [dark, setDark] = useState(false);
+  const me = useContext(ContributorContext);
+  // Outside the lesson's subject the editor refuses it: read it here instead.
+  const readsOnly = !!me && me.role !== 'admin' && me.subject !== need.subjectId;
+  const [reading, setReading] = useState(false);
   const [again, setAgain] = useState(0);
   const [tried, setTried] = useState({ js: files.js, html: files.html });
   const [heard, setHeard] = useState({ ready: false, reached: false, error: '' });
@@ -90,6 +97,7 @@ function Workshop({ data, needId, reload }) {
     try {
       await call('/api/widgets', { action: 'save', need: needId, name: name.trim(), files });
       setSaved(JSON.stringify({ name, files }));
+      setSavedAt(new Date().toISOString());
     } catch (e) { setError(e.message); }
     setBusy('');
   };
@@ -118,6 +126,7 @@ function Workshop({ data, needId, reload }) {
   const s = STATUS[need.status] || STATUS.open;
   const fileIssues = (key) => issues.filter((i) => i.file === DRAFT_FILES.find((d) => d.key === key)?.file);
   const readOnly = !can.edit;
+  const changes = can.decide ? roundChanges(data.code?.previous, files) : [];
 
   return (
     <EditorPage width="wide" className="flex flex-col gap-5 font-ui">
@@ -129,7 +138,9 @@ function Workshop({ data, needId, reload }) {
           <Badge tone={s.tone}>{s.label}</Badge>
           {data.code && <Badge size="sm" dot={false}>{CODE_STATUS[data.code.status]}{data.code.rounds > 1 ? ` · الجولة ${formatNumber(data.code.rounds)}` : ''}</Badge>}
         </span>}
-        actions={<Button as={Link} href={lessonHref(need.lessonId)} size="sm" variant="ghost">افتح الدرس</Button>}
+        actions={readsOnly
+          ? <Button size="sm" variant="ghost" onClick={() => setReading(true)}>اقرأ الدرس</Button>
+          : <Button as={Link} href={lessonHref(need.lessonId)} size="sm" variant="ghost">افتح الدرس</Button>}
       />
 
       <section className="flex flex-col gap-1.5 p-4 rounded-card bg-sunken border border-line">
@@ -154,7 +165,7 @@ function Workshop({ data, needId, reload }) {
             {entry?.kind && <Badge tone="info" dot={false}>{KIND_LABEL[entry.kind]}</Badge>}
             <span className="flex-1" />
             {can.edit && (
-              <span className="t-caption text-fg-subtle">{dirty ? 'تغييرات لم تُحفظ' : data.code?.savedAt ? `حُفظت ${formatRelative(data.code.savedAt)}` : 'لم تُحفظ بعد'}</span>
+              <span className="t-caption text-fg-subtle">{dirty ? 'تغييرات لم تُحفظ' : savedAt ? `حُفظت ${formatRelative(savedAt)}` : 'لم تُحفظ بعد'}</span>
             )}
           </div>
 
@@ -202,7 +213,20 @@ function Workshop({ data, needId, reload }) {
           {can.decide && (
             <div className="flex flex-col gap-3 p-4 rounded-card border border-line-accent bg-accent-wash">
               <p className="t-label text-fg-strong">مراجعتك</p>
-              <p className="t-caption text-fg-muted">جرّبها بجانبك في السمتين، واقرأ ملفاتها. تقبلها فيُذكر {need.takenBy} «برمج» على الدرس، وتنتظر أن يضيفها المشرف إلى بشير؛ أو تعيدها بملاحظة.</p>
+              <p className="t-caption text-fg-muted">جرّبها بجانبك في السمتين، واقرأ ملفاتها. تقبلها فيُذكر {need.takenBy} «برمج» على الدرس، وتنتظر أن يضيفها المؤسس إلى بشير؛ أو تعيدها بملاحظة.</p>
+              {changes.length > 0 && (
+                <p className="t-caption text-fg">
+                  تغيّر منذ أعدتها:{' '}
+                  {changes.map((c, n) => (
+                    <span key={c.key}>
+                      {n > 0 && '، '}
+                      <button type="button" className="font-mono underline underline-offset-2" dir="ltr" onClick={() => setFile(c.key)}>{c.file}</button>
+                      {' '}<span dir="ltr">(+{formatNumber(c.added)} −{formatNumber(c.removed)})</span>
+                    </span>
+                  ))}
+                </p>
+              )}
+              {data.code?.previous && changes.length === 0 && <p className="t-caption text-warn">لم يتغيّر شيء في الملفات منذ أعدتها.</p>}
               <Field label="ملاحظة إن أعدتها">
                 <Textarea rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
               </Field>
@@ -230,6 +254,7 @@ function Workshop({ data, needId, reload }) {
           </p>
         </aside>
       </div>
+      {reading && <LessonReader need={{ lessonId: need.lessonId, lessonTitle: need.lessonTitle }} onClose={() => setReading(false)} />}
     </EditorPage>
   );
 }
