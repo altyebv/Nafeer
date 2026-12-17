@@ -10,8 +10,9 @@ import { lessonHref, NAV_BY_ID } from '@/components/editor/layout/nav';
 import { useSubjectProgress } from '@/components/editor/pages/DashboardNext';
 import { useWaiting } from '@/components/editor/pages/DashboardWaiting';
 import { inReviewItems } from '@/lib/waiting';
-import { recentLessons } from '@/lib/lessonReadiness';
-import { pickNextStep } from '@/lib/nextStep';
+import { recentLessons, SCAFFOLD_TITLE_RE } from '@/lib/lessonReadiness';
+import { daysAway, pickNextStep } from '@/lib/nextStep';
+import { canHandBack } from '@/lib/board';
 import { arCount, formatRelative } from '@/lib/format';
 
 // ─── «الآن»: the one thing to do, then a few smaller ones ────────────────────
@@ -96,6 +97,16 @@ function fromStep(step) {
   };
 }
 
+// A board request of theirs (docs/together.md C3): what became of it. A
+// delivery waits on them, so it reads in the warn tone; the rest is news.
+const kindWord = { language: 'تدقيق لغوي', check: 'تدقيق علمي', example: 'مثال', widget: 'تجربة تفاعلية', image: 'صورة', other: 'طلب' };
+export function requestCell(r) {
+  const what = `«${r.lessonTitle || 'درسك'}» · ${kindWord[r.kind] || 'طلب'}`;
+  if (r.status === 'delivered') return { tone: 'warn', label: `سلّمك ${r.takenName || 'متطوع'} ما طلبت · راجعه`, text: what, href: NAV_BY_ID.board.href };
+  if (r.status === 'taken') return { tone: 'info', label: `طلبك عند ${r.takenName || 'متطوع'} · أخذه ${formatRelative(r.takenAt)}`, text: what, href: NAV_BY_ID.board.href };
+  return { tone: undefined, label: `طلبك على اللوحة · مفتوح ${formatRelative(r.at)}`, text: what, href: NAV_BY_ID.board.href };
+}
+
 // A lesson with the reviewer: nothing to do, but the member should know it
 // was not forgotten. Only ever a cell, never the headline.
 function fromInReview(i) {
@@ -123,10 +134,80 @@ const FIRST_STEPS = [
   ['أرسله للمراجعة.', 'قائد المادة يقرأه ويردّ عليك.'],
 ];
 
-function ContributorNow({ me, firstDay }) {
+// How long they were away, from the layout's read (taken before this visit's
+// heartbeat). Kept for the browser session, so a reload does not lose it.
+const AWAY_KEY = 'nafeer.away';
+function useAway() {
+  const lastSeenAt = useContext(ContributorContext)?.lastSeenAt;
+  const [days, setDays] = useState(0);
+  useEffect(() => {
+    try {
+      const kept = Number(sessionStorage.getItem(AWAY_KEY) || 0);
+      const d = kept || daysAway(lastSeenAt);
+      if (d) sessionStorage.setItem(AWAY_KEY, String(d));
+      setDays(d);
+    } catch { setDays(daysAway(lastSeenAt)); }
+  }, [lastSeenAt]);
+  return days;
+}
+
+// «أهلاً بعودتك»: their lesson as they left it, and a kind way out if they
+// no longer have time for it — «أعِده للمتاح», as on the lessons list.
+function WelcomeBack({ step, lesson, label, days, me, cells, onHandedBack }) {
+  const [state, setState] = useState('ask');
+  const updateLesson = useDataStore((s) => s.updateLesson);
+  const handBack = async () => {
+    setState('busy');
+    try {
+      const res = await fetch(`/api/content/lessons/${lesson.id}/claim`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error);
+      // As the lessons list does after the same request (LessonItem.jsx).
+      // Thanked first: once the store moves the lesson, this card gives way.
+      onHandedBack(label);
+      updateLesson(lesson.id, { owner: null, ownerName: '', unclaimed: true });
+    } catch { setState('failed'); }
+  };
+  return (
+    <NowFrame {...step} kicker={`أهلاً بعودتك · غبت ${arCount(days, { one: 'يوماً', two: 'يومين', few: 'أيام', many: 'يوماً' })}`}
+      title={`${label} كما تركته`}
+      body={state === 'failed' ? 'تعذّر إعادته الآن. جرّب من قائمة الدروس.'
+        : canHandBack(lesson, me) ? 'تابع من حيث توقفت. وإن لم يعد عندك وقت له، أعِده للمتاح ليتولّاه غيرك.' : step.body}
+      cta={step.cta}
+      cells={cells}
+      aside={canHandBack(lesson, me) && (
+        <Button variant="ghost" size="sm" onClick={handBack} loading={state === 'busy'} className="shrink-0">أعِده للمتاح</Button>
+      )} />
+  );
+}
+
+function ContributorNow({ me, firstDay, requests = [] }) {
   const now = useMyNow(me);
+  const away = useAway();
+  const [handedBack, setHandedBack] = useState(null);
   if (!now) return null;
-  const { items, step, progress, inReview } = now;
+  const { items, step, raw, progress } = now;
+  // Deliveries first (they wait on the member), then the lessons with the
+  // reviewer, then requests still open or taken.
+  const delivered = requests.filter((r) => r.status === 'delivered').map((r) => ({ cell: requestCell(r) }));
+  const pending = requests.filter((r) => r.status !== 'delivered').map((r) => ({ cell: requestCell(r) }));
+  const inReview = [...delivered, ...now.inReview, ...pending];
+
+  if (handedBack) {
+    return (
+      <NowFrame icon={Sparkles} kicker="أعدناه للمتاح" title={`${handedBack} صار متاحاً لغيرك`}
+        body="شكراً لما كتبت فيه، ويبقى اسمك في سجله. حين يعود عندك وقت، تجد هنا درساً تتولّاه." />
+    );
+  }
+
+  // Back after a week or more, with their own lesson waiting.
+  const mine = raw?.x.lesson;
+  if (away && !items.length && step && mine?.owner === me && !mine.unclaimed) {
+    // The scaffold's «الدرس 3» says nothing; its place in the unit does.
+    const label = SCAFFOLD_TITLE_RE.test(String(mine.title || '').trim())
+      ? `الدرس ${raw.x.n} من الوحدة ${raw.x.unitN}` : `«${mine.title}»`;
+    return <WelcomeBack step={step} lesson={mine} label={label} days={away} onHandedBack={setHandedBack} me={me} cells={inReview.slice(0, 3).map((x) => x.cell)} />;
+  }
 
   // Nothing came back and nothing is left to write.
   if (!items.length && !step) {
@@ -162,13 +243,13 @@ function ContributorNow({ me, firstDay }) {
 }
 
 // `inbox` is fetched by the page, which shares it with the team card.
-function LeadNow({ me, inbox, failed }) {
+function LeadNow({ me, inbox, failed, requests }) {
   const mine = useMyNow(me);
   const lessons = useDataStore(useShallow((s) => s.lessons));
 
   const queue = (inbox?.queue.lessons || []).filter((l) => !l.mine);
   // An empty queue (or a failed read) hands the card to their own work.
-  if (failed || (inbox && !queue.length)) return <ContributorNow me={me} />;
+  if (failed || (inbox && !queue.length)) return <ContributorNow me={me} requests={requests} />;
   if (!inbox) return <NowFrame icon={Eye} tone="info" kicker="الآن" title="جارٍ تحميل صندوق المراجعة…" />;
 
   const review = NAV_BY_ID.lead.href;
@@ -190,8 +271,8 @@ function LeadNow({ me, inbox, failed }) {
   );
 }
 
-export function NowCard({ me, firstDay, inbox = null, inboxFailed = false }) {
+export function NowCard({ me, firstDay, inbox = null, inboxFailed = false, requests = [] }) {
   const lead = useContext(ContributorContext)?.lead;
-  if (lead?.active && lead.canReview) return <LeadNow me={me} inbox={inbox} failed={inboxFailed} />;
-  return <ContributorNow me={me} firstDay={firstDay} />;
+  if (lead?.active && lead.canReview) return <LeadNow me={me} inbox={inbox} failed={inboxFailed} requests={requests || []} />;
+  return <ContributorNow me={me} firstDay={firstDay} requests={requests || []} />;
 }
