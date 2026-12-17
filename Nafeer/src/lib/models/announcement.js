@@ -25,7 +25,8 @@ const AnnouncementSchema = new mongoose.Schema(
     type: {
       type:    String,
       // 'welcome': a lead's note to one newcomer (api/lead/team, announce with `to`).
-      enum:    ['info', 'update', 'warning', 'milestone', 'welcome'],
+      // 'checkin': a lead asking after a quiet member (api/lead/team, checkin).
+      enum:    ['info', 'update', 'warning', 'milestone', 'welcome', 'checkin'],
       default: 'info',
     },
 
