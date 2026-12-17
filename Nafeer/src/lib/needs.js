@@ -458,3 +458,19 @@ export async function readBoard(user) {
     skills: user?.skills || [],
   };
 }
+
+/**
+ * What became of the member's own board requests, for «الآن» on their
+ * dashboard (read with /api/contributors/activity, no request of its own):
+ * open, taken (by whom), or delivered and waiting for them to look.
+ */
+export async function myRequests(userId, limit = 5) {
+  await connectDB();
+  const rows = await Need.find({ postedBy: userId, status: { $in: ['open', 'taken', 'delivered'] } })
+    .select('kind lessonId lessonTitle status takenName at takenAt deliveredAt')
+    .sort({ at: 1 }).limit(limit).lean();
+  return rows.map((n) => ({
+    id: String(n._id), kind: n.kind, lessonId: n.lessonId, lessonTitle: n.lessonTitle || '',
+    status: n.status, takenName: n.takenName || '', at: n.at, takenAt: n.takenAt, deliveredAt: n.deliveredAt,
+  }));
+}
