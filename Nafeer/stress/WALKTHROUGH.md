@@ -73,3 +73,15 @@ Each person and what they see:
 - A2: «عند المراجِع · أُرسل منذ 5 أيام» appears as a cell on the member's «الآن» card. It isn't counted in the sidebar badge.
 - A3: «بعدها» prefers a started draft of the member's own, even one this browser never opened, and names lessons by their title. The returning-member welcome is still open.
 - A6, A7: the digest greets once, the verbs agree with the count, and it adds «أُرسل/أقدمها منذ N أيام» from two days on.
+
+## Fixed 2026-12-17, second round (uncommitted)
+
+- A4: the «مدّيت إيدك» note shows only in the first 7 days after joining (`joinedAt` comes from the editor layout's read).
+- A5: «الجدد ومرافقوهم» lists only people who joined in the last 30 days or still have a buddy, and never someone paused.
+- A9: the founder overview reads «8 أمور تنتظر قرارك» and «متقدم واحد أجاب عن المقابلة».
+- Returning member: after 7 or more days away, «الآن» shows «أهلاً بعودتك · غبت 12 يوماً — الدرس 3 من الوحدة 2 كما تركته», with «أعِده للمتاح» and a thank-you once it's handed back.
+- M1: a lead, or a member with an approved lesson, is asked once: «تحب ترافق عضواً جديداً…؟». Yes turns on «أرحّب بالجدد»; either answer stops the question coming back (`buddy.askedAt`). The newcomer's «لا أحد متاح الآن» line is gone. The buddy card appears only once someone is matched.
+- M2: «اطمئن عليه» appears on a quiet member's row on the lead's dashboard and in the team page menu. The note («سؤال عن حالك») lands on the member's dashboard and in their email, at most once a week per member from any lead. The default text offers «أعِده للمتاح» rather than pressing. Releasing the lesson stays with the member: there is no lead-side "release".
+- M3: «جديد · انضم اليوم» with «رحّب به/بها» now depends on the join date (under 7 days), not on whether the person was ever active. Before, opening the editor once hid it.
+- M4: the founder overview has a «الناس» card: reviews waiting 2 days or more (per subject, oldest first), newcomers with no buddy, and board requests nobody has taken in 7 days. It appears only when one of these is true.
+- M5: the requester's «الآن» card shows each of their board requests: «طلبك على اللوحة · مفتوح منذ 9 أيام», «طلبك عند لينا», or «سلّمك لينا ما طلبت · راجعه». The data comes with the dashboard's existing request.
