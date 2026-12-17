@@ -16,19 +16,28 @@ import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 // away mode gets nothing. Everything else lives in the editor's inbox.
 
 const lessons    = (n) => arCount(n, { one: 'درس واحد', two: 'درسان', few: 'دروس', many: 'درساً' });
-const applicants = (n) => arCount(n, { one: 'متقدم واحد', two: 'متقدمان', few: 'متقدمين', many: 'متقدماً' });
+// The verb agrees with the count: «متقدم واحد أجاب»، «متقدمان أجابا»، «3 متقدمين أجابوا».
+const applicantsLine = (n) => (n === 1 ? 'متقدم واحد أجاب عن المقابلة ولم يُقرَّر فيه بعد.'
+  : n === 2 ? 'متقدمان أجابا عن المقابلة ولم يُقرَّر فيهما بعد.'
+  : `${arCount(n, { one: 'متقدم واحد', two: 'متقدمان', few: 'متقدمين', many: 'متقدماً' })} أجابوا عن المقابلة ولم يُقرَّر فيهم بعد.`);
+const days = (n) => arCount(n, { one: 'يوم', two: 'يومين', few: 'أيام', many: 'يوماً' });
+const DAY_MS = 86_400_000;
+/** From two days on, the digest says how long the oldest lesson has waited. */
+export const WAIT_SHOWN_DAYS = 2;
 
 /** The email for one lead, or null when nothing waits. Pure. */
-export function buildLeadDigest({ name, subjectId, review = 0, applicants: waiting = 0, heldRelease = null }) {
+export function buildLeadDigest({ subjectId, review = 0, oldestAt = null, applicants: waiting = 0, heldRelease = null, now = new Date() }) {
   const lines = [];
-  if (review) lines.push(`• ${lessons(review)} بانتظار مراجعتك.`);
-  if (waiting) lines.push(`• ${applicants(waiting)} أجابوا عن المقابلة ولم يُقرَّر فيهم.`);
+  const waited = oldestAt ? Math.floor((now - new Date(oldestAt)) / DAY_MS) : 0;
+  if (review) lines.push(`• ${lessons(review)} بانتظار مراجعتك${waited >= WAIT_SHOWN_DAYS ? `، ${review > 1 ? 'أقدمها' : 'أُرسل'} منذ ${days(waited)}` : ''}.`);
+  if (waiting) lines.push(`• ${applicantsLine(waiting)}`);
   if (heldRelease) lines.push('• إصدار المادة محجوز وسيُنشر قريباً.');
   if (!lines.length) return null;
   const subject = SUBJECTS_BY_ID[subjectId]?.nameAr || subjectId;
   return {
     subject: `${subject}: ما ينتظرك اليوم`,
-    message: [`صباح الخير ${name || ''}،`.trim(), `في ${subject}:`, ...lines, '', `صندوقك: ${appUrl('/editor/lead')}`].join('\n'),
+    // The notice template already greets by name (lib/email/notify.js).
+    message: [`في ${subject}:`, ...lines, '', `صندوقك: ${appUrl('/editor/lead')}`].join('\n'),
   };
 }
 
@@ -44,8 +53,9 @@ export async function sendLeadDigests(now = new Date()) {
   // Per subject, not per lead: co-leads share the counts.
   const subjects = [...new Set(leads.map((l) => l.subject))];
   const perSubject = Object.fromEntries(await Promise.all(subjects.map(async (s) => {
-    const [review, waiting, held] = await Promise.all([
+    const [review, oldest, waiting, held] = await Promise.all([
       Lesson.countDocuments({ subjectId: s, status: 'review' }),
+      Lesson.findOne({ subjectId: s, status: 'review' }).sort({ 'reviewState.submittedAt': 1 }).select('reviewState.submittedAt').lean(),
       Contributor.countDocuments({
         status: 'pending', 'subjectsOfInterest.0': s,
         $or: [{ dynamicAnswersSubmittedAt: { $ne: null } }, { 'interviewAnswers.submittedAt': { $ne: null } }],
@@ -53,7 +63,7 @@ export async function sendLeadDigests(now = new Date()) {
       }),
       Release.exists({ subjectId: s, status: 'held' }),
     ]);
-    return [s, { review, waiting, held: !!held }];
+    return [s, { review, oldestAt: oldest?.reviewState?.submittedAt || null, waiting, held: !!held }];
   })));
 
   let sent = 0;
@@ -61,7 +71,7 @@ export async function sendLeadDigests(now = new Date()) {
     const p = perSubject[l.subject];
     const digest = buildLeadDigest({
       name: l.name, subjectId: l.subject,
-      review: l.lead.canReview ? p.review : 0,
+      review: l.lead.canReview ? p.review : 0, oldestAt: p.oldestAt, now,
       applicants: l.lead.canDecideApplicants ? p.waiting : 0,
       heldRelease: l.lead.canPublish && p.held,
     });
