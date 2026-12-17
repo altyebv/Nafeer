@@ -1,4 +1,5 @@
-import { requireContributor, ok, err } from '@/lib/api/guard';
+import { getCurrentUser } from '@/lib/auth';
+import { err } from '@/lib/api/guard';
 import { openInbox } from '@/lib/notify';
 
 // ─── GET /api/notifications (docs/notifications.md N1) ────────────────────────
@@ -9,15 +10,16 @@ import { openInbox } from '@/lib/notify';
 // It writes (notifSeenAt) on a GET on purpose: opening is the reading, and a
 // second request to say "I read it" would double the cost.
 //
-// The founder signed in as admin has no inbox: an empty one.
+// The member's own session, like the editor layout that shows the dot: a
+// founder signed in as admin too still opens their member inbox (the admin
+// session has none). getCurrentUser refuses an ended session (sessionVersion).
 export async function GET() {
   try {
-    const user = await requireContributor();
-    if (user.role === 'admin') return ok({ items: [], seenAt: null });
+    const user = await getCurrentUser();
+    if (!user?.id) return err('سجّل الدخول', 401);
     const inbox = await openInbox(user.id);
     return Response.json({ ok: true, data: inbox }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
-    if (e instanceof Response) return e;
     console.error('[GET /api/notifications]', e);
     return err('خطأ في الخادم', 500);
   }
