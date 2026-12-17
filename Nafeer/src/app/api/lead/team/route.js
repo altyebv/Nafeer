@@ -11,6 +11,7 @@ import { AuditError, recordAudit, validateAudit } from '@/lib/audit';
 import { setBuddy, teamBuddies } from '@/lib/buddy';
 import { sendNotice } from '@/lib/email/notify';
 import { appUrl } from '@/lib/appUrl';
+import { notify } from '@/lib/notify';
 
 // ─── /api/lead/team (docs/team-leads.md L2) ───────────────────────────────────
 //   GET  ?subjectId=   → the team page (lib/api/leadTeam.js); subjectId only
@@ -156,6 +157,11 @@ const ACTIONS = {
         targetContributorIds: [to._id],
         leadAuthorId: actor.kind === 'lead' ? String(user.id) : null,
       }).catch((e) => console.warn('[assign notice failed]', e.message)),
+      // And in their inbox (docs/notifications.md).
+      to && notify([to._id], {
+        kind: 'lesson.assigned', title: `أُسند إليك «${lesson.title}»`, body: `من ${actor.name}.`,
+        link: `/editor/lessons/${encodeURIComponent(lesson.contentId)}`, ref: lesson.contentId, actorName: actor.name,
+      }, { skip: user.id }),
     ]));
     return ok({ contentId: lesson.contentId, ownerId: to ? String(to._id) : null });
   },
@@ -187,6 +193,10 @@ const ACTIONS = {
       leadAuthorId: String(user.id),
     });
     if (community) after(() => markCommunityStale());
+    // A welcome is also kept in the newcomer's inbox (docs/notifications.md).
+    if (to) after(() => notify([to._id], {
+      kind: 'welcome', title: title || `رسالة ترحيب من ${actor.name}`, body: text, link: '/editor', actorName: actor.name,
+    }, { skip: user.id }));
     after(() => recordAudit(actor, {
       action: to ? 'team.welcome' : 'team.announce', subjectId,
       target: to ? { kind: 'contributor', id: to._id, label: to.name } : { kind: 'announcement', id: a._id, label: title },
@@ -215,6 +225,7 @@ const ACTIONS = {
       targetContributorIds: [to._id], leadAuthorId: String(user.id),
     });
     after(() => Promise.all([
+      notify([to._id], { kind: 'checkin', title: `${actor.name}: ${title}`, body: text, link: '/editor', actorName: actor.name }),
       to.email && sendNotice({
         to: to.email, name: to.name, subject: `${actor.name}: ${title}`,
         message: [text, '', `لوحتك على نفير: ${appUrl('/editor')}`].join('\n'),
