@@ -4,7 +4,7 @@ import { newToken, onboardingLink, ONBOARDING_DAYS, ONBOARDING_PERIOD } from '@/
 import { startOnboardingClock } from '@/lib/linkClock';
 import { sendEmail } from '@/lib/email/emailService';
 import { SUBJECT_IDS } from '@/shared/curriculum';
-import { cleanSkills } from '@/shared/skills';
+import { SKILL_LABEL, cleanSkills } from '@/shared/skills';
 
 // ─── A direct invitation ──────────────────────────────────────────────────────
 // No application, no interview: the person is approved now and gets an
@@ -68,7 +68,11 @@ export async function inviteContributor({ name, email, subject = '', skills = []
     const result = await sendEmail({
       to: email,
       template: 'onboarding_invite',
-      data: { name, link, expiresIn: ONBOARDING_PERIOD, isDirectInvite: true, body: emailBody || undefined, invitedBy: invitedBy || undefined },
+      data: {
+        name, link, expiresIn: ONBOARDING_PERIOD, isDirectInvite: true, body: emailBody || undefined, invitedBy: invitedBy || undefined,
+        // Named in a specialist's invite: «برمجة، رسم وتصميم».
+        skills: !subject && skills.length ? skills.map((s) => SKILL_LABEL[s] || s).join('، ') : undefined,
+      },
       subject: emailSubject || undefined,
     });
     emailResult = { ok: result.ok, to: email, error: result.error || null };
