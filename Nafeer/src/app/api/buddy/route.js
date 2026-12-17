@@ -5,6 +5,7 @@ import { readBody } from '@/lib/limits';
 // ─── /api/buddy (docs/together.md C6) ─────────────────────────────────────────
 //   POST { action: 'end', pairId }          either of them ends the pairing
 //   POST { action: 'invite-done', pairId }  the newcomer puts the invitation away
+//   POST { action: 'welcome' | 'not-now' }  the answer to «تحب ترحّب بالجدد؟»
 // What the dashboard shows comes with /api/contributors/activity.
 
 export async function POST(request) {
