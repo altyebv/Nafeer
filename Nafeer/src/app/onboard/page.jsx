@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button, Field, Input, Textarea, cx } from '@/components/ui';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
+import { SKILL_LABEL } from '@/shared/skills';
 import { SITE_URL } from '@/lib/seo';
 import { AvatarPicker } from '@/components/profile/AvatarPicker';
 import NafeerPrivacyLink from '@/components/NafeerPrivacyLink';
@@ -83,6 +84,9 @@ function Onboard() {
   const subjectId = info?.subject || form.subject || (info?.subjectsOfInterest?.length === 1 ? info.subjectsOfInterest[0] : '');
   const subjectName = SUBJECTS_BY_ID[subjectId]?.nameAr;
   const first = info?.name?.split(' ')[0];
+  // A specialist has skills and no subject: the board is their way in.
+  const specialist = !!info && !subjectId && !info.needsSubjectChoice && (info.skills || []).length > 0;
+  const skillNames = (info?.skills || []).map((s) => SKILL_LABEL[s] || s).join('، ');
 
   return (
     <div className="min-h-screen bg-page text-fg font-ui" dir="rtl">
@@ -101,8 +105,11 @@ function Onboard() {
         {info && (
           <>
             <div className="flex flex-col gap-1.5">
-              <span className="t-label text-success">✓ قُبل طلبك{subjectName ? ` · ${subjectName}` : ''}</span>
-              <h1 className="t-h1 text-fg-strong">أهلاً بك يا {first}. دقيقة واحدة، ثم درسك الأول.</h1>
+              <span className="t-label text-success">
+                {info.applied ? '✓ قُبل طلبك' : '✓ دُعيت للانضمام'}
+                {specialist ? ` · ${skillNames}` : subjectName ? ` · ${subjectName}` : ''}
+              </span>
+              <h1 className="t-h1 text-fg-strong">أهلاً بك يا {first}. دقيقة واحدة، ثم {specialist ? 'اللوحة.' : 'درسك الأول.'}</h1>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-8 items-start">
@@ -150,6 +157,22 @@ function Onboard() {
                 <p className="t-caption text-fg-muted"><NafeerPrivacyLink /></p>
               </form>
 
+              {specialist ? (
+              <aside className="flex flex-col gap-3">
+                <span className="t-caption text-fg-subtle">ما ينتظرك</span>
+                <div className="flex flex-col gap-2 p-5 rounded-card bg-raised border border-line-accent">
+                  <span className="t-caption text-fg-subtle">اللوحة · لكل الفرق</span>
+                  <strong className="t-title text-fg-strong">تساعد حيث تُطلب مهارتك</strong>
+                  <span className="t-label font-normal leading-relaxed text-fg-muted">لا مادة لك: الفرق تطلب ما تحتاجه على اللوحة، وتأخذ منه ما يناسبك.</span>
+                </div>
+                <div className="flex flex-col gap-2 p-4 rounded-card border border-line">
+                  <strong className="t-label text-fg-strong">ثلاث خطوات</strong>
+                  {['«تناسب مهاراتك» في صفحتك الرئيسية تجمع الطلبات التي تخصك.', '«آخذه» يجعل الطلب معك، فتجده في «معي» على اللوحة.', 'سلّمه، فيراجعه قائد الفريق، ويُذكر اسمك على الدرس.'].map((t, i) => (
+                    <span key={i} className="flex gap-2 t-label font-normal leading-relaxed text-fg-muted"><span className="text-fg-accent">{i + 1}</span>{t}</span>
+                  ))}
+                </div>
+              </aside>
+              ) : (
               <aside className="flex flex-col gap-3">
                 <span className="t-caption text-fg-subtle">ما ينتظرك</span>
                 <div className="flex flex-col gap-2 p-5 rounded-card bg-raised border border-line-accent">
@@ -164,6 +187,7 @@ function Onboard() {
                   ))}
                 </div>
               </aside>
+              )}
             </div>
           </>
         )}
