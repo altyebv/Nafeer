@@ -96,6 +96,9 @@ const LessonSchema = new mongoose.Schema(
       round:          { type: Number,  default: 0 },
       returnedAt:     { type: Date,    default: null },
       returnedByName: { type: String,  default: '' },
+      // The author's first touch after the return (lib/lessonAccess.js
+      // markAnswered), for the founder's return-to-edit number.
+      answeredAt:     { type: Date,    default: null },
       submittedAt:    { type: Date,    default: null },
     },
 
