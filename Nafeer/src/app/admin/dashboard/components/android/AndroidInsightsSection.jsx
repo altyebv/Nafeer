@@ -269,18 +269,44 @@ function SurveysTab() {
           survey={survey}
           isExpanded={expanded === survey.id}
           onToggle={() => setExpanded(expanded === survey.id ? null : survey.id)}
+          onChanged={load}
         />
       ))}
     </div>
   );
 }
 
-function SurveyInsightCard({ survey, isExpanded, onToggle }) {
+function SurveyInsightCard({ survey, isExpanded, onToggle, onChanged }) {
   const [respData, setRespData] = useState(null);
   const [respLoading, setRespLoading] = useState(false);
   const [respError,   setRespError]   = useState(null);
 
   const expired = survey.expiresAt && new Date(survey.expiresAt) < new Date();
+  const [acting, setActing] = useState(null); // 'end' | 'delete' while a request runs
+  const [actError, setActError] = useState(null);
+
+  // Ending sets the expiry to now: the app stops showing it, and its responses stay.
+  // Deleting removes the survey itself; the responses already sent are kept.
+  const act = async (kind) => {
+    const sure = kind === 'end'
+      ? window.confirm(`إنهاء «${survey.title}»؟ لن يظهر للطلاب بعد الآن، وتبقى ردوده.`)
+      : window.confirm(`حذف «${survey.title}» نهائياً؟ لا يمكن التراجع عن الحذف.`);
+    if (!sure) return;
+    setActing(kind);
+    setActError(null);
+    try {
+      const res = await fetch(`/api/admin/comms/surveys/${survey.id}`, kind === 'end'
+        ? { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresAt: Date.now() }) }
+        : { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'تعذّر الطلب');
+      onChanged?.();
+    } catch (e) {
+      setActError(e.message);
+    } finally {
+      setActing(null);
+    }
+  };
 
   // Load responses when expanded
   useEffect(() => {
@@ -345,6 +371,26 @@ function SurveyInsightCard({ survey, isExpanded, onToggle }) {
       {/* Expanded panel — responses breakdown */}
       {isExpanded && (
         <div className="border-t border-ink-700/40 px-5 py-4 space-y-4">
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {!expired && (
+              <button
+                onClick={() => act('end')}
+                disabled={acting != null}
+                className="text-xs font-arabic px-3 py-1.5 rounded-lg border border-amber-500/40 text-amber-300 hover:bg-amber-500/10 disabled:opacity-50"
+              >
+                {acting === 'end' ? 'جارٍ الإنهاء…' : 'إنهاء الاستطلاع'}
+              </button>
+            )}
+            <button
+              onClick={() => act('delete')}
+              disabled={acting != null}
+              className="text-xs font-arabic px-3 py-1.5 rounded-lg border border-red-500/40 text-red-300 hover:bg-red-500/10 disabled:opacity-50"
+            >
+              {acting === 'delete' ? 'جارٍ الحذف…' : 'حذف'}
+            </button>
+            {actError && <span className="text-xs font-arabic text-red-300">{actError}</span>}
+          </div>
 
           {respLoading && (
             <div className="flex items-center gap-2 text-xs font-mono text-ink-600">
