@@ -1,6 +1,7 @@
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { STRING_POOLS_COLLECTION, STRING_POOLS_DOC } from '@/shared/stringPools';
+import { DEFAULT_FLAGS } from '@/shared/featureFlags';
 
 // ─── Firebase Admin singleton ─────────────────────────────────────────────────
 // Safe to call multiple times — getApps() guards against double-init in
@@ -32,15 +33,6 @@ export function getAdminFirestore() {
 const COLLECTION = 'content_config';
 const DOC        = 'manifest';
 
-/** What the app assumes for a flag the manifest does not store. */
-export const DEFAULT_FLAGS = {
-  feedEnabled:        true,
-  examModeEnabled:    true,
-  hotspotEnabled:     false,
-  announcementBanner: null,
-  visibleSubjectIds:  [],
-  newHomeEnabled:     true,
-};
 
 /** Fetch manifest doc. Returns null if it doesn't exist yet. */
 export async function getManifest() {
