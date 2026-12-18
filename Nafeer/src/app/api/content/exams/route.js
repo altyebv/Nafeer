@@ -32,7 +32,8 @@ export async function POST(request) {
     const actorId = user.role === 'admin' ? await ensureSystemSeedContributor() : user.id;
 
     const exam = await createExam(
-      { ...body, contentId: body.contentId || generateId('exam') },
+      // An admin's exam is approved, as an admin's question is.
+      { ...body, contentId: body.contentId || generateId('exam'), status: user.role === 'admin' ? 'approved' : undefined },
       actorId
     );
 
