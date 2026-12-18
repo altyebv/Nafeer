@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({ lesson: null, people: [], mails: [] }));
 vi.mock('@/lib/db', () => ({ connectDB: vi.fn(async () => {}) }));
 vi.mock('@/lib/email/emailService', () => ({ sendEmail: vi.fn(async (m) => { state.mails.push(m); return { ok: true }; }) }));
 vi.mock('@/lib/models/Lesson', () => ({ Lesson: { findOne: () => ({ lean: async () => state.lesson }) } }));
+vi.mock('@/lib/models/Notification', () => ({ Notification: { updateMany: vi.fn(async () => ({})) } }));
 vi.mock('@/lib/models/Contributor', () => ({ Contributor: { find: () => ({ lean: async () => state.people }) } }));
 
 const { notifyLessonReviewed } = await import('@/lib/reviewNotify');
@@ -39,6 +40,6 @@ describe('lesson_reviewed template', () => {
     expect(approved.subject).toBe('اعتُمد درسك «قراءة الصور الجوية»');
     const returned = renderTemplate('lesson_reviewed', { title: 'قراءة الصور الجوية', outcome: 'returned', comments: 2, link: 'https://x/l' });
     expect(returned.subject).toContain('بملاحظات');
-    expect(returned.text).toContain('2 ملاحظة');
+    expect(returned.text).toContain('وترك ملاحظتين،');
   });
 });
