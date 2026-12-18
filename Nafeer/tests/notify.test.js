@@ -31,6 +31,7 @@ vi.mock('@/lib/models/Notification', () => ({
       return {};
     }),
     find: () => ({ sort: () => ({ limit: () => ({ select: () => lean(db.rows) }) }) }),
+    updateMany: vi.fn(async (q, u) => { db.settled = { q, u }; }),
   },
 }));
 
@@ -160,6 +161,15 @@ describe('review notifications', () => {
     expect(db.mails).toHaveLength(1);
   });
 
+  it('a decided lesson stops asking the other leads to review it', async () => {
+    db.lesson = { title: 'الخرائط', ownerId: A };
+    db.people = [{ _id: A, name: 'منى' }];
+    await notifyLessonReviewed('GEO_U1_L1', 'approved', { by: 'خالد' });
+    expect(db.settled.q).toEqual({ kind: 'review.requested', ref: 'GEO_U1_L1' });
+    expect(db.settled.u.$set).toEqual({ title: 'اعتُمد «الخرائط»', body: 'بمراجعة خالد.' });
+    expect(db.settled.u.$set.at).toBeUndefined();
+  });
+
   it('reaches the inbox even with no email address', async () => {
     db.lesson = { title: 'الخرائط', ownerId: A };
     db.people = [{ _id: A, name: 'منى' }];
@@ -169,7 +179,7 @@ describe('review notifications', () => {
   });
 
   it('counts notes in proper Arabic', () => {
-    expect([1, 2, 3, 10, 11].map(notesCount)).toEqual(['ملاحظة واحدة', 'ملاحظتان', '3 ملاحظات', '10 ملاحظات', '11 ملاحظة']);
+    expect([1, 2, 3, 10, 11].map(notesCount)).toEqual(['ملاحظة واحدة', 'ملاحظتين', '3 ملاحظات', '10 ملاحظات', '11 ملاحظة']);
   });
 
   it('a lesson sent for review reaches its leads, not the lead who sent it', async () => {
@@ -180,7 +190,7 @@ describe('review notifications', () => {
     db.people = [{ _id: A }];
     await notifyReviewRequested({ contentId: 'GEO_U1_L1', subjectId: 'GEO', title: 'الخرائط', reviewState: { round: 1 } }, { id: B, name: 'عمر' });
     expect(db.query._id.$in).toEqual([A]);
-    expect(db.writes[0].updateOne.update.$set).toMatchObject({ title: '«الخرائط» عاد بعد التعديل', link: '/editor/lead' });
+    expect(db.writes[0].updateOne.update.$set).toMatchObject({ title: '«الخرائط» عاد بعد التعديل', link: '/editor/lead?c=GEO_U1_L1' });
   });
 
   it('a question from the reviewer, and the author’s reply, reach the other side', async () => {
