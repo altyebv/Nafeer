@@ -377,7 +377,7 @@ function SurveyInsightCard({ survey, isExpanded, onToggle, onChanged }) {
               <button
                 onClick={() => act('end')}
                 disabled={acting != null}
-                className="text-xs font-arabic px-3 py-1.5 rounded-lg border border-amber-500/40 text-amber-300 hover:bg-amber-500/10 disabled:opacity-50"
+                className="text-xs font-arabic px-3 py-1.5 rounded-lg border border-warn-border text-warn hover:bg-warn-surface disabled:opacity-50"
               >
                 {acting === 'end' ? 'جارٍ الإنهاء…' : 'إنهاء الاستطلاع'}
               </button>
@@ -385,11 +385,11 @@ function SurveyInsightCard({ survey, isExpanded, onToggle, onChanged }) {
             <button
               onClick={() => act('delete')}
               disabled={acting != null}
-              className="text-xs font-arabic px-3 py-1.5 rounded-lg border border-red-500/40 text-red-300 hover:bg-red-500/10 disabled:opacity-50"
+              className="text-xs font-arabic px-3 py-1.5 rounded-lg border border-danger-border text-danger hover:bg-danger-surface disabled:opacity-50"
             >
               {acting === 'delete' ? 'جارٍ الحذف…' : 'حذف'}
             </button>
-            {actError && <span className="text-xs font-arabic text-red-300">{actError}</span>}
+            {actError && <span className="text-xs font-arabic text-danger">{actError}</span>}
           </div>
 
           {respLoading && (
