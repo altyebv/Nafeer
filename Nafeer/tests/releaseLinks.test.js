@@ -33,8 +33,20 @@ describe('closeReferences', () => {
     expect(out.sections[0].conceptIds).toEqual(['C']);
     expect(out.blocks[0].conceptRef).toBeNull();
     expect(out.concepts[0].tagIds).toEqual(['T']);
-    expect(out.questions[0]).toMatchObject({ lessonContentId: null, sectionContentId: null, unitContentId: 'U', conceptIds: ['C'] });
     expect(out.exams[0].questionContentIds).toEqual(['Q']);
+  });
+
+  it('keeps a pool question\'s lesson links as written, its concepts closed', () => {
+    // The app holds unit, lesson and section as soft links (lib/publishPool.js).
+    expect(out.questions[0]).toMatchObject({ lessonContentId: 'L_draft', sectionContentId: 'S_draft', unitContentId: 'U', conceptIds: ['C'] });
+  });
+
+  it('still closes a checkpoint\'s links', () => {
+    const cp = closeReferences({
+      ...content(),
+      questions: [doc('Q_cp', { status: 'approved', type: 'MCQ', isCheckpoint: true, lessonContentId: 'L_draft', unitContentId: 'U' })],
+    }).questions[0];
+    expect(cp).toMatchObject({ lessonContentId: null, unitContentId: 'U' });
   });
 
   it('holds back what cannot do without its target', () => {
