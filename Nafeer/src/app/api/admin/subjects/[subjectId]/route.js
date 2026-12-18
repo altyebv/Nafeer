@@ -11,7 +11,7 @@ import { FeedItem }        from '@/lib/models/FeedItem';
 import { Concept }         from '@/lib/models/Concept';
 import { Media }           from '@/lib/models/Media';
 import { Contributor }     from '@/lib/models/Contributor';
-import { getManifest, updateFeatureFlags } from '@/lib/FirebaseAdmin';
+import { getManifest, setSubjectEnabled } from '@/lib/FirebaseAdmin';
 import { SUBJECTS_BY_ID, getMathNotation, MATH_NOTATION } from '@/shared/curriculum';
 import { REAL_PEOPLE } from '@/lib/SeedActor';
 import { openSubject } from '@/lib/api/subject';
@@ -88,7 +88,6 @@ export async function GET(_request, { params }) {
     for (const l of lessons) (byUnit[l.unitContentId] ??= []).push(lessonRow(l));
 
     const entry = (manifest?.subjects || []).find((s) => s.id === subjectId) || null;
-    const visibleIds = manifest?.featureFlags?.visibleSubjectIds || [];
     const status = { draft: 0, review: 0, approved: 0, archived: 0 };
     for (const l of lessons) status[l.status || 'draft'] = (status[l.status || 'draft'] || 0) + 1;
 
@@ -112,8 +111,8 @@ export async function GET(_request, { params }) {
           publishedLessons: entry?.approvedLessonsCount ?? null,
         } : null,
         settings: {
-          // null = unknown (Firebase not configured); [] means every subject shows.
-          visible: appData ? (visibleIds.length === 0 || visibleIds.includes(subjectId)) : null,
+          // null = unknown (Firebase not configured) or not published yet.
+          visible: appData && entry ? entry.enabled !== false : null,
           mathNotation: getMathNotation(subject || subjectId),
         },
         appData,
@@ -147,7 +146,7 @@ export async function POST(_request, { params }) {
 // ─── PATCH /api/admin/subjects/[subjectId] ────────────────────────────────────
 // Body: { visible?: boolean, mathNotation?: 'ARABIC' | 'LATIN' }
 //
-// `visible` edits featureFlags.visibleSubjectIds, where [] means "all shown".
+// `visible` switches the subject's manifest entry on or off; the app does not sync one switched off.
 // Hiding one subject from an empty list therefore lists every other one.
 export async function PATCH(request, { params }) {
   const authErr = await verifyAdminAuth();
@@ -175,21 +174,11 @@ export async function PATCH(request, { params }) {
       if (typeof body.visible !== 'boolean') {
         return NextResponse.json({ ok: false, error: 'visible must be a boolean' }, { status: 400 });
       }
-      const { manifest, appData } = await readManifest();
+      const { appData } = await readManifest();
       if (!appData) return NextResponse.json({ ok: false, error: 'Firebase غير مهيّأ' }, { status: 503 });
-
-      const flags = manifest?.featureFlags || {};
-      const current = flags.visibleSubjectIds || [];
-      const all = (manifest?.subjects || []).map((s) => s.id);
-      let next;
-      if (body.visible) {
-        next = current.length === 0 ? [] : [...new Set([...current, subjectId])];
-        // Every published subject listed again → back to the "all" shorthand.
-        if (next.length && all.length && all.every((id) => next.includes(id))) next = [];
-      } else {
-        next = (current.length === 0 ? all : current).filter((id) => id !== subjectId);
+      if (!(await setSubjectEnabled(subjectId, body.visible))) {
+        return NextResponse.json({ ok: false, error: 'المادة لم تُنشر بعد' }, { status: 409 });
       }
-      await updateFeatureFlags({ ...flags, visibleSubjectIds: next });
       result.visible = body.visible;
     }
 
