@@ -106,10 +106,28 @@ export async function assertCanEditLessons(user, lessonIds, now = new Date()) {
     return Lesson.find({ contentId: { $in: ids }, status: 'review' }).select('contentId status').lean();
   }
   const lessons = await Lesson.find({ contentId: { $in: ids } })
-    .select('contentId subjectId title status createdBy ownerId intervention').lean();
+    .select('contentId subjectId title status createdBy ownerId intervention reviewState.returned reviewState.answeredAt').lean();
   const denied = lessons.find((l) => !lessonAccess(l, user, now).canEdit);
   if (denied) throw notOwner(denied.title);
+  await markAnswered(lessons, user, now);
   return lessons;
+}
+
+/**
+ * The author's first touch of a returned lesson (docs/notifications.md N3):
+ * stamps reviewState.answeredAt once, for the founder's return-to-edit number
+ * (lib/returnSignal.js). Only the owner counts, and an already stamped return
+ * costs nothing: the fields come with the read above.
+ */
+async function markAnswered(lessons, user, now) {
+  const me = idOf(user?.id);
+  const fresh = lessons.filter((l) => l.reviewState?.returned && !l.reviewState?.answeredAt && me && lessonOwnerId(l) === me);
+  if (!fresh.length) return;
+  await Lesson.updateMany(
+    { contentId: { $in: fresh.map((l) => l.contentId) }, 'reviewState.returned': true, 'reviewState.answeredAt': null },
+    { $set: { 'reviewState.answeredAt': now } },
+    { timestamps: false },
+  );
 }
 
 /** Claimed lessons a member may hold before writing any of them. */
