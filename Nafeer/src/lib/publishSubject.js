@@ -175,18 +175,7 @@ async function runPublish({ subjectId, mode = 'delta', bump = null, dryRun = fal
     const lessonsByUnit     = indexBy(lessons,  'unitContentId');
 
     // ── Subject
-    const subjectExport = {
-      id:       subject.subjectId,
-      nameAr:   subject.nameAr,
-      nameEn:   subject.nameEn   || null,
-      path:     getSubjectPath(subject),
-      isMajor:  subject.isMajor  || false,
-      order:    subject.order    || 0,
-      colorHex: subject.colorHex || null,
-      iconRes:  subject.iconUrl  || null,
-      // The app typesets this subject's formulas in this notation.
-      mathNotation: getMathNotation(subject),
-    };
+    const subjectExport = subjectExportOf(subject);
 
     // ── Tags
     const tagsExport = tags.map((t) => ({
@@ -275,51 +264,10 @@ async function runPublish({ subjectId, mode = 'delta', bump = null, dryRun = fal
       && questionGoesToApp(q)
     ));
 
-    const questionsExport = scopedQuestions.map((q) => questionForApp(q, {
-      id:               q.contentId,
-      type:             q.type,
-      textAr:           q.textAr,
-      textEn:           q.textEn           || null,
-      correctAnswer:    q.correctAnswer,
-      options:          coerceMixedToString(q.options),
-      explanation:      q.explanation      || null,
-      mistakeNote:      q.mistakeNote      || null,
-      optionNotes:      q.optionNotes?.some(Boolean) ? q.optionNotes : null,
-      acceptedAnswers:  q.acceptedAnswers  || [],
-      imageUrl:         q.imageUrl         || null,
-      tableData:        coerceMixedToString(q.tableData),
-      difficulty:       q.difficulty       || 1,
-      points:           q.points           || 1,
-      estimatedSeconds: q.estimatedSeconds || 60,
-      cognitiveLevel:   q.cognitiveLevel   || 'RECALL',
-      source:           q.source           || 'ORIGINAL',
-      sourceExamId:     q.sourceExamContentId || null,
-      sourceDetails:    q.sourceDetails    || null,
-      sourceYear:       q.sourceYear       || null,
-      feedEligible:     q.feedEligible     || false,
-      unitId:           q.unitContentId    || null,
-      lessonId:         q.lessonContentId  || null,
-      sectionId:        q.sectionContentId || null,
-      isCheckpoint:     q.isCheckpoint     || false,
-      conceptIds:       q.conceptIds       || [],
-      markers:          q.markers          || [],
-    }));
+    const questionsExport = scopedQuestions.map(questionExport);
 
     // ── Exams
-    const examsExport = exams.map((e) => ({
-      id:           e.contentId,
-      titleAr:      e.titleAr,
-      titleEn:      e.titleEn      || null,
-      source:       e.source,
-      year:         e.year         || null,
-      schoolName:   e.schoolName   || null,
-      duration:     e.duration     || null,
-      totalPoints:  e.totalPoints  || null,
-      description:  e.description  || null,
-      examType:     e.examType     || null,
-      questionIds:  e.questionContentIds || [],
-      sectionsJson: coerceMixedToString(e.sectionsJson),
-    }));
+    const examsExport = exams.map(examExport);
 
     // ── Feed items
     const feedItemsExport = feedItems.map((item) => ({
@@ -629,6 +577,73 @@ async function handleFullPublish({
   });
 }
 
+/** The subject as the app takes it (also lib/publishPool.js). */
+export function subjectExportOf(subject) {
+  return {
+    id:       subject.subjectId,
+    nameAr:   subject.nameAr,
+    nameEn:   subject.nameEn   || null,
+    path:     getSubjectPath(subject),
+    isMajor:  subject.isMajor  || false,
+    order:    subject.order    || 0,
+    colorHex: subject.colorHex || null,
+    iconRes:  subject.iconUrl  || null,
+    // The app typesets this subject's formulas in this notation.
+    mathNotation: getMathNotation(subject),
+  };
+}
+
+/** A question as the app takes it (also lib/publishPool.js). */
+export function questionExport(q) {
+  return questionForApp(q, {
+    id:               q.contentId,
+    type:             q.type,
+    textAr:           q.textAr,
+    textEn:           q.textEn           || null,
+    correctAnswer:    q.correctAnswer,
+    options:          coerceMixedToString(q.options),
+    explanation:      q.explanation      || null,
+    mistakeNote:      q.mistakeNote      || null,
+    optionNotes:      q.optionNotes?.some(Boolean) ? q.optionNotes : null,
+    acceptedAnswers:  q.acceptedAnswers  || [],
+    imageUrl:         q.imageUrl         || null,
+    tableData:        coerceMixedToString(q.tableData),
+    difficulty:       q.difficulty       || 1,
+    points:           q.points           || 1,
+    estimatedSeconds: q.estimatedSeconds || 60,
+    cognitiveLevel:   q.cognitiveLevel   || 'RECALL',
+    source:           q.source           || 'ORIGINAL',
+    sourceExamId:     q.sourceExamContentId || null,
+    sourceDetails:    q.sourceDetails    || null,
+    sourceYear:       q.sourceYear       || null,
+    feedEligible:     q.feedEligible     || false,
+    unitId:           q.unitContentId    || null,
+    lessonId:         q.lessonContentId  || null,
+    sectionId:        q.sectionContentId || null,
+    isCheckpoint:     q.isCheckpoint     || false,
+    conceptIds:       q.conceptIds       || [],
+    markers:          q.markers          || [],
+  });
+}
+
+/** An exam as the app takes it (also lib/publishPool.js). */
+export function examExport(e) {
+  return {
+    id:           e.contentId,
+    titleAr:      e.titleAr,
+    titleEn:      e.titleEn      || null,
+    source:       e.source,
+    year:         e.year         || null,
+    schoolName:   e.schoolName   || null,
+    duration:     e.duration     || null,
+    totalPoints:  e.totalPoints  || null,
+    description:  e.description  || null,
+    examType:     e.examType     || null,
+    questionIds:  e.questionContentIds || [],
+    sectionsJson: coerceMixedToString(e.sectionsJson),
+  };
+}
+
 // ── Full export upload ───────────────────────────────────────────────────────
 
 /**
@@ -640,7 +655,7 @@ async function handleFullPublish({
  *
  * @returns {Promise<{downloadUrl: string, sha256: string, size: number}>}
  */
-async function uploadFullExport(subjectId, exportData) {
+export async function uploadFullExport(subjectId, exportData) {
   const jsonBuffer = Buffer.from(JSON.stringify(exportData), 'utf-8');
   const sha256     = crypto.createHash('sha256').update(jsonBuffer).digest('hex');
   const size       = jsonBuffer.length;
@@ -734,7 +749,7 @@ function assembleFullExport({
  * Also handles legacy bare-integer strings ("47" → major:47, patch:0).
  * Returns { major: number, patch: number }.
  */
-function parseVersion(v) {
+export function parseVersion(v) {
   if (!v) return { major: 1, patch: 0 };
   const str = String(v);
   const dot = str.indexOf('.');
@@ -766,7 +781,7 @@ function indexBy(arr, key) {
   }, {});
 }
 
-function coerceMixedToString(value) {
+export function coerceMixedToString(value) {
   if (value == null) return null;
   if (typeof value === 'string') return value;
   return JSON.stringify(value);
