@@ -1,6 +1,7 @@
 import { NextResponse }    from 'next/server';
 import { verifyAdminAuth } from '@/lib/adminAuth';
 import { getAdminFirestore, getManifest } from '@/lib/FirebaseAdmin';
+import { COMMS_FLAG_KEYS, pickFlags } from '@/shared/featureFlags';
 
 /**
  * GET /api/admin/android/overview
@@ -101,15 +102,10 @@ export async function GET() {
     }
 
     // ── 4. Feature flags ────────────────────────────────────────────────────
-    let flags = { commCenterEnabled: false, feedbackEnabled: false, toursEnabled: false };
+    let flags = pickFlags({}, COMMS_FLAG_KEYS);
     try {
       const manifest = await getManifest();
-      const f = manifest?.featureFlags ?? {};
-      flags = {
-        commCenterEnabled: f.commCenterEnabled ?? false,
-        feedbackEnabled:   f.feedbackEnabled   ?? false,
-        toursEnabled:      f.toursEnabled       ?? false,
-      };
+      flags = pickFlags(manifest?.featureFlags, COMMS_FLAG_KEYS);
     } catch (e) {
       console.warn('[android/overview] manifest not readable:', e.message);
     }
