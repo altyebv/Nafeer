@@ -8,6 +8,7 @@ import { SKILL_LABEL } from '@/shared/skills';
 import { SITE_URL } from '@/lib/seo';
 import { AvatarPicker } from '@/components/profile/AvatarPicker';
 import NafeerPrivacyLink from '@/components/NafeerPrivacyLink';
+import { isValidUsername } from '@/shared/username';
 
 // ─── /onboard?token=… ─────────────────────────────────────────────────────────
 // Account creation after approval (canvas board «حسابك ودرسك الأول"): one
@@ -15,7 +16,6 @@ import NafeerPrivacyLink from '@/components/NafeerPrivacyLink';
 // exists, an optional photo (cropped in the browser) and bio — and it ends
 // inside the first lesson nobody has started in the contributor's subject.
 
-const USERNAME_RE = /^[\w؀-ۿ._-]{3,20}$/;
 const HOST = SITE_URL.replace(/^https?:\/\//, '').replace(/\/+$/, '');
 
 export default function OnboardPage() {
@@ -50,7 +50,7 @@ function Onboard() {
     const e = {};
     if (form.password.length < 8) e.password = '8 أحرف على الأقل';
     else if (form.password !== form.password2) e.password2 = 'لا تطابق كلمة المرور';
-    if (!USERNAME_RE.test(form.username.trim())) e.username = '3–20 حرفاً: أحرف أو أرقام أو _ . -';
+    if (!isValidUsername(form.username.trim())) e.username = '3–20 حرفاً: أحرف أو أرقام أو _ . -';
     if (info?.needsSubjectChoice && !form.subject) e.subject = 'اختر مادتك';
     if (Object.keys(e).length) { setFieldErr(e); return; }
 
@@ -144,6 +144,7 @@ function Onboard() {
                   <div className="flex items-stretch rounded-control border border-line-strong bg-sunken overflow-hidden focus-within:border-accent-hover" dir="ltr">
                     <span className="flex items-center px-3 t-label text-fg-subtle bg-hover whitespace-nowrap">{HOST}/contributor/</span>
                     <input value={form.username} onChange={(e) => set({ username: e.target.value })} aria-label="اسم المستخدم"
+                      placeholder="English: ahmad123"
                       className="flex-1 min-w-0 h-11 px-2 bg-transparent text-fg t-ui focus:outline-none" />
                   </div>
                 </Field>

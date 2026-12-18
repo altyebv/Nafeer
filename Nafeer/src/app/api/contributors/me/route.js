@@ -6,6 +6,7 @@ import { getCurrentUser, signToken, setAuthCookie, buildTokenPayload } from '@/l
 import { connectDB } from '@/lib/db';
 import { Contributor } from '@/lib/models/Contributor';
 import { readBody } from '@/lib/limits';
+import { isValidUsername } from '@/shared/username';
 
 // ─── GET /api/contributors/me ─────────────────────────────────────────────────
 // Returns the current contributor's full profile (including stats).
@@ -99,9 +100,8 @@ export async function PATCH(request) {
   if (Array.isArray(body.notifMute)) update.notifMute = cleanMutes(body.notifMute);
 
   if (typeof body.username === 'string') {
-    const USERNAME_RE = /^[\w\u0600-\u06FF._-]{3,20}$/;
     const u = body.username.trim();
-    if (!USERNAME_RE.test(u)) {
+    if (!isValidUsername(u)) {
       return NextResponse.json(
         { ok: false, error: 'اسم المستخدم غير صالح. يجب أن يكون 3-20 حرفاً.' },
         { status: 400 }

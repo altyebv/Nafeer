@@ -41,5 +41,6 @@ describe('share card content', () => {
   it('names the file safely', () => {
     expect(fileName('sara_a', 'story')).toBe('basheer-sara_a-story.png');
     expect(fileName('a/b c', 'wide')).toBe('basheer-a-b-c-wide.png');
+    expect(fileName('ݣلال', 'story')).toBe('basheer-ݣلال-story.png');
   });
 });

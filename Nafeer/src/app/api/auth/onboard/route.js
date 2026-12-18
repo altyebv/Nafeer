@@ -9,10 +9,9 @@ import { Section } from '@/lib/models/Section';
 import { unclaimedOwners } from '@/lib/lessonAccess';
 import { lessonOwnerId } from '@/lib/credits';
 import bcrypt from 'bcryptjs';
+import { isValidUsername } from '@/shared/username';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
-
-const USERNAME_RE = /^[\w؀-ۿ._-]{3,20}$/; // same rule as models/Contributor.js
 
 // The first lesson of the subject, in unit then lesson order, that nobody has
 // taken and nobody has written in: one the newcomer can claim.
@@ -216,7 +215,7 @@ export async function POST(request) {
     // ── Username: the one they chose, else a generated one ────────────────────
     if (typeof username === 'string' && username.trim() && username.trim() !== contributor.username) {
       const wanted = username.trim();
-      if (!USERNAME_RE.test(wanted)) {
+      if (!isValidUsername(wanted)) {
         return NextResponse.json({ ok: false, error: 'اسم المستخدم 3–20 حرفاً: أحرف أو أرقام أو _ . -', field: 'username' }, { status: 400 });
       }
       if (await Contributor.exists({ username: wanted, _id: { $ne: contributor._id } })) {

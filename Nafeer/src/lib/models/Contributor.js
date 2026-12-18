@@ -1,9 +1,7 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import { SUBJECT_IDS } from '@/shared/curriculum';
-
-// ─── Username validation ──────────────────────────────────────────────────────
-const USERNAME_RE = /^[\w\u0600-\u06FF._-]{3,20}$/;
+import { isValidUsername } from '@/shared/username';
 
 // ─── Stats subdocument ────────────────────────────────────────────────────────
 const StatsSchema = new mongoose.Schema(
@@ -40,7 +38,7 @@ const ContributorSchema = new mongoose.Schema(
     username: {
       type: String, unique: true, sparse: true, trim: true,
       validate: {
-        validator: (v) => USERNAME_RE.test(v),
+        validator: isValidUsername,
         message: 'اسم المستخدم يجب أن يكون 3-20 حرفاً ويحتوي على أحرف أو أرقام أو _ . -',
       },
     },

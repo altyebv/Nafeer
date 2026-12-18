@@ -509,7 +509,7 @@ function UsernameEditor({ contributorId, currentUsername, onSaved }) {
           autoFocus dir="ltr" value={value}
           onChange={(e) => { setValue(e.target.value); setError(null); }}
           onKeyDown={handleKey}
-          placeholder="username"
+          placeholder="English: ali123"
           className="text-2xs font-mono outline-none rounded-lg transition-all"
           style={{
             width: 110, padding: '3px 8px',

@@ -5,7 +5,7 @@ import { Modal } from '../ui/modal';
 
 const FIELDS = [
   { key: 'name',      label: 'الاسم الكامل',      placeholder: 'أحمد محمد',        required: true },
-  { key: 'username',  label: 'اسم المستخدم',      placeholder: 'ahmad123',         required: true, dir: 'ltr' },
+  { key: 'username',  label: 'اسم المستخدم',      placeholder: 'English: ahmad123', required: true, dir: 'ltr' },
   { key: 'email',     label: 'البريد الإلكتروني', placeholder: 'user@example.com', required: true, type: 'email', dir: 'ltr' },
   { key: 'password',  label: 'كلمة المرور',       placeholder: '••••••••',         required: true, type: 'password', dir: 'ltr' },
 ];

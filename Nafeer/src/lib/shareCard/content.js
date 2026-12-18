@@ -52,7 +52,7 @@ export function joinCardText({ name, subjectName }) {
 }
 
 export function fileName(username, format) {
-  const safe = String(username || 'card').replace(/[^\w؀-ۿ.-]+/g, '-');
+  const safe = String(username || 'card').replace(/[^\p{L}\p{M}\p{N}._-]+/gu, '-');
   return `basheer-${safe}-${format}.png`;
 }
 
