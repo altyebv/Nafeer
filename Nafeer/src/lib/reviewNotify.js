@@ -46,7 +46,9 @@ export async function notifyReviewRequested(lesson, by) {
 /**
  * A turn in a review conversation (docs/review-conversation.md): the reviewer
  * asks the author about a part, or the author replies to a comment. `toId` is
- * the other side; `by` { id, name }. Rows on one lesson collapse.
+ * the other side; `by` { id, name }. Rows on one lesson collapse. A question
+ * waits on the author like a small return, so it reaches the phone; the
+ * author's replies stay in the inbox.
  */
 export async function notifyConversation({ lesson, toId, by, text, asking }) {
   if (!lesson?.contentId) return;
@@ -57,6 +59,7 @@ export async function notifyConversation({ lesson, toId, by, text, asking }) {
     link: asking ? `/editor/lessons/${encodeURIComponent(lesson.contentId)}?review=1` : leadLink(lesson.contentId),
     ref: lesson.contentId,
     actorName: by?.name || '',
+    push: !!asking,
   }, { skip: by?.id });
 }
 
