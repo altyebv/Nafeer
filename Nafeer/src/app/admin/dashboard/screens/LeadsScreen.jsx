@@ -5,6 +5,7 @@ import { formatDate, formatRelative } from '@/lib/format';
 import { ReleasesPanel, AppealsPanel } from './LeadsOversight';
 import { SUBJECTS_CATALOG } from '@/shared/curriculum';
 import { ScreenBody } from './AdminFrame';
+import { LEAD_INACTIVE_DAYS } from '@/lib/leads';
 
 // ─── Team leads ───────────────────────────────────────────────────────────────
 // The owner appoints a lead per subject — one by default, a co-lead when the
@@ -162,6 +163,8 @@ function LeadRow({ lead, onRemove }) {
     finally { setSaving(null); }
   };
 
+  const away = lead.awayUntil && new Date(lead.awayUntil) > new Date();
+  const silent = !away && !!lead.lastActiveAt && Date.now() - new Date(lead.lastActiveAt) >= LEAD_INACTIVE_DAYS * 86_400_000;
   return (
     <div className="flex flex-col gap-3 p-3 rounded-control border border-line bg-sunken">
       <div className="flex items-center gap-3 flex-wrap">
@@ -173,9 +176,11 @@ function LeadRow({ lead, onRemove }) {
           <span className="t-caption text-fg-subtle">
             {lead.username ? `@${lead.username} · ` : ''}قائد منذ {lead.since ? formatDate(lead.since, 'medium') : '—'}
             {' · '}{lead.lastActiveAt ? `آخر نشاط ${formatRelative(lead.lastActiveAt)}` : 'لا نشاط مسجّل'}
-            {lead.awayUntil && new Date(lead.awayUntil) > new Date() ? ` · غائب حتى ${formatDate(lead.awayUntil, 'short')}` : ''}
+            {away ? ` · غائب حتى ${formatDate(lead.awayUntil, 'short')}` : ''}
           </span>
         </div>
+        {/* Quiet with no away mode: review requests skip this lead (walk 2026-12-18). */}
+        {silent && <Badge tone="warn">طلبات المراجعة متوقفة: لا نشاط منذ {LEAD_INACTIVE_DAYS}+ يوماً</Badge>}
         <Button size="sm" variant="ghost" onClick={onRemove}>إزالة…</Button>
       </div>
 

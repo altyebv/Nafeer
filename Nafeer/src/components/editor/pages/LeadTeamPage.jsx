@@ -67,9 +67,14 @@ export default function LeadTeamPage({ subjectId, viewerId }) {
       <PageHeader
         title="الفريق"
         description={`${subject} · ${membersLabel(team.members.length)}`}
-        actions={me && (away
-          ? <Button variant="secondary" onClick={() => post({ action: 'away', days: null }).then(load)}>عدتُ — أنهِ الغياب</Button>
-          : <Button variant="ghost" onClick={() => setDialog({ kind: 'away' })}>سأغيب…</Button>)}
+        actions={me && (
+          <div className="flex gap-2 flex-wrap">
+            <Button variant="ghost" onClick={() => setDialog({ kind: 'ask' })}>اطلب من المؤسس…</Button>
+            {away
+              ? <Button variant="secondary" onClick={() => post({ action: 'away', days: null }).then(load)}>عدتُ — أنهِ الغياب</Button>
+              : <Button variant="ghost" onClick={() => setDialog({ kind: 'away' })}>سأغيب…</Button>}
+          </div>
+        )}
       />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -111,6 +116,7 @@ export default function LeadTeamPage({ subjectId, viewerId }) {
       {dialog?.kind === 'pause'  && <PauseDialog post={post} member={dialog.member} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'assign' && <AssignDialog post={post} member={dialog.member} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'away'   && <AwayDialog post={post} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === 'ask'    && <AskFounderDialog members={team.members.filter((m) => m.id !== viewerId)} onClose={() => setDialog(null)} />}
       <WelcomeDialog kind="checkin" member={dialog?.kind === 'checkin' ? dialog.member : null}
         onClose={() => setDialog(null)} onSent={() => { setDialog(null); load(); }} />
     </EditorPage>
@@ -221,7 +227,11 @@ function PauseDialog({ post, member, onClose, onDone }) {
 }
 
 function AssignDialog({ post, member, onClose, onDone }) {
-  const lessons = useDataStore(useShallow((s) => s.lessons.map((l) => ({ id: l.id, title: l.title }))));
+  // Who holds each lesson, so a lead sees what is free: a lesson someone is
+  // writing is refused (lib/leads.js assignVerdict).
+  const lessons = useDataStore(useShallow((s) => s.lessons.map((l) => ({
+    id: l.id, title: l.title, holder: l.unclaimed ? '' : (l.ownerName || ''),
+  }))));
   const [contentId, setContentId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -236,7 +246,7 @@ function AssignDialog({ post, member, onClose, onDone }) {
 
   return (
     <Dialog open onClose={onClose} title={`إسناد درس إلى ${member.name}`}
-      description="يصبح مسؤولاً عن الدرس، ويصله إشعار في لوحته. يبقى المؤلف الأصلي مؤلفاً."
+      description="يصبح مسؤولاً عن الدرس، ويصله إشعار في لوحته. يُسند ما لا يعمل عليه أحد؛ درس في عهدة عضو نشط يُتولّى بسبب مكتوب. يبقى المؤلف الأصلي مؤلفاً."
       footer={<>
         <Button variant="ghost" onClick={onClose} disabled={busy}>إلغاء</Button>
         <Button variant="primary" onClick={submit} loading={busy} disabled={!contentId}>أسند</Button>
@@ -244,7 +254,7 @@ function AssignDialog({ post, member, onClose, onDone }) {
       <Field label="الدرس" error={error} hint={lessons.length ? null : 'لم تُحمَّل دروس المادة بعد — افتح صفحة الدروس ثم عد.'}>
         <Select value={contentId} onChange={(e) => setContentId(e.target.value)}>
           <option value="">اختر درساً…</option>
-          {lessons.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
+          {lessons.map((l) => <option key={l.id} value={l.id}>{l.holder ? `${l.title} — في عهدة ${l.holder}` : l.title}</option>)}
         </Select>
       </Field>
     </Dialog>
@@ -272,6 +282,83 @@ function AwayDialog({ post, onClose, onDone }) {
           {AWAY_DAYS.map((d) => <option key={d} value={d}>{daysLabel(d)}</option>)}
         </Select>
       </Field>
+    </Dialog>
+  );
+}
+
+// What a lead can't settle alone goes to the founder, and the answer comes back
+// in the inbox (walk 2026-12-18). The list loads when the dialog opens.
+function AskFounderDialog({ members, onClose }) {
+  const [data, setData] = useState(null);
+  const [topic, setTopic] = useState('');
+  const [memberId, setMemberId] = useState('');
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [sent, setSent] = useState(false);
+
+  const load = useCallback(async () => {
+    try { const json = await reviewCall('/api/lead/requests', undefined, '/signin'); if (json) setData(json.data); }
+    catch (e) { setError(e.message); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const submit = async () => {
+    setBusy(true); setError(null);
+    try {
+      await reviewCall('/api/lead/requests', { method: 'POST', body: { topic, text, memberId: topic === 'member' ? memberId : null } }, '/signin');
+      setSent(true); setText(''); setTopic(''); setBusy(false); load();
+    } catch (e) { setError(e.message); setBusy(false); }
+  };
+
+  const topics = Object.entries(data?.topics || {});
+  const ready = topic && text.trim().length >= 20 && (topic !== 'member' || memberId);
+  return (
+    <Dialog open onClose={onClose} title="اطلب من المؤسس"
+      description="لما لا تحسمه وحدك. يصل الطلب إلى المؤسس بالبريد، ويصلك الرد في إشعاراتك."
+      footer={<>
+        <Button variant="ghost" onClick={onClose} disabled={busy}>إغلاق</Button>
+        <Button variant="primary" onClick={submit} loading={busy} disabled={!ready}>أرسل الطلب</Button>
+      </>}>
+      <div className="flex flex-col gap-3">
+        {sent && <p className="t-label text-success">أُرسل طلبك.</p>}
+        <Field label="الموضوع">
+          <Select value={topic} onChange={(e) => { setTopic(e.target.value); setSent(false); }}>
+            <option value="">اختر…</option>
+            {topics.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </Select>
+        </Field>
+        {topic === 'member' && (
+          <Field label="العضو">
+            <Select value={memberId} onChange={(e) => setMemberId(e.target.value)}>
+              <option value="">اختر…</option>
+              {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </Select>
+          </Field>
+        )}
+        <Field label="التفاصيل" required hint="20 حرفاً على الأقل. ما الذي حدث، وما الذي تحتاجه." error={error}>
+          <Textarea rows={4} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} />
+        </Field>
+        {data?.requests?.length > 0 && (
+          <div className="flex flex-col gap-1.5 border-t border-line pt-3">
+            <span className="t-caption text-fg-subtle">طلباتك الأخيرة</span>
+            <ul className="flex flex-col gap-1.5">
+              {data.requests.map((r) => (
+                <li key={r._id} className="flex flex-col gap-0.5">
+                  <span className="flex items-center gap-2 t-label text-fg">
+                    {r.targetLabel}
+                    <Badge size="sm" tone={r.status === 'open' ? 'warn' : r.status === 'upheld' ? 'success' : 'neutral'}>
+                      {r.status === 'open' ? 'ينتظر الرد' : r.status === 'upheld' ? 'وافق المؤسس' : 'لم يوافق'}
+                    </Badge>
+                    <span className="t-caption text-fg-subtle">{formatRelative(r.createdAt)}</span>
+                  </span>
+                  {r.resolution && <span className="t-caption text-fg-muted">{r.resolution}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
     </Dialog>
   );
 }

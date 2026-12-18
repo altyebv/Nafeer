@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Check, Circle, CircleCheck, Clock3, CornerDownLeft, MessageSquareWarning, ArrowLeft } from 'lucide-react';
 import { Badge, Button, Textarea, cx } from '@/components/ui';
 import { formatNumber, formatRelative } from '@/lib/format';
-import { noteState } from '@/lib/review';
+import { noteState, awaitsOwner } from '@/lib/review';
 
 // ─── LessonReadiness ──────────────────────────────────────────────────────────
 // The lesson editor's readiness and review panel (DS2 step 2; canvas board
@@ -56,8 +56,8 @@ function Replies({ comment, reviewer, onReply }) {
           ))}
         </ul>
       )}
-      {comment.escalated?.at && state === 'open' && <Badge size="sm" tone="info">عند مؤسس المنصة ليحسمها</Badge>}
-      {waiting && !comment.escalated?.at && <span className="t-caption text-info">تنتظر ردّ {reviewer || 'المراجِع'}</span>}
+      {awaitsOwner(comment) && <Badge size="sm" tone="info">عند مؤسس المنصة ليحسمها</Badge>}
+      {waiting && !awaitsOwner(comment) && <span className="t-caption text-info">تنتظر ردّ {reviewer || 'المراجِع'}</span>}
       {open ? (
         <div className="flex flex-col gap-2">
           <Textarea aria-label="ردّك على الملاحظة" rows={2} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)}

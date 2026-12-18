@@ -9,6 +9,7 @@ import {
 import { AuditError, recordAudit, validateAudit } from '@/lib/audit';
 import { AuditEvent } from '@/lib/models/AuditEvent';
 import { Appeal } from '@/lib/models/Appeal';
+import { tellAppointed, tellRemoved } from '@/lib/leadChanges';
 
 // ─── /api/admin/leads ─────────────────────────────────────────────────────────
 // The owner appoints, adjusts and removes team leads (docs/team-leads.md).
@@ -147,6 +148,7 @@ export async function POST(request) {
     target: { kind: 'lead', id: c._id, label: c.name },
     meta: { permissions: perms },
   }));
+  after(() => tellAppointed(c, perms).catch((e) => console.warn('[tellAppointed]', e.message)));
 
   return NextResponse.json({ ok: true, lead: shape(updated) }, { status: 201 });
 }
@@ -210,6 +212,7 @@ export async function DELETE(request) {
     reason,
     meta: { permissions: permsOf(c), subject: c.lead.subject },
   }));
+  after(() => tellRemoved(c).catch((e) => console.warn('[tellRemoved]', e.message)));
 
   return NextResponse.json({ ok: true });
 }

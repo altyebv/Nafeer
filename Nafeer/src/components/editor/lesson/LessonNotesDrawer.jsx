@@ -4,6 +4,7 @@ import { Check, ClipboardList, Flag, MessageCircle, RotateCcw, Send, X } from 'l
 import Drawer from '@/components/editor/shared/Drawer';
 import { useSubjectStore } from '@/store/subjectStore';
 import { openNotes } from '@/lib/waiting';
+import { awaitsOwner } from '@/lib/review';
 import { noteState } from '@/lib/review';
 import { formatDate } from '@/lib/format';
 
@@ -125,8 +126,8 @@ function NoteCard({ note, currentUser, onResolve, onDelete }) {
           ))}
         </ul>
       )}
-      {note.escalated?.at && state === 'open' && (
-        <p className="mr-9 text-[11px] text-sky-400 font-arabic">رُفعت لمؤسس المنصة ليحسمها</p>
+      {awaitsOwner(note) && (
+        <p className="mr-9 text-[11px] text-sky-400 font-arabic">رُفعت لمؤسس المنصة ليحسمها، ولا تمنع إعادة الإرسال</p>
       )}
     </div>
   );

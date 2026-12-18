@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { resolveQuestions, interviewSnapshot, questionsFor } from '@/lib/interview';
 import { shapeForLead } from '@/lib/applicants';
-import { buildDigest, buildOwnerWaiting, ownerDigest } from '@/lib/digest';
+import { buildDigest, buildOwnerWaiting, ownerDigest, uncoveredReviews } from '@/lib/digest';
 import { navFor, activeNavId } from '@/components/editor/layout/nav';
 
 // ─── Recruiting rules (docs/team-leads.md L3) — the pure parts ────────────────
@@ -101,6 +101,31 @@ describe('the owner\'s digest', () => {
     expect(d.message).toMatch('في آخر 24 ساعة');
     expect(d.message).toMatch('أجاب أصحابها');
     expect(d.message).toMatch(/فيزياء/);
+  });
+
+  it('counts lessons no lead can review: no lead around, or only their own author', () => {
+    const reviewers = { GEOGRAPHY: ['sara'], MATH: ['a', 'b'] };
+    const waiting = [
+      { subjectId: 'PHYSICS', owner: 'nader', count: 2 },  // no lead available
+      { subjectId: 'GEOGRAPHY', owner: 'sara', count: 1 }, // the lead's own, co-lead away
+      { subjectId: 'GEOGRAPHY', owner: 'mona', count: 3 }, // سارة can review these
+      { subjectId: 'MATH', owner: 'a', count: 1 },         // the co-lead reviews it
+    ];
+    expect(uncoveredReviews(reviewers, waiting)).toEqual([
+      { subjectId: 'PHYSICS', count: 2 },
+      { subjectId: 'GEOGRAPHY', count: 1, own: true },
+    ]);
+    const lines = buildOwnerWaiting({ review: uncoveredReviews(reviewers, waiting) }).join('\n');
+    expect(lines).toMatch('درسان بانتظار المراجعة في فيزياء، ولا قائد متاح للمادة.');
+    expect(lines).toMatch('درس واحد لقائد جغرافيا بانتظار المراجعة، ولا قائد آخر متاح لمراجعته.');
+  });
+
+  it('lists what only the founder settles about the teams', () => {
+    const lines = buildOwnerWaiting({ appeals: 2, requests: 1, escalated: 1, silent: [{ name: 'خالد', subjectId: 'GEOGRAPHY', days: 20 }] }).join('\n');
+    expect(lines).toMatch('اعتراضان مفتوحان من الأعضاء');
+    expect(lines).toMatch('طلب واحد من قادة الفرق بانتظار ردّك');
+    expect(lines).toMatch('درس واحد فيها ملاحظة رفعها قائد');
+    expect(lines).toMatch('لا نشاط لـخالد (قيادة جغرافيا) منذ 20 يوماً');
   });
 
   it('folds what leads did under what waits', () => {

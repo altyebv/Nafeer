@@ -22,6 +22,7 @@ import { NEWCOMER_DAYS }   from '@/lib/buddy';
 import { returnSignal, SIGNAL_DAYS } from '@/lib/returnSignal';
 import { quietPeople, withReachOut } from '@/lib/quietPeople';
 import { Notification } from '@/lib/models/Notification';
+import { leadNeeds } from '@/lib/leadDigest';
 
 const DAY_MS = 86_400_000;
 /** A board request open longer than this shows on «الناس». */
@@ -52,7 +53,7 @@ export async function GET() {
       lessonAgg, contentLessons, dbSubjects, contributors,
       reviewCounts, activity, site, mailSent, mailFailed,
       oldestReview, openPairs, approvedAuthors, staleNeeds,
-      returnedLessons, pushOwners,
+      returnedLessons, pushOwners, needs,
     ] = await Promise.all([
       Lesson.aggregate([{ $group: { _id: { s: '$subjectId', st: '$status' }, n: { $sum: 1 } } }]),
       Section.aggregate([{ $group: { _id: { s: '$subjectId', l: '$lessonContentId' } } }, { $group: { _id: '$_id.s', n: { $sum: 1 } } }]),
@@ -82,6 +83,7 @@ export async function GET() {
       Lesson.find({ 'reviewState.returnedAt': { $gte: new Date(Date.now() - SIGNAL_DAYS * DAY_MS) } })
         .select('ownerId createdBy reviewState.returnedAt reviewState.answeredAt').lean(),
       Contributor.find({ 'push.0': { $exists: true }, ...REAL_PEOPLE }, '_id').lean(),
+      leadNeeds().catch((e) => { console.warn('[overview needs]', e.message); return null; }),
     ]);
 
     // ── Subjects ──────────────────────────────────────────────────────────────
@@ -185,6 +187,13 @@ export async function GET() {
           nobody:    subjects.filter((s) => s.seeded && !s.people).map((s) => s.id),
           unseeded:  subjects.filter((s) => !s.seeded).map((s) => s.id),
           leaderless,
+          // What only the founder settles about the teams, as the nightly
+          // digest lists it (lib/leadDigest.js leadNeeds).
+          teams: needs && {
+            uncovered: needs.review.reduce((a, r) => a + r.count, 0),
+            uncoveredIn: needs.review.map((r) => r.subjectId),
+            appeals: needs.appeals, requests: needs.requests, escalated: needs.escalated, silent: needs.silent,
+          },
         },
         totals,
         subjects,

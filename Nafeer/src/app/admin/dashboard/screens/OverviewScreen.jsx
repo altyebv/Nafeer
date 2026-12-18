@@ -44,9 +44,30 @@ export function OverviewScreen({ onOpen }) {
 
   const d = data.decisions;
   const leaderless = d.leaderless || [];
-  const waiting = d.review + d.answered + d.newRequests + (d.expired || 0) + leaderless.length;
+  const t = d.teams || { uncovered: 0, uncoveredIn: [], appeals: 0, requests: 0, escalated: 0, silent: [] };
+  const teamCount = t.appeals + t.requests + t.escalated + t.silent.length;
+  const waiting = d.review + d.answered + d.newRequests + (d.expired || 0) + leaderless.length + teamCount;
   const inbox = [
-    { key: 'review', kicker: 'المراجعة', value: d.review, text: 'عناصر بانتظار مراجعتك', go: 'review', link: 'افتح الطابور' },
+    // Leads review most of it: the hint says how much needs the founder.
+    { key: 'review', kicker: 'المراجعة', value: d.review, text: 'عناصر بانتظار المراجعة',
+      hint: t.uncovered ? `منها ${t.uncovered} لا يراجعها قائد الآن: ${names(t.uncoveredIn)}` : (d.review ? 'كلها عند قادة متاحين' : null),
+      tone: t.uncovered ? 'warn' : undefined, go: 'review', link: 'افتح الطابور' },
+    // «يحتاجك»: what only the founder settles about the teams (walk
+    // 2026-12-18), the same list as the nightly digest. Only while true.
+    ...(t.appeals + t.requests ? [{
+      key: 'appeals', kicker: 'القادة', value: t.appeals + t.requests,
+      text: [t.appeals && `${t.appeals} اعتراض`, t.requests && `${t.requests} طلب من القادة`].filter(Boolean).join(' · '),
+      tone: 'warn', go: 'leads', link: 'ردّ عليها',
+    }] : []),
+    ...(t.escalated ? [{
+      key: 'escalated', kicker: 'المراجعة', value: t.escalated, text: 'دروس فيها ملاحظة رفعها قائد إليك',
+      tone: 'warn', go: 'review', link: 'احسمها',
+    }] : []),
+    ...(t.silent.length ? [{
+      key: 'silent', kicker: 'القادة', value: t.silent.length, text: 'قيادة بلا نشاط ودون وضع الغياب',
+      hint: t.silent.map((s) => `${s.name} (${names([s.subjectId])})${s.days != null ? ` · ${s.days} يوماً` : ''}`).join(' — '),
+      tone: 'warn', go: 'leads', link: 'افتح القادة',
+    }] : []),
     { key: 'join', kicker: 'الانضمام', value: d.answered + d.newRequests, text: d.answered ? answeredLine(d.answered) : 'طلبات انضمام جديدة', go: 'contributors', link: 'افتح المسار' },
     { key: 'nobody', kicker: 'التغطية', value: d.nobody.length, text: 'مواد بلا أي مساهم', hint: names(d.nobody), tone: 'warn', go: 'contributors', link: 'ادعُ مساهمين' },
     { key: 'unseeded', kicker: 'المنهج', value: d.unseeded.length, text: 'في المنهج وليست في قاعدة البيانات', hint: names(d.unseeded), tone: 'danger', href: d.unseeded[0] && `/admin/dashboard/subjects/${d.unseeded[0]}`, link: 'ابذرها' },

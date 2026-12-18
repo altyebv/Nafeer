@@ -84,6 +84,10 @@ const LessonSchema = new mongoose.Schema(
         escalated: {
           at:     { type: Date, default: null },
           byName: { type: String, default: '' },
+          byId:   { type: String, default: '' },
+          // The founder answered or dropped it: no longer theirs to settle
+          // (lib/review.js awaitsOwner).
+          settledAt: { type: Date, default: null },
         },
       },
     ],

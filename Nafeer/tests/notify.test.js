@@ -83,7 +83,7 @@ describe('the pure parts', () => {
 
   it('pushes only what waits on the person, or a person asking after them', () => {
     expect(Object.keys(KINDS).filter((k) => KINDS[k].push).sort())
-      .toEqual(['checkin', 'lesson.approved', 'lesson.returned', 'review.requested']);
+      .toEqual(['checkin', 'lesson.approved', 'lesson.returned', 'member.paused', 'review.requested']);
   });
 });
 

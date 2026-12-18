@@ -32,6 +32,8 @@ const ICONS = {
   'request.status': ClipboardList,
   'release.done': Rocket,
   'release.failed': Rocket,
+  'lead.notice': Scale,
+  'member.paused': ShieldAlert,
 };
 
 /** The bell. `size` follows the place it sits in; the dot says "something new". */

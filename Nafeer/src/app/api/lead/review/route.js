@@ -5,7 +5,7 @@ import { Concept }  from '@/lib/models/Concept';
 import { FeedItem } from '@/lib/models/FeedItem';
 import { Question } from '@/lib/models/Question';
 import { approveOrReject, returnLesson } from '@/lib/api/reviewQueue';
-import { ReviewError } from '@/lib/review';
+import { ReviewError, notInReviewMessage } from '@/lib/review';
 import { STALE_APPROVAL } from '@/lib/reviewStamp';
 import { notifyLessonReviewed } from '@/lib/reviewNotify';
 import { creditLesson, isOwnWork } from '@/lib/credits';
@@ -41,7 +41,7 @@ export async function PATCH(request) {
     if (!isAdmin && isOwnWork(doc, user.id)) {
       return err('لا تراجع عملك بنفسك — يراجعه القائد الآخر أو المؤسس', 403);
     }
-    if (doc.status !== 'review') return err('العنصر ليس بانتظار المراجعة', 409);
+    if (doc.status !== 'review') return err(notInReviewMessage(doc), 409);
     if (type === 'lesson' && status === 'approved' && typeof seen !== 'string') return err(STALE_APPROVAL, 409);
 
     const reviewer = isAdmin

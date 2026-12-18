@@ -2,7 +2,7 @@
 import { Children, useState, useEffect } from 'react';
 import { useDataStore }    from '@/store/dataStore';
 import { openNotes }       from '@/lib/waiting';
-import { noteState }       from '@/lib/review';
+import { noteState, awaitsOwner } from '@/lib/review';
 import { useShallow } from 'zustand/react/shallow';
 import { useAtlasSync }    from '@/hooks/useAtlasSync';
 import { useSubjectFeedItems } from '@/hooks/useSubjectFeedItems';
@@ -340,15 +340,15 @@ export default function LessonEditorPage({
     setReviewQuestions((list) => list.map((c) => (c._id === noteId ? { ...c, replies: json.data.replies } : c)));
   };
   const returned = !!lesson?.reviewState?.returned;
-  const openList = returned ? reviewComments.filter((c) => noteState(c) === 'open') : [];
+  // A comment raised to the founder and not yet settled is theirs, and doesn't
+  // hold up the resend (lib/review.js awaitsOwner): it stays listed, not counted.
+  const openList = returned ? reviewComments.filter((c) => noteState(c) === 'open' && !awaitsOwner(c)) : [];
   const openComments = openList.length;
   // Questions «اسأله عنها» whose last word is still the reviewer's.
   const unansweredQuestions = reviewQuestions.filter((q) => q.replies?.at(-1)?.authorRole !== 'contributor').length;
   // Open notes the author answered last: waiting on the reviewer, not on them.
-  // An escalated one waits on the owner, whoever answered last.
-  const raisedToOwner = openList.filter((c) => c.escalated?.at).length;
-  const awaitingReviewer = openList.filter((c) => !c.escalated?.at && c.replies?.at(-1)?.authorRole === 'contributor').length + raisedToOwner;
-  const reviewerName = raisedToOwner && raisedToOwner === awaitingReviewer ? 'مؤسس المنصة' : lesson?.reviewState?.returnedByName;
+  const awaitingReviewer = openList.filter((c) => c.replies?.at(-1)?.authorRole === 'contributor').length;
+  const reviewerName = lesson?.reviewState?.returnedByName;
 
   const handleSubmitForReview = async () => {
     if (!subjectId) return;

@@ -4,7 +4,7 @@
 // review notes and their replies, reviewState) and its change history. No new
 // collection, nothing polled.
 
-import { noteState } from '@/lib/review';
+import { noteState, awaitsOwner } from '@/lib/review';
 
 const time = (v) => (v ? new Date(v).getTime() || 0 : 0);
 
@@ -28,7 +28,7 @@ export function reviewTally(notes, round) {
     tally[state] += 1;
     const last = (n.replies || []).at(-1);
     if (state === 'open' && fromAuthor(last)) tally.answered += 1;
-    if (state === 'open' && n.escalated?.at) tally.escalated += 1;
+    if (awaitsOwner(n)) tally.escalated += 1;
   }
   return tally;
 }
@@ -77,7 +77,7 @@ function noteEvent(n, round) {
     state: noteState(n),
     stateAt: n.stateAt || null,
     stateByName: n.stateByName || '',
-    escalated: n.escalated?.at ? { at: n.escalated.at, byName: n.escalated.byName || '' } : null,
+    escalated: awaitsOwner(n) ? { at: n.escalated.at, byName: n.escalated.byName || '' } : null,
     replies: (n.replies || []).map((rep) => ({
       by: rep.authorName || '', role: rep.authorRole || 'contributor', text: rep.text, at: rep.at,
     })),

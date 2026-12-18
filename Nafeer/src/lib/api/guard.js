@@ -101,7 +101,7 @@ export async function requireLeadOfContent(Model, contentId, perm) {
 
   await connectDB();
   const doc = await Model.findOne({ contentId })
-    .select('contentId subjectId status createdBy ownerId reviewState.submittedAt').lean();
+    .select('contentId subjectId status createdBy ownerId reviewState.submittedAt reviewState.returned').lean();
   if (!doc) throw notFound();
 
   if (!leadCan(user, perm, doc.subjectId)) throw leadForbidden();

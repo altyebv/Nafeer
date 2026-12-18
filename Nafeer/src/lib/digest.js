@@ -91,18 +91,51 @@ const lessonCount  = (n) => arCount(n, { one: 'درس واحد', two: 'درسا�
  * What waits for the owner, from lib/leadDigest.js ownerWaiting(). Pure; null
  * when nothing waits. Applications are the owner's first (review first, then
  * an interview); answers and lessons only where no lead is there to act.
- * @param w { fresh, toReview, answered, review: [{ subjectId, count }] }
+ * @param w { fresh, toReview, answered, review: [{ subjectId, count, own? }],
+ *            appeals, requests, escalated, silent: [{ name, subjectId, days }] }
+ *   `own`: lessons of the subject's lead, with no other lead around to review them.
  */
 export function buildOwnerWaiting(w) {
   const lines = [];
   if (w?.toReview) {
     lines.push(`• ${applications(w.toReview)} لم تُراجَع بعد${w.fresh ? `، منها ${applications(w.fresh)} في آخر 24 ساعة` : ''}.`);
   }
+  if (w?.appeals) lines.push(`• ${arCount(w.appeals, { one: 'اعتراض مفتوح', two: 'اعتراضان مفتوحان', few: 'اعتراضات مفتوحة', many: 'اعتراضاً مفتوحاً' })} من الأعضاء على قرارات القادة.`);
+  if (w?.requests) lines.push(`• ${arCount(w.requests, { one: 'طلب واحد', two: 'طلبان', few: 'طلبات', many: 'طلباً' })} من قادة الفرق بانتظار ردّك.`);
+  if (w?.escalated) lines.push(`• ${lessonCount(w.escalated)} فيها ملاحظة رفعها قائد إليك لتحسمها.`);
+  for (const s of w?.silent || []) {
+    lines.push(`• لا نشاط لـ${s.name} (قيادة ${SUBJECTS_BY_ID[s.subjectId]?.nameAr || s.subjectId})${s.days != null ? ` منذ ${arCount(s.days, { one: 'يوم', two: 'يومين', few: 'أيام', many: 'يوماً' })}` : ''}، دون وضع الغياب — لا تصله طلبات المراجعة.`);
+  }
   if (w?.answered) lines.push(`• ${applications(w.answered)} أجاب أصحابها عن المقابلة في مواد بلا قائد، ولم يُقرَّر فيها.`);
   for (const r of w?.review || []) {
-    lines.push(`• ${lessonCount(r.count)} بانتظار المراجعة في ${SUBJECTS_BY_ID[r.subjectId]?.nameAr || r.subjectId}، ولا قائد للمادة.`);
+    const subject = SUBJECTS_BY_ID[r.subjectId]?.nameAr || r.subjectId;
+    lines.push(r.own
+      ? `• ${lessonCount(r.count)} لقائد ${subject} بانتظار المراجعة، ولا قائد آخر متاح لمراجعته.`
+      : `• ${lessonCount(r.count)} بانتظار المراجعة في ${subject}، ولا قائد متاح للمادة.`);
   }
   return lines.length ? lines : null;
+}
+
+/**
+ * Lessons in review that no lead can review now, per subject. `reviewers` is
+ * { subjectId: [leadId] } of the leads available to review (lib/leads.js
+ * isLeadAvailable, the rule review requests use too); `waiting` is
+ * [{ subjectId, owner, count }]. A lesson whose only available lead is its own
+ * author counts as well (four eyes), marked `own`. Pure.
+ */
+export function uncoveredReviews(reviewers, waiting) {
+  const out = new Map();
+  for (const w of waiting || []) {
+    const leads = reviewers?.[w.subjectId] || [];
+    const others = leads.filter((id) => String(id) !== String(w.owner));
+    if (others.length) continue;
+    const own = leads.length > 0;
+    const key = `${w.subjectId}:${own}`;
+    const row = out.get(key) || { subjectId: w.subjectId, count: 0, ...(own ? { own: true } : {}) };
+    row.count += w.count;
+    out.set(key, row);
+  }
+  return [...out.values()];
 }
 
 /**

@@ -10,7 +10,7 @@ for (const [path, name] of [
 }
 
 const {
-  validateReturnComments, openReviewComments, assertCanSubmit, ReviewError,
+  validateReturnComments, openReviewComments, assertCanSubmit, ReviewError, notInReviewMessage,
   noteState, validateReply, noteActionError, noteActionChanges, MAX_REPLIES,
 } = await import('@/lib/review');
 const { returnLesson } = await import('@/lib/api/reviewQueue');
@@ -70,6 +70,19 @@ describe('resubmitting', () => {
       { noteType: 'comment', state: 'open', round: 0 },
     ], 2);
     expect(() => assertCanSubmit(l)).not.toThrow();
+  });
+
+  it('a comment raised to the founder holds nothing up until the founder answers it', () => {
+    const raised = { noteType: 'review_feedback', state: 'open', round: 1, escalated: { at: new Date(), byName: 'سارة' } };
+    expect(() => assertCanSubmit(lesson([raised]))).not.toThrow();
+    const settled = { ...raised, escalated: { ...raised.escalated, settledAt: new Date() } };
+    expect(openReviewComments(lesson([settled]))).toHaveLength(1);
+  });
+
+  it('says why a lesson is no longer reviewable', () => {
+    expect(notInReviewMessage({ status: 'approved' })).toMatch('اعتُمد هذا للتو');
+    expect(notInReviewMessage({ status: 'draft', reviewState: { returned: true } })).toMatch('أُعيد هذا إلى كاتبه');
+    expect(notInReviewMessage({ status: 'draft' })).toMatch('لم يعد هذا بانتظار');
   });
 
   it('never blocks a lesson that was never returned', () => {
@@ -186,7 +199,7 @@ describe('note states (docs/review-conversation.md R0)', () => {
     expect(noteActionChanges('fix', { name: 'منى' }, now)).toEqual({ state: 'fixed', stateAt: now, stateByName: 'منى' });
     expect(noteActionChanges('drop', { name: 'سارة' }, now)).toEqual({ state: 'dropped', stateAt: now, stateByName: 'سارة' });
     expect(noteActionChanges('reopen', { name: 'سارة' }, now).state).toBe('open');
-    expect(noteActionChanges('escalate', { name: 'سارة' }, now)).toEqual({ escalated: { at: now, byName: 'سارة' } });
+    expect(noteActionChanges('escalate', { id: 'l1', name: 'سارة' }, now)).toEqual({ escalated: { at: now, byName: 'سارة', byId: 'l1', settledAt: null } });
   });
 
   it('checks a reply', () => {

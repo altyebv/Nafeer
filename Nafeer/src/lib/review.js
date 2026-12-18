@@ -73,11 +73,30 @@ export function validateReturnComments(comments, owned) {
   });
 }
 
+/**
+ * A comment a lead raised to the founder that the founder hasn't settled yet.
+ * It is the founder's then, not the author's: it doesn't hold up a resend
+ * (walk 2026-12-18). Once the founder answers, it is open as any other.
+ */
+export const awaitsOwner = (note) =>
+  !!note?.escalated?.at && !note.escalated.settledAt && noteState(note) === 'open';
+
+/**
+ * Why an item is no longer reviewable, for the lead who opened it a moment
+ * before the other lead decided (walk 2026-12-18: two leads at once).
+ */
+export function notInReviewMessage(doc) {
+  if (doc?.status === 'approved') return 'اعتُمد هذا للتو بمراجعة أخرى — لا حاجة لمراجعته.';
+  if (doc?.status === 'draft' && doc.reviewState?.returned) return 'أُعيد هذا إلى كاتبه للتو بمراجعة أخرى.';
+  return 'لم يعد هذا بانتظار المراجعة — سحبه كاتبه أو حُسم للتو.';
+}
+
 /** The comments of the current round that still need the contributor. */
 export function openReviewComments(lesson) {
   const round = lesson?.reviewState?.round || 0;
   return (lesson?.notes || []).filter(
-    (n) => n.noteType === 'review_feedback' && noteState(n) === 'open' && (n.round ?? 0) === round && round > 0,
+    (n) => n.noteType === 'review_feedback' && noteState(n) === 'open' && (n.round ?? 0) === round && round > 0
+      && !awaitsOwner(n),
   );
 }
 
@@ -192,7 +211,7 @@ export function noteActionChanges(action, actor, now = new Date()) {
     case 'drop':     return { state: 'dropped', stateAt: now, stateByName: by };
     case 'unfix':
     case 'reopen':   return { state: 'open',    stateAt: now, stateByName: by };
-    case 'escalate': return { escalated: { at: now, byName: by } };
+    case 'escalate': return { escalated: { at: now, byName: by, byId: actor?.id ? String(actor.id) : '', settledAt: null } };
     default:         return {};
   }
 }

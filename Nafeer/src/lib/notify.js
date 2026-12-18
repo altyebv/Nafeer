@@ -34,6 +34,11 @@ export const KINDS = {
   'request.status':      { push: false },
   'release.done':        { push: false },
   'release.failed':      { push: false },
+  // To a lead: an appeal against their decision and how it ended, what the
+  // founder settled, a cancelled release, a change of co-lead (walk 2026-12-18).
+  'lead.notice':         { push: false },
+  // To a member: their editing was paused, with the reason and the appeal.
+  'member.paused':       { push: true },
 };
 
 export const TITLE_MAX = 120;

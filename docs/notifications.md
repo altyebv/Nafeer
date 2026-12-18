@@ -69,6 +69,8 @@ person did that concerns you, or something waiting on you. Nothing else.
 | `appeal.decided` | Who appealed | ✓ | — |
 | `request.status` | The board: the poster when it's taken or delivered, the helper when it's accepted or sent back | ✓ | — |
 | `release.done` / `release.failed` | The lead who asked | ✓ | — |
+| `lead.notice` | A lead: an appeal against their decision and its outcome, a raised note the founder settled, a release the founder stopped, the other lead away or back, appointed or removed; their own appointment or removal (walk 2026-12-18) | ✓ | — |
+| `member.paused` | The member a lead paused, with the reason and the way to appeal | — (always on) | ✓ |
 
 Not notified: the work marks the daily cron awards in bulk (first lesson,
 unit, reached); they show on the profile. Lines name the actor as a noun

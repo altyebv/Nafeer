@@ -10,6 +10,7 @@ import { lessonOwnerId } from '@/lib/credits';
 import { interventionOpen } from '@/lib/lessonAccess';
 import { isPaused }     from '@/lib/leads';
 import { closeIntervention } from '@/lib/intervention';
+import { noteState } from '@/lib/review';
 
 // ─── Appeals (docs/team-leads.md L5) ──────────────────────────────────────────
 // Power comes with an appeal: a member who thinks a lead's decision about them
@@ -18,8 +19,10 @@ import { closeIntervention } from '@/lib/intervention';
 //   return       — their own lesson, sent back with comments
 //   intervention — their own lesson, with a lead's intervention open
 //   pause        — their own edit access, paused
-// One open appeal per thing. Upholding a pause lifts it; the others are the
-// owner's to act on (the owner can edit any lesson, reassign, or remove a lead).
+// One open appeal per thing. Upholding one undoes the decision: a pause is
+// lifted, an intervention closed, a return's open comments dropped so the
+// lesson can be sent again. The lead whose decision it is hears of the appeal
+// and of how it ended (walk 2026-12-18): nobody is overruled without knowing.
 
 export const MIN_APPEAL = 20;
 export const MAX_APPEAL = 1000;
@@ -32,26 +35,26 @@ export class AppealError extends Error {
   }
 }
 
-/** What the appeal is about, checked. Returns { subjectId, targetId, targetLabel, againstName }. */
+/** What the appeal is about, checked. Returns { subjectId, targetId, targetLabel, againstName, againstId }. */
 async function targetOf(user, kind, lessonId, now) {
   if (kind === 'pause') {
     const me = await Contributor.findById(user.id).select('subject paused').lean();
     if (!isPaused(me?.paused, now)) throw new AppealError('لست موقوفاً الآن');
-    return { subjectId: me.subject, targetId: String(user.id), targetLabel: 'إيقاف التعديل', againstName: me.paused.byName || '' };
+    return { subjectId: me.subject, targetId: String(user.id), targetLabel: 'إيقاف التعديل', againstName: me.paused.byName || '', againstId: me.paused.byId || '' };
   }
 
   if (typeof lessonId !== 'string' || !lessonId) throw new AppealError('حدّد الدرس');
   const lesson = await Lesson.findOne({ contentId: lessonId })
-    .select('contentId subjectId title createdBy ownerId reviewState intervention').lean();
+    .select('contentId subjectId title createdBy ownerId reviewState reviewedBy intervention').lean();
   if (!lesson) throw new AppealError('الدرس غير موجود', 404);
   if (lessonOwnerId(lesson) !== String(user.id)) throw new AppealError('تعترض على قرار يخصّ دروسك فقط', 403);
 
   if (kind === 'return') {
     if (!lesson.reviewState?.returned) throw new AppealError('هذا الدرس لم يُعَد إليك');
-    return { subjectId: lesson.subjectId, targetId: lesson.contentId, targetLabel: lesson.title, againstName: lesson.reviewState.returnedByName || '' };
+    return { subjectId: lesson.subjectId, targetId: lesson.contentId, targetLabel: lesson.title, againstName: lesson.reviewState.returnedByName || '', againstId: lesson.reviewedBy ? String(lesson.reviewedBy) : '' };
   }
   if (!interventionOpen(lesson.intervention, now)) throw new AppealError('لا تدخّل مفتوح في هذا الدرس');
-  return { subjectId: lesson.subjectId, targetId: lesson.contentId, targetLabel: lesson.title, againstName: lesson.intervention.byName || '' };
+  return { subjectId: lesson.subjectId, targetId: lesson.contentId, targetLabel: lesson.title, againstName: lesson.intervention.byName || '', againstId: lesson.intervention.byId || '' };
 }
 
 /** A member files an appeal. `user` is from requireContributor. */
@@ -79,10 +82,91 @@ export async function fileAppeal(user, { kind, lessonId = null, text }, now = ne
     `اعتراض من ${appeal.byName || 'عضو'}`,
     `${appeal.byName} يعترض على ${LABEL[kind]}${target.againstName ? ` (${target.againstName})` : ''} — «${target.targetLabel}»:\n${body}\n\nللرد: ${appUrl('/admin/dashboard#leads')}`,
   );
+  // And the lead whose decision it is, with the member's words.
+  await notify([target.againstId], {
+    kind: 'lead.notice',
+    title: `اعتراض على ${LABEL[kind]} — «${target.targetLabel}»`,
+    body: `من ${appeal.byName || 'عضو'}: ${body}\nيقرّر فيه المؤسس، ويصلك قراره.`,
+    link: leadLinkOf(appeal), ref: `appeal:${appeal._id}`, actorName: appeal.byName || '',
+  });
   return appeal.toObject ? appeal.toObject() : appeal;
 }
 
-const LABEL = { return: 'إعادة درس', intervention: 'تدخّل في درس', pause: 'إيقاف التعديل' };
+const LABEL = { return: 'إعادة درس', intervention: 'تدخّل في درس', pause: 'إيقاف التعديل', request: 'طلب' };
+
+// ─── A lead asks the founder (walk 2026-12-18) ────────────────────────────────
+// What a lead can't settle alone. One open request per lead and topic (and
+// member, for one about a member); the founder answers it like an appeal.
+export const REQUEST_TOPICS = {
+  cover:      'من يراجع أثناء غيابي',
+  colead:     'قائد ثانٍ للمادة',
+  colead_off: 'القائد الآخر لا يراجع',
+  permission: 'صلاحية أحتاجها',
+  member:     'أمر يخصّ عضواً (إيقاف طويل أو إخراج من الفريق)',
+  other:      'أمر آخر',
+};
+
+/** A lead files a request. `user` is from requireContributor. */
+export async function fileLeadRequest(user, { topic, text, memberId = null }) {
+  if (!user?.lead?.active) throw new AppealError('الطلبات لقادة الفرق', 403);
+  if (!REQUEST_TOPICS[topic]) throw new AppealError('اختر موضوع الطلب');
+  const body = typeof text === 'string' ? text.trim() : '';
+  if (body.length < MIN_APPEAL) throw new AppealError(`اشرح طلبك (${MIN_APPEAL} حرفاً على الأقل)`);
+  if (body.length > MAX_APPEAL) throw new AppealError(`الحد ${MAX_APPEAL} حرف`);
+
+  await connectDB();
+  let label = REQUEST_TOPICS[topic];
+  let targetId = topic;
+  if (topic === 'member') {
+    const m = typeof memberId === 'string' && /^[a-f\d]{24}$/i.test(memberId)
+      ? await Contributor.findOne({ _id: memberId, subject: user.subject }).select('name').lean() : null;
+    if (!m) throw new AppealError('اختر العضو من فريقك');
+    label = `أمر يخصّ ${m.name}`;
+    targetId = `member:${m._id}`;
+  }
+  const byId = String(user.id);
+  if (await Appeal.exists({ byId, kind: 'request', targetId, status: 'open' })) {
+    throw new AppealError('لديك طلب مفتوح في هذا بالفعل — ينتظر ردّ المؤسس', 409);
+  }
+  const request = await Appeal.create({
+    subjectId: user.subject, byId, byName: user.name || '', kind: 'request', targetId, targetLabel: label, text: body,
+  }).catch((e) => {
+    if (e?.code === 11000) throw new AppealError('لديك طلب مفتوح في هذا بالفعل — ينتظر ردّ المؤسس', 409);
+    throw e;
+  });
+  await emailOwners(
+    `طلب من ${request.byName || 'قائد فريق'}: ${label}`,
+    `${body}\n\nللرد: ${appUrl('/admin/dashboard#leads')}`,
+  );
+  return request.toObject ? request.toObject() : request;
+}
+
+/** A lead's own requests, newest first: open ones and the last answered. */
+export async function leadRequests(userId) {
+  await connectDB();
+  return Appeal.find({ byId: String(userId), kind: 'request' })
+    .select('targetLabel text status resolution resolvedAt createdAt').sort({ createdAt: -1 }).limit(10).lean();
+}
+const leadLinkOf = (a) => (a.kind === 'pause' ? '/editor/lead/team' : `/editor/lead?c=${encodeURIComponent(a.targetId)}`);
+
+/**
+ * An upheld return: the round's open comments are dropped, as the founder's,
+ * so the author can send the lesson again. Returns how many.
+ */
+async function dropReturnComments(contentId, byName, now) {
+  const lesson = await Lesson.findOne({ contentId });
+  const round = lesson?.reviewState?.round || 0;
+  if (!lesson || !round) return 0;
+  let n = 0;
+  for (const note of lesson.notes) {
+    if (note.noteType !== 'review_feedback' || (note.round ?? 0) !== round || noteState(note) !== 'open') continue;
+    note.set({ state: 'dropped', stateAt: now, stateByName: byName });
+    if (note.escalated?.at && !note.escalated.settledAt) note.set('escalated.settledAt', now);
+    n += 1;
+  }
+  if (n) await lesson.save();
+  return n;
+}
 
 /** The owner decides. `outcome` is 'upheld' or 'dismissed'. */
 export async function resolveAppeal(id, { outcome, resolution = '', by }, now = new Date()) {
@@ -103,19 +187,41 @@ export async function resolveAppeal(id, { outcome, resolution = '', by }, now = 
   if (outcome === 'upheld' && appeal.kind === 'intervention' && appeal.targetId) {
     await closeIntervention(appeal.targetId, {}, now);
   }
+  // An upheld return frees the lesson to be sent again.
+  const dropped = outcome === 'upheld' && appeal.kind === 'return' && appeal.targetId
+    ? await dropReturnComments(appeal.targetId, 'المؤسس', now) : 0;
+  const freed = dropped ? ' أُسقطت ملاحظات الجولة، فأرسله حين يجهز.' : '';
+
+  if (appeal.kind === 'request') {
+    await notify([appeal.byId], {
+      kind: 'request.status',
+      title: outcome === 'upheld' ? `وافق المؤسس على طلبك: ${appeal.targetLabel}` : `ردّ المؤسس على طلبك: ${appeal.targetLabel}`,
+      body: appeal.resolution || (outcome === 'upheld' ? 'وافق عليه.' : 'لم يوافق عليه الآن.'),
+      link: '/editor/lead/team', ref: String(appeal._id), actorName: 'المؤسس',
+    });
+    return appeal;
+  }
 
   await Announcement.create({
     title: outcome === 'upheld' ? 'قُبل اعتراضك' : 'رُدّ اعتراضك',
-    body: `${LABEL[appeal.kind]} — «${appeal.targetLabel}»${appeal.resolution ? `: ${appeal.resolution}` : '.'}`,
+    body: `${LABEL[appeal.kind]} — «${appeal.targetLabel}»${appeal.resolution ? `: ${appeal.resolution}` : '.'}${freed}`,
     type: outcome === 'upheld' ? 'milestone' : 'info',
-    authorName: by?.name || 'المؤسس',
+    authorName: 'المؤسس',
     targetContributorIds: [appeal.byId],
   }).catch((e) => console.warn('[appeal notice failed]', e.message));
   await notify([appeal.byId], {
     kind: 'appeal.decided',
     title: outcome === 'upheld' ? 'قُبل اعتراضك' : 'رُدّ اعتراضك',
-    body: `${LABEL[appeal.kind]} — «${appeal.targetLabel}»${appeal.resolution ? `: ${appeal.resolution}` : '.'}`,
-    link: '/editor', ref: String(appeal._id), actorName: by?.name || 'المؤسس',
+    body: `${LABEL[appeal.kind]} — «${appeal.targetLabel}»${appeal.resolution ? `: ${appeal.resolution}` : '.'}${freed}`,
+    link: appeal.kind === 'pause' ? '/editor' : `/editor/lessons/${encodeURIComponent(appeal.targetId)}`,
+    ref: String(appeal._id), actorName: 'المؤسس',
+  });
+  // The lead hears how it ended, so a decision overruled is one learned from.
+  await notify([appeal.againstId], {
+    kind: 'lead.notice',
+    title: outcome === 'upheld' ? `قبل المؤسس اعتراضاً على قرارك — «${appeal.targetLabel}»` : `ردّ المؤسس اعتراضاً على قرارك — «${appeal.targetLabel}»`,
+    body: `${LABEL[appeal.kind]}، اعتراض ${appeal.byName || 'عضو'}${appeal.resolution ? `: ${appeal.resolution}` : '.'}`,
+    link: leadLinkOf(appeal), ref: `appeal:${appeal._id}`, actorName: 'المؤسس',
   });
 
   return appeal;

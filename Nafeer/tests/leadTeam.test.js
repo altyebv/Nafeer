@@ -44,6 +44,8 @@ vi.mock('@/lib/models/SubjectGuide', async () => ({
 }));
 vi.mock('@/lib/api/leadTeam', () => ({ getTeam: vi.fn(async (subjectId) => ({ subjectId })) }));
 vi.mock('@/lib/email/notify', () => ({ sendNotice: vi.fn(async () => ({ ok: true })) }));
+vi.mock('@/lib/notify', () => ({ notify: vi.fn(async () => 1) }));
+vi.mock('@/lib/models/Section', () => ({ Section: { exists: vi.fn(async () => null) } }));
 vi.mock('@/lib/audit', async (importOriginal) => ({
   ...(await importOriginal()),
   recordAudit: vi.fn(async () => null),
@@ -83,7 +85,8 @@ beforeEach(() => {
       lead: { ...LEADREC, canManageTeam: false } },
   ]);
   Lesson.seed([
-    { contentId: 'PHY_L1', subjectId: 'PHYSICS',   title: 'الحركة', createdBy: COLEAD },
+    { contentId: 'PHY_L1', subjectId: 'PHYSICS',   title: 'الحركة', status: 'draft', createdBy: null },
+    { contentId: 'PHY_L2', subjectId: 'PHYSICS',   title: 'القوى', status: 'approved', createdBy: COLEAD },
     { contentId: 'GEO_L1', subjectId: 'GEOGRAPHY', title: 'الخرائط', createdBy: OTHER },
   ]);
   Announcement.seed([
@@ -124,6 +127,15 @@ describe('pause / unpause', () => {
       expect.objectContaining({ action: 'member.pause', subjectId: 'PHYSICS' }));
   });
 
+  it('the member hears of the pause, with the reason and the appeal', async () => {
+    as(LEAD);
+    await act({ action: 'pause', contributorId: MEMBER, days: 7, reason: 'راجع ملاحظات الجولة الثانية' });
+    const { notify } = await import('@/lib/notify');
+    expect(notify).toHaveBeenCalledWith([MEMBER], expect.objectContaining({
+      kind: 'member.paused', body: expect.stringContaining('راجع ملاحظات الجولة الثانية'),
+    }));
+  });
+
   it('refuses pausing a co-lead, yourself, someone in another subject, or a bad length', async () => {
     as(LEAD);
     const reason = 'سبب واضح بما يكفي';
@@ -157,6 +169,28 @@ describe('assign', () => {
     await act({ action: 'assign', contentId: 'PHY_L1', contributorId: MEMBER });
     expect((await act({ action: 'assign', contentId: 'PHY_L1', contributorId: null })).status).toBe(200);
     expect(Lesson.docs[0].ownerId).toBeNull();
+  });
+
+  it('refuses a lesson someone is writing; a long-silent owner\'s lesson moves and they are told', async () => {
+    as(LEAD);
+    byId(COLEAD).stats = { lastActiveAt: new Date() };
+    const held = await act({ action: 'assign', contentId: 'PHY_L2', contributorId: MEMBER });
+    expect(held.status).toBe(409);
+    expect((await held.json()).error).toMatch('في عهدة خالد');
+    byId(COLEAD).stats = { lastActiveAt: new Date(Date.now() - 40 * 86_400_000) };
+    expect((await act({ action: 'assign', contentId: 'PHY_L2', contributorId: MEMBER })).status).toBe(200);
+    const { notify } = await import('@/lib/notify');
+    expect(notify).toHaveBeenCalledWith([COLEAD], expect.objectContaining({ title: 'نُقل «القوى» من عهدتك' }), expect.anything());
+  });
+
+  it('a draft with something written in it is started; one claimed and never begun is free', async () => {
+    as(LEAD);
+    byId(COLEAD).stats = { lastActiveAt: new Date() };
+    Lesson.docs[0].ownerId = COLEAD;
+    const { Section } = await import('@/lib/models/Section');
+    Section.exists.mockResolvedValueOnce({ _id: 's1' });
+    expect((await act({ action: 'assign', contentId: 'PHY_L1', contributorId: MEMBER })).status).toBe(409);
+    expect((await act({ action: 'assign', contentId: 'PHY_L1', contributorId: MEMBER })).status).toBe(200);
   });
 
   it('refuses a lesson or a member from another subject', async () => {

@@ -6,7 +6,9 @@ import { REAL_PEOPLE } from '@/lib/SeedActor';
 import { sendNotice }  from '@/lib/email/notify';
 import { appUrl }      from '@/lib/appUrl';
 import { arCount }     from '@/lib/format';
-import { normaliseLead } from '@/lib/leads';
+import { normaliseLead, isLeadAvailable } from '@/lib/leads';
+import { Appeal }      from '@/lib/models/Appeal';
+import { uncoveredReviews } from '@/lib/digest';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 
 // ─── The lead's daily digest (docs/team-leads.md L5) ──────────────────────────
@@ -83,22 +85,70 @@ export async function sendLeadDigests(now = new Date()) {
 }
 
 /**
+ * What only the founder can settle about the teams — «يحتاجك» (walk
+ * 2026-12-18). The one list the nightly digest and the overview both show, so
+ * the founder can look there and nowhere else:
+ *   review     lessons in review no lead can review now ([{ subjectId, count, own? }])
+ *   appeals    members' open appeals; requests: leads' open requests
+ *   escalated  lessons with a comment a lead raised, not yet settled
+ *   silent     leads quiet LEAD_INACTIVE_DAYS without away mode ([{ name, subjectId, days }])
+ *   led        subjects with a lead available (for the applications count)
+ * Four reads.
+ */
+export async function leadNeeds(now = new Date()) {
+  await connectDB();
+  const all = await Contributor.find({ 'lead.active': true, status: 'approved', ...REAL_PEOPLE })
+    .select('name subject lead stats.lastActiveAt').lean();
+  // Available as review requests see it: not away, and not silent for
+  // LEAD_INACTIVE_DAYS. A lead who went quiet without saying so would
+  // otherwise hide the subject's lessons from everyone.
+  const leads = all
+    .filter((c) => isLeadAvailable(c, now))
+    .map((c) => ({ id: String(c._id), lead: normaliseLead(c.lead, c.subject) }))
+    .filter((l) => l.lead);
+  const led = [...new Set(leads.map((l) => l.lead.subject))];
+  const reviewers = {};
+  for (const l of leads) if (l.lead.canReview) (reviewers[l.lead.subject] ??= []).push(l.id);
+  const silent = all
+    .filter((c) => normaliseLead(c.lead, c.subject) && !isLeadAvailable(c, now)
+      && !(c.lead.awayUntil && new Date(c.lead.awayUntil) > now))
+    .map((c) => ({
+      name: c.name || '', subjectId: c.subject,
+      days: c.stats?.lastActiveAt ? Math.floor((now - new Date(c.stats.lastActiveAt)) / 86_400_000) : null,
+    }));
+
+  const [review, appeals, escalated] = await Promise.all([
+    // Every subject: a lead's own lesson needs another lead (four eyes).
+    Lesson.aggregate([
+      { $match: { status: 'review' } },
+      { $group: { _id: { s: '$subjectId', o: { $ifNull: ['$ownerId', '$createdBy'] } }, count: { $sum: 1 } } },
+    ]),
+    Appeal.aggregate([{ $match: { status: 'open' } }, { $group: { _id: { $eq: ['$kind', 'request'] }, n: { $sum: 1 } } }]),
+    Lesson.countDocuments({ notes: { $elemMatch: { 'escalated.at': { $ne: null }, 'escalated.settledAt': null, state: 'open' } } }),
+  ]);
+  const waiting = review.map((r) => ({ subjectId: r._id.s, owner: r._id.o, count: r.count }));
+  return {
+    led,
+    review: uncoveredReviews(reviewers, waiting),
+    appeals: appeals.find((a) => a._id === false)?.n || 0,
+    requests: appeals.find((a) => a._id === true)?.n || 0,
+    escalated,
+    silent,
+  };
+}
+
+/**
  * What waits for the owner (lib/digest.js buildOwnerWaiting): applications not
- * yet reviewed, answered interviews and lessons in review where no lead is
- * active. A handful of counts, once a day.
+ * yet reviewed, answered interviews, and the teams' «يحتاجك» (leadNeeds).
+ * A handful of counts, once a day.
  */
 export async function ownerWaiting(now = new Date()) {
-  await connectDB();
-  const leads = (await Contributor.find({ 'lead.active': true, status: 'approved', ...REAL_PEOPLE })
-    .select('subject lead').lean())
-    .map((c) => normaliseLead(c.lead, c.subject))
-    .filter((l) => l && !(l.awayUntil && new Date(l.awayUntil) > now));
-  const led = [...new Set(leads.map((l) => l.subject))];
+  const { led, ...needs } = await leadNeeds(now);
   const unanswered = {
     status: 'pending', ...REAL_PEOPLE,
     dynamicAnswersSubmittedAt: null, 'interviewAnswers.submittedAt': null,
   };
-  const [toReview, fresh, answered, review] = await Promise.all([
+  const [toReview, fresh, answered] = await Promise.all([
     Contributor.countDocuments({ ...unanswered, interviewToken: null }),
     Contributor.countDocuments({ ...unanswered, interviewToken: null, createdAt: { $gte: new Date(now - 86_400_000) } }),
     Contributor.countDocuments({
@@ -106,10 +156,6 @@ export async function ownerWaiting(now = new Date()) {
       $or: [{ dynamicAnswersSubmittedAt: { $ne: null } }, { 'interviewAnswers.submittedAt': { $ne: null } }],
       'subjectsOfInterest.0': { $nin: led },
     }),
-    Lesson.aggregate([
-      { $match: { status: 'review', subjectId: { $nin: led } } },
-      { $group: { _id: '$subjectId', count: { $sum: 1 } } },
-    ]),
   ]);
-  return { toReview, fresh, answered, review: review.map((r) => ({ subjectId: r._id, count: r.count })) };
+  return { toReview, fresh, answered, ...needs };
 }

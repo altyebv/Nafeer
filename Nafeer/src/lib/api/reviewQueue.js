@@ -11,7 +11,7 @@ import { Section }  from '@/lib/models/Section';
 import { Block }    from '@/lib/models/Block';
 import { Contributor } from '@/lib/models/Contributor';
 import { trackStat } from '@/lib/trackStat';
-import { ReviewError, validateReturnComments, noteState } from '@/lib/review';
+import { ReviewError, validateReturnComments, noteState, awaitsOwner, notInReviewMessage } from '@/lib/review';
 import { buildThread, reviewTally, wordsOf } from '@/lib/conversation';
 import { LessonHistory } from '@/lib/models/LessonHistory';
 import { getLessonWithContent } from '@/lib/api/lessons';
@@ -73,7 +73,7 @@ export async function getEscalated(subjectId = null) {
   await connectDB();
   const filter = {
     status: 'draft', 'reviewState.returned': true,
-    notes: { $elemMatch: { 'escalated.at': { $ne: null }, state: 'open' } },
+    notes: { $elemMatch: { 'escalated.at': { $ne: null }, 'escalated.settledAt': null, state: 'open' } },
   };
   if (subjectId) filter.subjectId = subjectId;
   const docs = await Lesson.find(filter)
@@ -81,7 +81,7 @@ export async function getEscalated(subjectId = null) {
     .limit(50).lean();
   return docs.flatMap((d) => {
     const round = d.reviewState?.round || 0;
-    const raised = (d.notes || []).filter((n) => n.escalated?.at && noteState(n) === 'open' && (n.round ?? 0) === round);
+    const raised = (d.notes || []).filter((n) => awaitsOwner(n) && (n.round ?? 0) === round);
     if (!raised.length) return [];
     const last = raised.reduce((a, b) => (new Date(b.escalated.at) > new Date(a.escalated.at) ? b : a));
     return [{
@@ -231,7 +231,7 @@ export async function approveOrReject(contentId, type, newStatus, adminObjId, no
   const doc = await Model.findOne({ contentId });
   if (!doc) throw new Error('المحتوى غير موجود');
   if (onlyFromReview && doc.status !== 'review') {
-    throw new ReviewError('العنصر ليس بانتظار المراجعة', 'NOT_IN_REVIEW');
+    throw new ReviewError(notInReviewMessage(doc), 'NOT_IN_REVIEW');
   }
 
   // A lesson is approved only as the reviewer read it (lib/reviewStamp.js).
@@ -366,7 +366,7 @@ export async function getLessonForReview(contentId) {
       id: String(n._id), text: n.text, anchor: n.anchor || { kind: 'lesson' }, round: n.round ?? 0,
       state: noteState(n), stateAt: n.stateAt || null, stateByName: n.stateByName || null,
       replies: (n.replies || []).map((r) => ({ authorName: r.authorName, authorRole: r.authorRole, text: r.text, at: r.at })),
-      escalated: n.escalated?.at ? { at: n.escalated.at, byName: n.escalated.byName } : null,
+      escalated: awaitsOwner(n) ? { at: n.escalated.at, byName: n.escalated.byName } : null,
       createdAt: n.createdAt, authorName: n.authorName,
     }));
 

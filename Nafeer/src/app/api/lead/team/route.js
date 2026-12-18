@@ -3,15 +3,18 @@ import { connectDB } from '@/lib/db';
 import { requireContributor, requireLeadOfOwnSubject, ok, err } from '@/lib/api/guard';
 import { Contributor }  from '@/lib/models/Contributor';
 import { Lesson }       from '@/lib/models/Lesson';
+import { Section }      from '@/lib/models/Section';
 import { Announcement } from '@/lib/models/announcement';
 import { getTeam } from '@/lib/api/leadTeam';
 import { markCommunityStale } from '@/lib/community';
-import { buildPause, MAX_AWAY_DAYS, normaliseLead } from '@/lib/leads';
+import { buildPause, MAX_AWAY_DAYS, normaliseLead, assignVerdict } from '@/lib/leads';
+import { lessonOwnerId } from '@/lib/credits';
 import { AuditError, recordAudit, validateAudit } from '@/lib/audit';
 import { setBuddy, teamBuddies } from '@/lib/buddy';
 import { sendNotice } from '@/lib/email/notify';
 import { appUrl } from '@/lib/appUrl';
 import { notify } from '@/lib/notify';
+import { tellPaused, tellAway } from '@/lib/leadChanges';
 
 // ─── /api/lead/team (docs/team-leads.md L2) ───────────────────────────────────
 //   GET  ?subjectId=   → the team page (lib/api/leadTeam.js); subjectId only
@@ -97,7 +100,7 @@ const ACTIONS = {
     if (!m) return fail('العضو غير موجود في هذه المادة', 404);
     if (String(m._id) === String(user.id)) return fail('لا يمكنك إيقاف نفسك');
     // Leads answer to the owner, not to each other.
-    if (normaliseLead(m.lead, m.subject)) return fail('لا يوقف قائدٌ قائداً — هذا للمؤسس', 403);
+    if (normaliseLead(m.lead, m.subject)) return fail('لا يوقف قائدٌ قائداً — هذا للمؤسس: «اطلب من المؤسس» في صفحة الفريق', 403);
 
     let paused;
     try {
@@ -110,6 +113,7 @@ const ACTIONS = {
       target: { kind: 'contributor', id: m._id, label: m.name },
       meta: { until: paused.until },
     }));
+    after(() => tellPaused(m._id, paused, actor.name).catch((e) => console.warn('[tellPaused]', e.message)));
     return ok({ contributorId: String(m._id), paused: { until: paused.until, reason } });
   },
 
@@ -129,13 +133,27 @@ const ACTIONS = {
   async assign({ body, user, subjectId, actor }) {
     if (typeof body.contentId !== 'string' || !body.contentId) return fail('contentId مطلوب');
     const lesson = await Lesson.findOne({ contentId: body.contentId, subjectId })
-      .select('contentId title createdBy ownerId').lean();
+      .select('contentId title status revising createdBy ownerId').lean();
     if (!lesson) return fail('الدرس غير موجود في هذه المادة', 404);
 
     let to = null;
     if (body.contributorId != null) {
       to = await memberOf(subjectId, body.contributorId);
       if (!to) return fail('العضو غير موجود في هذه المادة', 404);
+    }
+
+    // Only what nobody is writing (lib/leads.js assignVerdict); taking a lesson
+    // from someone at work on it is a takeover, with a reason they can appeal.
+    const ownerId = lessonOwnerId(lesson);
+    const holder = ownerId && ownerId !== String(user.id)
+      ? await Contributor.findById(ownerId).select('name email status paused stats.lastActiveAt').lean()
+      : null;
+    // Started, as the claim limit counts it: sent or approved, or a section written.
+    const started = !!holder && (lesson.status !== 'draft' || !!lesson.revising
+      || !!(await Section.exists({ lessonContentId: lesson.contentId })));
+    const verdict = assignVerdict(holder, { started });
+    if (verdict === 'held') {
+      return fail(`«${lesson.title}» في عهدة ${holder.name}، والعمل فيه جارٍ. لنقله: اطلب إعادته، أو تولَّ الدرس بسبب مكتوب.`, 409);
     }
 
     const from = lesson.ownerId ? String(lesson.ownerId) : null;
@@ -145,8 +163,14 @@ const ACTIONS = {
       recordAudit(actor, {
         action: 'lesson.assign', subjectId,
         target: { kind: 'lesson', id: lesson.contentId, label: lesson.title },
-        meta: { from, to: to ? String(to._id) : null },
+        meta: { from, to: to ? String(to._id) : null, ...(verdict === 'abandoned' ? { abandoned: true } : {}) },
       }),
+      // A paused or long-silent owner hears that the lesson moved on.
+      verdict === 'abandoned' && notify([holder._id], {
+        kind: 'lesson.intervention', title: `نُقل «${lesson.title}» من عهدتك`,
+        body: `أسنده ${actor.name}${to ? ` إلى ${to.name}` : ' لمن يتولّاه'}. يبقى ما كتبته فيه باسمك.`,
+        link: '/editor', ref: `assign:${lesson.contentId}`, actorName: actor.name,
+      }, { skip: user.id }),
       // Tell the new owner on their dashboard — the announcement list they
       // already load, so no new request on their side.
       to && String(to._id) !== String(user.id) && Announcement.create({
@@ -266,5 +290,7 @@ async function setAway(body) {
     action: 'lead.away', subjectId: user.subject, target: { kind: 'lead', id: user.id, label: user.name || '' },
     meta: { awayUntil },
   }));
+  after(() => tellAway({ id: user.id, name: user.name, subject: user.subject }, awayUntil)
+    .catch((e) => console.warn('[tellAway]', e.message)));
   return ok({ awayUntil });
 }

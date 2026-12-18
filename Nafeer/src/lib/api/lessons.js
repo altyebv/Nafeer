@@ -9,14 +9,14 @@ import { applyVersionBump, initialChangelog } from '@/lib/models/versioning';
 import { VersionConflict, updateAtVersion, hasBaseVersion } from '@/lib/api/versionCheck';
 import { savePublishedCopy, dropPublishedCopy } from '@/lib/publishedCopy';
 import { trackStat } from '@/lib/trackStat';
-import { assertCanSubmit, ReviewError, noteActionError, noteActionChanges, validateReply, validateQuestion, cleanAnchor } from '@/lib/review';
+import { assertCanSubmit, ReviewError, noteActionError, noteActionChanges, validateReply, validateQuestion, cleanAnchor, awaitsOwner } from '@/lib/review';
 import { hasMissingImage, MISSING_IMAGE } from '@/lib/imageRequests';
 import { unreadyWidget } from '@/lib/widgets';
 import { approveLessonItems } from '@/lib/lessonItems';
 import { markCommunityStale } from '@/lib/community';
 import { buddyAfterApprovalLater } from '@/lib/buddy';
 import { lessonOwnerId } from '@/lib/credits';
-import { notifyConversation } from '@/lib/reviewNotify';
+import { notifyConversation, notifyEscalated, notifyEscalationSettled } from '@/lib/reviewNotify';
 
 export { writeHistory };
 
@@ -343,6 +343,8 @@ export async function actOnLessonNote(contentId, noteId, action, { side, actor, 
 
   const refusal = noteActionError(action, note, side, lesson);
   if (refusal) throw new ReviewError(refusal, 'NOT_ALLOWED');
+  // The founder's first answer or drop on a raised comment settles it.
+  const settling = side === 'owner' && (action === 'reply' || action === 'drop') && awaitsOwner(note);
 
   if (action === 'reply') {
     note.replies.push({
@@ -355,8 +357,11 @@ export async function actOnLessonNote(contentId, noteId, action, { side, actor, 
   } else {
     note.set(noteActionChanges(action, actor));
   }
+  if (settling) note.set('escalated.settledAt', new Date());
 
   await lesson.save();
+  if (action === 'escalate') await notifyEscalated({ lesson, note, by: actor });
+  if (settling) await notifyEscalationSettled({ lesson, note, action, text: note.replies.at(-1)?.text });
   // A reply reaches the other side's inbox (docs/notifications.md): the
   // author's goes to whoever wrote the comment, the reviewer's to the author.
   if (action === 'reply') {

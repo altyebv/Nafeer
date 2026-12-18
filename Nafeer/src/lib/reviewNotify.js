@@ -11,6 +11,7 @@ import { Contributor } from '@/lib/models/Contributor';
 import { REAL_PEOPLE } from '@/lib/SeedActor';
 import { sendEmail } from '@/lib/email/emailService';
 import { appUrl } from '@/lib/appUrl';
+import { emailOwners } from '@/lib/email/notify';
 import { notify, reviewersOf, clip, TITLE_MAX } from '@/lib/notify';
 import { Notification } from '@/lib/models/Notification';
 import { notesCount } from '@/shared/inbox';
@@ -23,14 +24,24 @@ const leadLink = (contentId) => `/editor/lead?c=${encodeURIComponent(contentId)}
 /**
  * A lesson was sent for review: its subject's leads who can review it now
  * hear of it in their inbox. `by` is { id, name } of who sent it; a lead who
- * sends their own lesson is not told. With no lead around, nobody is: the
- * founder's daily digest already counts it.
+ * sends their own lesson is not told. With no lead around, the sender hears
+ * that it waits (walk 2026-12-18), and the founder's daily digest counts it.
  */
 export async function notifyReviewRequested(lesson, by) {
   try {
     if (!lesson?.subjectId) return;
     const again = (lesson.reviewState?.round || 0) > 0;
-    await notify(await reviewersOf(lesson.subjectId), {
+    const reviewers = (await reviewersOf(lesson.subjectId)).filter((id) => String(id) !== String(by?.id));
+    if (!reviewers.length) {
+      await notify([by?.id], {
+        kind: 'review.reply',
+        title: `لا قائد متاح لمراجعة «${lesson.title}» الآن`,
+        body: 'يُراجَع حين يعود قائد المادة، ويظهر للمؤسس في ملخّصه اليومي.',
+        link: `/editor/lessons/${encodeURIComponent(lesson.contentId)}`, ref: lesson.contentId,
+      });
+      return;
+    }
+    await notify(reviewers, {
       kind: 'review.requested',
       title: again ? `«${lesson.title}» عاد بعد التعديل` : `«${lesson.title}» ينتظر مراجعتك`,
       body: by?.name ? `أُرسل للمراجعة من ${by.name}.` : 'أُرسل للمراجعة.',
@@ -61,6 +72,61 @@ export async function notifyConversation({ lesson, toId, by, text, asking }) {
     actorName: by?.name || '',
     push: !!asking,
   }, { skip: by?.id });
+}
+
+/**
+ * A lead raised a comment to the founder (docs/review-conversation.md R2). The
+ * author hears that it is the founder's now and doesn't hold up a resend; the
+ * founder gets an email, as for an appeal: both are rare and someone waits.
+ */
+export async function notifyEscalated({ lesson, note, by }) {
+  try {
+    const ownerId = lesson.ownerId || lesson.createdBy;
+    await notify([ownerId], {
+      kind: 'review.reply',
+      title: `رُفعت ملاحظة في «${lesson.title}» إلى المؤسس`,
+      body: 'يحسمها المؤسس، ولا تمنعك من إعادة الإرسال.',
+      link: `/editor/lessons/${encodeURIComponent(lesson.contentId)}?review=1`,
+      ref: lesson.contentId, actorName: by?.name || '',
+    }, { skip: by?.id });
+    await emailOwners(
+      `ملاحظة رُفعت إليك من ${by?.name || 'قائد فريق'}`,
+      `في «${lesson.title}»:\n${clip(note.text || '', 400)}\n\nللحسم: ${appUrl('/admin/dashboard#review')}`,
+    );
+  } catch (e) {
+    console.warn('[notifyEscalated]', e.message);
+  }
+}
+
+/**
+ * The founder settled a raised comment: the lead who raised it hears how, and
+ * the author too when it was dropped (a reply reaches them already).
+ */
+export async function notifyEscalationSettled({ lesson, note, action, text }) {
+  try {
+    const dropped = action === 'drop';
+    const how = dropped ? 'أسقطها' : 'ردّ عليها';
+    const leadId = note.escalated?.byId;
+    if (leadId) {
+      await notify([leadId], {
+        kind: 'lead.notice',
+        title: `حسم المؤسس ملاحظتك في «${lesson.title}»`,
+        body: dropped ? 'أسقطها.' : `ردّ: ${text || ''}`,
+        link: leadLink(lesson.contentId), ref: `${lesson.contentId}:${note._id}`, actorName: 'المؤسس',
+      });
+    }
+    if (dropped) {
+      await notify([lesson.ownerId || lesson.createdBy], {
+        kind: 'review.reply',
+        title: `حسم المؤسس ملاحظة في «${lesson.title}»`,
+        body: `${how}، فلا حاجة لتعديلها.`,
+        link: `/editor/lessons/${encodeURIComponent(lesson.contentId)}?review=1`,
+        ref: lesson.contentId, actorName: 'المؤسس',
+      });
+    }
+  } catch (e) {
+    console.warn('[notifyEscalationSettled]', e.message);
+  }
 }
 
 /**

@@ -9,6 +9,7 @@ vi.mock('@/lib/db',        () => ({ connectDB: vi.fn(async () => {}) }));
 vi.mock('next/server', async (importOriginal) => ({ ...(await importOriginal()), after: (fn) => fn() }));
 vi.mock('@/lib/email/emailService', () => ({ sendEmail: vi.fn(async () => ({ ok: true })) }));
 vi.mock('@/lib/audit', async (importOriginal) => ({ ...(await importOriginal()), recordAudit: vi.fn(async () => null) }));
+vi.mock('@/lib/notify', () => ({ notify: vi.fn(async () => 1) }));
 
 // The real pipeline is never run here: its answer is set per test.
 const { pub, q, people, lessonDocs } = vi.hoisted(() => {
@@ -32,6 +33,7 @@ vi.mock('@/lib/models/announcement', () => ({ Announcement: { create: vi.fn(asyn
 vi.mock('@/lib/models/Contributor', () => ({
   Contributor: {
     findById: vi.fn((id) => q(people.find((p) => p._id === id) ?? null)),
+    findOne: vi.fn((f) => q(people.find((p) => p._id === f._id && p.subject === f.subject) ?? null)),
     updateOne: vi.fn(async () => ({ matchedCount: 1 })),
   },
 }));
@@ -50,8 +52,9 @@ const { Contributor }  = await import('@/lib/models/Contributor');
 const { Announcement } = await import('@/lib/models/announcement');
 const { sendEmail }    = await import('@/lib/email/emailService');
 const { recordAudit }  = await import('@/lib/audit');
+const { notify }       = await import('@/lib/notify');
 const { requestRelease, applyDueReleases, cancelRelease, RELEASE_HOLD_HOURS } = await import('@/lib/releases');
-const { fileAppeal, resolveAppeal } = await import('@/lib/appeals');
+const { fileAppeal, resolveAppeal, fileLeadRequest } = await import('@/lib/appeals');
 const { buildLeadDigest } = await import('@/lib/leadDigest');
 const { previewDelta }    = await import('@/lib/deltaEngine');
 const releasesRoute = await import('@/app/api/lead/releases/route');
@@ -141,6 +144,18 @@ describe('cancelRelease', () => {
     await expect(cancelRelease('r1', { by: LEAD })).rejects.toMatchObject({ status: 409 });
     expect(Release.findOneAndUpdate.mock.calls[0][0]).toMatchObject({ status: 'held' });
   });
+
+  it('the lead who asked hears why the founder stopped it', async () => {
+    Release.findOneAndUpdate.mockReturnValueOnce(q({ _id: 'r1', subjectId: 'PHYSICS', requestedById: 'lead', cancelReason: 'درس الأنهار فيه رقم خاطئ' }));
+    await cancelRelease('r1', { by: { id: 'admin', name: 'المؤسس' }, reason: 'درس الأنهار فيه رقم خاطئ' });
+    expect(notify).toHaveBeenCalledWith(['lead'], expect.objectContaining({ kind: 'lead.notice', body: expect.stringContaining('رقم خاطئ') }));
+  });
+
+  it('their own cancel tells nobody', async () => {
+    Release.findOneAndUpdate.mockReturnValueOnce(q({ _id: 'r1', subjectId: 'PHYSICS', requestedById: 'lead' }));
+    await cancelRelease('r1', { by: { id: 'lead', name: 'سارة' } });
+    expect(notify).not.toHaveBeenCalled();
+  });
 });
 
 describe('previewDelta', () => {
@@ -167,7 +182,7 @@ describe('appeals', () => {
     );
     lessonDocs.length = 0;
     lessonDocs.push(
-      { contentId: 'L1', subjectId: 'PHYSICS', title: 'الحركة', createdBy: 'free', reviewState: { returned: true, returnedByName: 'سارة' } },
+      { contentId: 'L1', subjectId: 'PHYSICS', title: 'الحركة', createdBy: 'free', reviewedBy: 'lead', reviewState: { returned: true, returnedByName: 'سارة' } },
       { contentId: 'L2', subjectId: 'PHYSICS', title: 'القوة', createdBy: 'other', reviewState: { returned: true } },
     );
   });
@@ -198,10 +213,65 @@ describe('appeals', () => {
     expect(Announcement.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'قُبل اعتراضك', targetContributorIds: ['paused'] }));
   });
 
+  it('the lead whose decision it is hears of the appeal', async () => {
+    const a = await fileAppeal({ id: 'free', name: 'منى' }, { kind: 'return', lessonId: 'L1', text }, NOW);
+    expect(a.againstId).toBe('lead');
+    expect(notify).toHaveBeenCalledWith(['lead'], expect.objectContaining({ kind: 'lead.notice', body: expect.stringContaining(text) }));
+  });
+
+  it('upholding a return drops the round\'s open comments, and the lead hears it', async () => {
+    const note = (state, round) => ({ noteType: 'review_feedback', state, round, set(v) { Object.assign(this, v); } });
+    const notes = [note('open', 2), note('fixed', 2), note('open', 1)];
+    const save = vi.fn(async () => {});
+    lessonDocs.push({ contentId: 'L3', reviewState: { round: 2 }, notes, save });
+    Appeal.findOneAndUpdate.mockReturnValueOnce(q({ _id: 'a2', kind: 'return', targetId: 'L3', targetLabel: 'الطاقة', byId: 'free', byName: 'منى', againstId: 'lead', status: 'upheld', resolution: 'الأمثلة من الكتاب' }));
+    await resolveAppeal('a2', { outcome: 'upheld', resolution: 'الأمثلة من الكتاب', by: { name: 'المؤسس' } }, NOW);
+    expect(notes.map((n) => n.state)).toEqual(['dropped', 'fixed', 'open']);
+    expect(save).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenCalledWith(['free'], expect.objectContaining({ body: expect.stringContaining('أُسقطت ملاحظات الجولة') }));
+    expect(notify).toHaveBeenCalledWith(['lead'], expect.objectContaining({ title: expect.stringContaining('قبل المؤسس اعتراضاً') }));
+  });
+
   it('dismissing changes nothing but the appeal', async () => {
     Appeal.findOneAndUpdate.mockReturnValueOnce(q({ _id: 'a1', kind: 'pause', byId: 'paused', targetLabel: 'x', status: 'dismissed' }));
     await resolveAppeal('a1', { outcome: 'dismissed', by: { name: 'المالك' } }, NOW);
     expect(Contributor.updateOne).not.toHaveBeenCalled();
+  });
+});
+
+describe('a lead asks the founder', () => {
+  const lead = { id: 'lead', name: 'سارة', subject: 'PHYSICS', lead: { active: true } };
+  const text = 'خالد لم يراجع شيئاً منذ ثلاثة أسابيع والدروس تتراكم';
+  beforeEach(() => {
+    people.length = 0;
+    people.push({ _id: 'a'.repeat(24), name: 'عمر', subject: 'PHYSICS' });
+  });
+
+  it('only a lead, with a topic and words', async () => {
+    await expect(fileLeadRequest({ id: 'm', lead: null }, { topic: 'other', text })).rejects.toMatchObject({ status: 403 });
+    await expect(fileLeadRequest(lead, { topic: 'nope', text })).rejects.toMatchObject({ status: 400 });
+    await expect(fileLeadRequest(lead, { topic: 'other', text: 'قصير' })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('goes to the founder by email, one open per topic', async () => {
+    const r = await fileLeadRequest(lead, { topic: 'colead_off', text });
+    expect(r).toMatchObject({ kind: 'request', targetId: 'colead_off', subjectId: 'PHYSICS', byId: 'lead' });
+    expect(sendEmail).toHaveBeenCalled();
+    Appeal.exists.mockResolvedValueOnce({ _id: 'x' });
+    await expect(fileLeadRequest(lead, { topic: 'colead_off', text })).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('about a member, only one of the team', async () => {
+    await expect(fileLeadRequest(lead, { topic: 'member', text, memberId: 'b'.repeat(24) })).rejects.toMatchObject({ status: 400 });
+    const r = await fileLeadRequest(lead, { topic: 'member', text, memberId: 'a'.repeat(24) });
+    expect(r).toMatchObject({ targetId: `member:${'a'.repeat(24)}`, targetLabel: 'أمر يخصّ عمر' });
+  });
+
+  it('the answer reaches the lead, with no dashboard announcement', async () => {
+    Appeal.findOneAndUpdate.mockReturnValueOnce(q({ _id: 'a3', kind: 'request', byId: 'lead', targetLabel: 'قائد ثانٍ للمادة', status: 'upheld', resolution: 'عيّنت هالة' }));
+    await resolveAppeal('a3', { outcome: 'upheld', resolution: 'عيّنت هالة', by: { name: 'المؤسس' } }, NOW);
+    expect(notify).toHaveBeenCalledWith(['lead'], expect.objectContaining({ kind: 'request.status', body: 'عيّنت هالة' }));
+    expect(Announcement.create).not.toHaveBeenCalled();
   });
 });
 

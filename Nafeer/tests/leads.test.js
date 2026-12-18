@@ -15,7 +15,7 @@ const { AuditEvent }  = await import('@/lib/models/AuditEvent');
 const { fakeModel }   = await import('./helpers/fakeModel.js');
 const {
   LEAD_PERMISSIONS, DEFAULT_LEAD_PERMISSIONS, leadCan, normaliseLead, pickLeadPermissions,
-  isPaused, buildPause, isLeadAvailable,
+  isPaused, buildPause, isLeadAvailable, assignVerdict,
 } = await import('@/lib/leads');
 const { requireContributor, requireLead, requireLeadOfContent } = await import('@/lib/api/guard');
 const { validateAudit, recordAudit, AuditError } = await import('@/lib/audit');
@@ -351,5 +351,28 @@ describe('the guard and a paused member', () => {
   it('an expired pause no longer blocks', async () => {
     signInAs({ id: 'c_expired', role: 'contributor' });
     await expect(requireContributor({ write: true })).resolves.toMatchObject({ id: 'c_expired' });
+  });
+});
+
+describe('assignVerdict: what «أسند» may move', () => {
+  const now = new Date('2026-12-18T12:00:00Z');
+  const ago = (d) => new Date(now - d * 86_400_000);
+  const member = (extra = {}) => ({ status: 'approved', email: 'm@example.com', stats: { lastActiveAt: ago(2) }, ...extra });
+
+  it('nobody\'s lessons are free', () => {
+    expect(assignVerdict(null, { now })).toBe('free');
+    expect(assignVerdict(member({ email: 'system_seed@nafeer.local' }), { now })).toBe('free');
+    expect(assignVerdict(member({ status: 'left' }), { now })).toBe('free');
+    expect(assignVerdict(member(), { started: false, now })).toBe('free');
+  });
+
+  it('a paused or long-silent owner\'s lesson can move', () => {
+    expect(assignVerdict(member({ paused: { active: true, until: null } }), { now })).toBe('abandoned');
+    expect(assignVerdict(member({ stats: { lastActiveAt: ago(31) } }), { now })).toBe('abandoned');
+  });
+
+  it('someone at work on it keeps it', () => {
+    expect(assignVerdict(member(), { now })).toBe('held');
+    expect(assignVerdict(member({ stats: {} }), { now })).toBe('held');
   });
 });

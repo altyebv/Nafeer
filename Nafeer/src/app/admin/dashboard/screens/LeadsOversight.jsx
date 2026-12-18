@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Card, ConfirmButton, Dialog, Field, Textarea } from '@/components/ui';
 import { formatDate, formatRelative } from '@/lib/format';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
+import { ADMIN_REVIEW_ENDPOINTS } from '@/components/review/LessonReview';
+import { ReviewThread } from '@/components/review/ReviewConversation';
 
 // ─── The owner's oversight of leads (docs/team-leads.md L5) ───────────────────
 // Two panels on the «قادة الفرق» screen, each loading its own list:
@@ -93,26 +95,42 @@ export function ReleasesPanel() {
 
 // ─── Appeals ──────────────────────────────────────────────────────────────────
 
-const KIND = { return: 'إعادة درس', intervention: 'تدخّل في درس', pause: 'إيقاف التعديل' };
+const KIND = { return: 'إعادة درس', intervention: 'تدخّل في درس', pause: 'إيقاف التعديل', request: 'طلب قائد' };
 
 export function AppealsPanel() {
   const { data, error, load } = useList('/api/admin/appeals');
   const [resolving, setResolving] = useState(null);
+  const [showing, setShowing] = useState(null);
   if (error) return <p className="t-label text-danger">{error}</p>;
   if (!data || (!data.open.length && !data.resolved.length)) return null;
 
   return (
-    <Card title="الاعتراضات" actions={data.open.length ? <Badge tone="warn">{data.open.length} مفتوح</Badge> : null}>
-      {data.open.length === 0 && <p className="t-label text-fg-subtle">لا اعتراضات مفتوحة.</p>}
+    <Card title="الاعتراضات وطلبات القادة" actions={data.open.length ? <Badge tone="warn">{data.open.length} مفتوح</Badge> : null}>
+      {data.open.length === 0 && <p className="t-label text-fg-subtle">لا اعتراضات ولا طلبات مفتوحة.</p>}
       <ul className="flex flex-col gap-2">
         {data.open.map((a) => (
           <li key={a._id} className="flex flex-col gap-2 p-3 rounded-control border border-line">
             <span className="t-caption text-fg-subtle">
               {subjectName(a.subjectId)} · {KIND[a.kind]}{a.againstName ? ` — قرار ${a.againstName}` : ''} · {formatRelative(a.createdAt)}
             </span>
-            <span className="t-label text-fg"><strong>{a.byName}</strong> على «{a.targetLabel}»</span>
+            <span className="t-label text-fg"><strong>{a.byName}</strong> {a.kind === 'request' ? `: ${a.targetLabel}` : `على «${a.targetLabel}»`}</span>
             <p className="read t-body text-fg whitespace-pre-wrap">{a.text}</p>
-            <Button size="sm" variant="secondary" className="self-start" onClick={() => setResolving(a)}>ردّ…</Button>
+            <div className="flex gap-2 flex-wrap">
+              <Button size="sm" variant="secondary" onClick={() => setResolving(a)}>ردّ…</Button>
+              {(a.kind === 'return' || a.kind === 'intervention') && a.targetId && (
+                <Button size="sm" variant="ghost" onClick={() => setShowing(showing === a._id ? null : a._id)}>
+                  {showing === a._id ? 'أخفِ الدرس' : 'اعرض الدرس والمراجعة'}
+                </Button>
+              )}
+            </div>
+            {/* The lesson and its review conversation, loaded only when opened. */}
+            {showing === a._id && (
+              <div className="border-t border-line pt-3">
+                <ReviewThread endpoints={ADMIN_REVIEW_ENDPOINTS}
+                  row={{ contentId: a.targetId, type: 'lesson', title: a.targetLabel, status: 'draft', mine: false, why: 'returned' }}
+                  onDone={() => setShowing(null)} />
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -133,7 +151,16 @@ export function AppealsPanel() {
   );
 }
 
+// What each decision does (lib/appeals.js resolveAppeal).
+const DECIDE_HINT = {
+  pause: 'قبول الاعتراض يرفع الإيقاف فوراً. يصل ردّك إلى العضو، ويُبلَّغ القائد بالقرار.',
+  return: 'قبوله يُسقط ملاحظات الجولة فيستطيع العضو إعادة الإرسال. يصل ردّك إلى العضو، ويُبلَّغ القائد بالقرار.',
+  intervention: 'قبوله يُنهي التدخّل فوراً. يصل ردّك إلى العضو، ويُبلَّغ القائد بالقرار.',
+  request: 'يصل ردّك إلى القائد في إشعاراته. الموافقة لا تنفّذ شيئاً بنفسها: نفّذ ما وافقت عليه من شاشة القادة.',
+};
+
 function ResolveDialog({ appeal, onClose, onDone }) {
+  const request = appeal.kind === 'request';
   const [resolution, setResolution] = useState('');
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
@@ -145,16 +172,14 @@ function ResolveDialog({ appeal, onClose, onDone }) {
   };
 
   return (
-    <Dialog open onClose={onClose} title={`اعتراض ${appeal.byName}`}
-      description={appeal.kind === 'pause'
-        ? 'قبول الاعتراض يرفع الإيقاف فوراً. يصل ردّك إلى العضو في لوحته.'
-        : 'يصل ردّك إلى العضو في لوحته. إن قبلته فأصلح الأمر بنفسك: عدّل الدرس، أو أسنده، أو راجع صلاحيات القائد.'}
+    <Dialog open onClose={onClose} title={`${request ? 'طلب' : 'اعتراض'} ${appeal.byName}`}
+      description={DECIDE_HINT[appeal.kind]}
       footer={<>
         <Button variant="ghost" onClick={onClose} disabled={!!busy}>إلغاء</Button>
-        <Button variant="secondary" onClick={() => decide('dismissed')} loading={busy === 'dismissed'} disabled={!!busy}>ردّ الاعتراض</Button>
-        <Button variant="primary" onClick={() => decide('upheld')} loading={busy === 'upheld'} disabled={!!busy}>اقبله</Button>
+        <Button variant="secondary" onClick={() => decide('dismissed')} loading={busy === 'dismissed'} disabled={!!busy}>{request ? 'لا أوافق' : 'ردّ الاعتراض'}</Button>
+        <Button variant="primary" onClick={() => decide('upheld')} loading={busy === 'upheld'} disabled={!!busy}>{request ? 'أوافق' : 'اقبله'}</Button>
       </>}>
-      <Field label="ردّك (يراه العضو)" error={error}>
+      <Field label={request ? 'ردّك (يراه القائد)' : 'ردّك (يراه العضو، ويُبلَّغ به القائد)'} error={error}>
         <Textarea rows={3} value={resolution} maxLength={1000} onChange={(e) => setResolution(e.target.value)} />
       </Field>
     </Dialog>

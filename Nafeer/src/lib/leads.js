@@ -107,6 +107,33 @@ export function buildPause({ days = null, reason, by }, now = new Date()) {
 
 // ─── Away mode and the owner's fallback (L2) ─────────────────────────────────
 
+// ─── Assigning a lesson (walk 2026-12-18) ────────────────────────────────────
+// «أسند» hands out lessons nobody is writing. Taking one from someone who is
+// still working on it is a takeover: it needs canIntervene and a reason, and
+// they can appeal (lib/intervention.js). Without this, assign went round it.
+export const ABANDONED_DAYS = 30;
+
+/**
+ * Whether a lead may assign a lesson held by `holder` (the current owner:
+ * { status, email, paused, stats.lastActiveAt }, or null when nobody, or the
+ * lead themself, holds it). `started`: the holder has written in it.
+ *   'free'      — nobody's: unowned, the seed scaffold, its owner left, or
+ *                 claimed or assigned and never started
+ *   'abandoned' — the owner is paused or silent ABANDONED_DAYS; allowed, and
+ *                 they are told
+ *   'held'      — someone is on it (or joined and has no activity yet): refused
+ */
+export function assignVerdict(holder, { started = true, now = new Date() } = {}) {
+  if (!holder || !started) return 'free';
+  if (/@nafeer\.local$/i.test(holder.email || '')) return 'free';
+  if (holder.status !== 'approved') return 'free';
+  if (isPaused(holder.paused, now)) return 'abandoned';
+  const last = holder.stats?.lastActiveAt;
+  // No activity recorded yet: a newcomer, so still theirs.
+  if (last && now - new Date(last) >= ABANDONED_DAYS * DAY_MS) return 'abandoned';
+  return 'held';
+}
+
 // A lead with no activity for this long is treated as away.
 export const LEAD_INACTIVE_DAYS = 14;
 export const MAX_AWAY_DAYS = 60;

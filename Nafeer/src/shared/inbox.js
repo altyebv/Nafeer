@@ -59,6 +59,7 @@ export function inboxGroups(items, seenAt, now = new Date()) {
 export const ALWAYS_ON = [
   { kinds: ['lesson.returned'], label: 'أُعيد درسك بملاحظات' },
   { kinds: ['review.requested'], label: 'درس ينتظر مراجعتك' },
+  { kinds: ['member.paused'], label: 'أُوقف تعديلك، مع السبب' },
 ];
 
 export const MUTE_GROUPS = [
@@ -69,6 +70,7 @@ export const MUTE_GROUPS = [
   { id: 'lead', kinds: ['welcome', 'checkin'], label: 'ترحيب قائدك وسؤاله عنك' },
   { id: 'requests', kinds: ['request.status', 'appeal.decided'], label: 'طلباتك واعتراضاتك' },
   { id: 'releases', kinds: ['release.done', 'release.failed'], label: 'الإصدارات' },
+  { id: 'leading', kinds: ['lead.notice'], label: 'ما يخصّ قيادتك: الاعتراضات، وما حسمه المؤسس، وزميلك في القيادة' },
 ];
 
 const MUTABLE = new Set(MUTE_GROUPS.flatMap((g) => g.kinds));
