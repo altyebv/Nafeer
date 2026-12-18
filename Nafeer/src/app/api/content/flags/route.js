@@ -39,7 +39,8 @@ export async function GET() {
 
   try {
     const manifest    = await getManifest().catch(() => null);
-    const featureFlags = manifest?.featureFlags || DEFAULT_FLAGS;
+    // A flag the manifest never stored shows the value the app assumes for it.
+    const featureFlags = { ...DEFAULT_FLAGS, ...(manifest?.featureFlags || {}) };
     return NextResponse.json({ ok: true, featureFlags });
   } catch (e) {
     console.error('[GET /api/content/flags]', e);
