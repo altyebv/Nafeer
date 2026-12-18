@@ -161,6 +161,25 @@ export async function removeSubjectEntry(subjectId) {
 }
 
 /** Merge-update only the featureFlags field. */
+/**
+ * Shows or hides a published subject in the app. A subject switched off is not
+ * synced; publishing keeps the setting. False when the subject has no entry.
+ */
+export async function setSubjectEnabled(subjectId, enabled) {
+  const db  = getAdminFirestore();
+  const ref = db.collection(COLLECTION).doc(DOC);
+  return db.runTransaction(async (tx) => {
+    const snap     = await tx.get(ref);
+    const subjects = snap.exists ? (snap.data().subjects || []) : [];
+    if (!subjects.some((s) => s.id === subjectId)) return false;
+    tx.update(ref, {
+      subjects:  subjects.map((s) => (s.id === subjectId ? { ...s, enabled } : s)),
+      updatedAt: new Date().toISOString(),
+    });
+    return true;
+  });
+}
+
 export async function updateFeatureFlags(flags) {
   const db  = getAdminFirestore();
   const ref = db.collection(COLLECTION).doc(DOC);
