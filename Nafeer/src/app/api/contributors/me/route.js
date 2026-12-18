@@ -1,5 +1,6 @@
 import { cleanSkills } from '@/shared/skills';
 import { cleanWhatsapp, HELLO_MAX } from '@/lib/buddy';
+import { cleanMutes } from '@/shared/inbox';
 import { NextResponse } from 'next/server';
 import { getCurrentUser, signToken, setAuthCookie, buildTokenPayload } from '@/lib/auth';
 import { connectDB } from '@/lib/db';
@@ -94,6 +95,9 @@ export async function PATCH(request) {
     }
   }
 
+  // What they switched off (docs/notifications.md N3).
+  if (Array.isArray(body.notifMute)) update.notifMute = cleanMutes(body.notifMute);
+
   if (typeof body.username === 'string') {
     const USERNAME_RE = /^[\w\u0600-\u06FF._-]{3,20}$/;
     const u = body.username.trim();
@@ -125,7 +129,7 @@ export async function PATCH(request) {
     const token = await signToken(buildTokenPayload(contributor));
     await setAuthCookie(token);
 
-    return NextResponse.json({ ok: true, data: { username: contributor.username, bio: contributor.bio, skills: contributor.skills || [], buddy: contributor.buddy || {} } });
+    return NextResponse.json({ ok: true, data: { username: contributor.username, bio: contributor.bio, skills: contributor.skills || [], buddy: contributor.buddy || {}, notifMute: contributor.notifMute || [] } });
   } catch (err) {
     if (err.code === 11000) {
       return NextResponse.json({ ok: false, error: 'اسم المستخدم مستخدم بالفعل' }, { status: 409 });
