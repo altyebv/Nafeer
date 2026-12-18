@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { Eye, HandHeart } from 'lucide-react';
 import { SectionHeader } from './ui/shared';
 import { formatNumber } from '@/lib/format';
+import { Button, Field, Input } from '@/components/ui';
 
 // ── Toggle switch ─────────────────────────────────────────────────────────────
 function Toggle({ checked, onChange, loading }) {
@@ -77,26 +78,20 @@ function HqLinkRow({ value, onSaved, showToast }) {
     if (data.ok) { onSaved(data.data.hqWhatsapp || ''); showToast(link.trim() ? 'تم الحفظ ✓' : 'أُزيل الرابط'); }
     else setError(data.error || 'لم يُحفظ');
   };
+  // Role tokens and the shared controls (docs/design-system.md), so the design
+  // lint's ratchet stays where it was.
   return (
-    <div className="px-5 py-4 rounded-xl space-y-3" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}>
-      <div>
-        <p className="text-sm font-arabic text-ink-100 font-medium">مجموعة «نفير HQ» على واتساب</p>
-        <p className="text-xs text-ink-500 mt-0.5 leading-relaxed">
-          للتعريف والاستقبال. يراه كل مساهم معتمد في لوحته، والجدد بارزاً في أسبوعيهم الأولين. لا يظهر للعامة ولا في الصفحة الرئيسية.
-        </p>
+    <div className="px-5 py-4 rounded-card border border-line bg-raised flex flex-col gap-3">
+      <Field label="مجموعة «نفير HQ» على واتساب" error={error || undefined}
+        hint="للتعريف والاستقبال. يراه كل مساهم معتمد في لوحته، والجدد بارزاً في أسبوعيهم الأولين. لا يظهر للعامة ولا في الصفحة الرئيسية.">
+        <Input type="url" dir="ltr" value={link} onChange={(e) => setLink(e.target.value)}
+          placeholder="https://chat.whatsapp.com/…" />
+      </Field>
+      <div className="flex justify-end">
+        <Button variant="primary" size="sm" onClick={save} loading={busy} disabled={link.trim() === (value || '')}>
+          احفظ
+        </Button>
       </div>
-      <div className="flex gap-2">
-        <input type="url" dir="ltr" value={link} onChange={(e) => setLink(e.target.value)}
-          placeholder="https://chat.whatsapp.com/…"
-          className="flex-1 min-w-0 px-3 py-2 rounded-lg text-sm bg-transparent text-ink-100"
-          style={{ border: '1px solid rgba(255,255,255,0.12)' }} />
-        <button type="button" onClick={save} disabled={busy || link.trim() === (value || '')}
-          className="px-4 py-2 rounded-lg text-sm font-arabic font-semibold disabled:opacity-40"
-          style={{ background: 'var(--accent, #d4891e)', color: '#0e0c09' }}>
-          {busy ? '…' : 'احفظ'}
-        </button>
-      </div>
-      {error && <p className="text-xs text-red-400 font-arabic">{error}</p>}
     </div>
   );
 }
@@ -201,7 +196,7 @@ export function SiteSettingsSection() {
 
             {/* ── Contributors' community ── */}
             <div>
-              <p className="text-sm font-arabic font-semibold text-ink-400 mb-3">مجتمع المساهمين</p>
+              <p className="t-label font-semibold text-fg-muted mb-3">مجتمع المساهمين</p>
               <HqLinkRow value={settings.hqWhatsapp} showToast={showToast}
                 onSaved={(v) => setSettings((s) => ({ ...s, hqWhatsapp: v }))} />
             </div>
