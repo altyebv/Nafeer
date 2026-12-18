@@ -38,7 +38,7 @@ const DEFAULT_FLAGS = {
   hotspotEnabled:     false,
   announcementBanner: null,
   visibleSubjectIds:  [],
-  newHomeEnabled:     false,
+  newHomeEnabled:     true,
 };
 
 /** Fetch manifest doc. Returns null if it doesn't exist yet. */
