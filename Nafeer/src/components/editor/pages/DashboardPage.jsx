@@ -14,6 +14,7 @@ import { CommunityStrip } from '@/components/together/CommunityStrip';
 import { waitingOwner } from './DashboardWaiting';
 import SpecialistHome from '@/components/together/SpecialistHome';
 import BuddyCard from '@/components/together/BuddyCard';
+import { useInboxStore } from '@/store/inboxStore';
 
 // ─── /editor: the dashboard (canvas «Dashboard: now → us → me») ───────────────
 //
@@ -46,11 +47,13 @@ function MemberDashboard({ contributor }) {
   // A lead's inbox: the «الآن» card's queue and the team card's applicants.
   const [inbox, setInbox] = useState(null);
   const [inboxFailed, setInboxFailed] = useState(false);
+  // The bell's dot rides on this same request (docs/notifications.md).
+  const setUnread = useInboxStore((s) => s.setUnread);
 
   useEffect(() => {
     fetch('/api/contributors/activity')
       .then((r) => r.json())
-      .then((d) => { if (d.ok) setActivity(d.data); })
+      .then((d) => { if (d.ok) { setActivity(d.data); setUnread(d.data.unread); } })
       .catch(() => {}); // the cards show what they can without it
   }, []);
 

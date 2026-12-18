@@ -195,6 +195,7 @@ export async function returnLesson(contentId, { comments = [], summary = '' } = 
           round,
           returnedAt:     now,
           returnedByName: reviewerName,
+          answeredAt:     null,
           submittedAt:    lesson.reviewState?.submittedAt || null,
         },
       },

@@ -5,6 +5,7 @@ import { Section } from '@/lib/models/Section';
 import { Contributor } from '@/lib/models/Contributor';
 import { CommunitySnapshot, SNAPSHOT_ID } from '@/lib/models/CommunitySnapshot';
 import { REAL_PEOPLE } from '@/lib/SeedActor';
+import { notify } from '@/lib/notify';
 
 // ─── Thanks between colleagues (docs/together.md C0) ──────────────────────────
 // «شكراً على هذا» on a block, a section or a moment. It reaches whoever made
@@ -102,6 +103,16 @@ export async function giveThanks(user, { kind, id, text }) {
     await CommunitySnapshot.updateOne({ _id: SNAPSHOT_ID, 'moments.id': id }, { $inc: { 'moments.$.claps': 1 } })
       .catch(() => {});
   }
+  // In their inbox too (docs/notifications.md). Unread thanks gather in one
+  // row, which the inbox counts.
+  await notify(people.map((p) => p._id), {
+    kind: 'thanks',
+    title: `شكرٌ من ${firstName(user.name) || 'زميل'}${target.label ? ` على «${target.label}»` : ''}`,
+    body: cleanThanksText(text),
+    link: '/editor/profile',
+    ref: `thanks:${user.id}`, // each person's thanks collapse only with their own
+    actorName: user.name || '',
+  }, { skip: user.id });
   return { ok: true, to: people.map((p) => firstName(p.name)) };
 }
 

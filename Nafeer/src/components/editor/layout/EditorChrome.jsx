@@ -11,6 +11,8 @@ import SyncBanner          from '@/components/editor/layout/SyncBanner';
 import { activeNavId }     from '@/components/editor/layout/nav';
 import { formatDate }      from '@/lib/format';
 import { AppealButton }    from '@/components/appeals/AppealButton';
+import { InboxDrawer }     from '@/components/editor/layout/Inbox';
+import { useInboxStore }   from '@/store/inboxStore';
 
 // Must match the constants in EditorSidebar.
 const RAIL_W     = 60;
@@ -38,6 +40,10 @@ export default function EditorChrome({ contributor, children }) {
   const { isMobile, isDesktop } = useLayout();
 
   const currentPage = activeNavId(pathname);
+
+  // The inbox's dot starts from the layout's read (docs/notifications.md).
+  const setUnread = useInboxStore((s) => s.setUnread);
+  useEffect(() => { setUnread(contributor?.unread); }, [contributor?.unread, setUnread]);
 
   // Lets the public profile recognise its owner without a request, so it can
   // offer the share card (docs/share-cards.md §4). Cleared on sign-out.
@@ -84,6 +90,7 @@ export default function EditorChrome({ contributor, children }) {
         {contributor?.paused && <PausedBanner paused={contributor.paused} />}
         {notOpened && <NotOpenedBanner />}
         <ContributorContext.Provider value={contributor}>{children}</ContributorContext.Provider>
+        <InboxDrawer />
         {!isLessonEditor && (
           <footer className="mt-auto border-t border-line px-4 py-3 text-center t-caption text-fg-subtle">
             <NafeerPrivacyLink />

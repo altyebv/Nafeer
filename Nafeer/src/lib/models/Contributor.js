@@ -183,6 +183,29 @@ const ContributorSchema = new mongoose.Schema(
     // When they finished onboarding: «انضم 3 أعضاء» in «المسيرة» (docs/together.md C1).
     onboardedAt:         { type: Date,    default: null },
 
+    // ── The inbox (docs/notifications.md) ────────────────────────────────────
+    // When they last opened it: notifications newer than this are unread.
+    notifSeenAt:         { type: Date,    default: null },
+    // The newest notification's time (lib/notify.js), so the editor's dot is
+    // a comparison of two fields it already reads, not a query.
+    notifAt:             { type: Date,    default: null },
+    // Kinds they switched off on «ملفي» (shared/inbox.js MUTE_GROUPS): neither
+    // inbox nor phone. Only the mutable kinds are ever stored.
+    notifMute:           { type: [String], default: [] },
+    // Phones and browsers they turned push on for (lib/push.js), newest first,
+    // at most 3. A device the browser dropped is removed on the next send.
+    push: {
+      type: [{
+        _id:      false,
+        endpoint: { type: String, required: true },
+        keys:     { p256dh: String, auth: String },
+        ua:       { type: String, default: '' },
+        at:       { type: Date, default: Date.now },
+      }],
+      default: [],
+      select: false,
+    },
+
     // ── The public profile (docs/together.md C2) ─────────────────────────────
     // Each part can be hidden by its owner; all show by default.
     profileHidden: {

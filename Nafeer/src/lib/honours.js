@@ -9,6 +9,7 @@ import { Subject } from '@/lib/models/Subject';
 import { REAL_PEOPLE } from '@/lib/SeedActor';
 import { leadCan } from '@/lib/leads';
 import { recordAudit } from '@/lib/audit';
+import { notify } from '@/lib/notify';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 import { FRIEND_NAME } from '@/shared/leaving';
 
@@ -157,11 +158,13 @@ export async function awardWorkHonours() {
 export async function awardMark({ kind, toId, ref, subjectId = null, reason = '' }) {
   try {
     await connectDB();
-    await Seal.updateOne(
+    const r = await Seal.updateOne(
       { kind, toId, ref, auto: true },
       { $setOnInsert: { kind, toId, ref, subjectId, reason, at: new Date(), auto: true, fromId: null, hidden: false } },
       { upsert: true },
     );
+    // Only the first time it is earned (docs/notifications.md).
+    if (r.upsertedCount) await notify([toId], { kind: 'honour', title: HONOURS[kind]?.title || 'علامة جديدة', body: reason, link: '/editor/profile' });
   } catch (e) {
     console.warn('[award mark failed]', kind, ref, e.message);
   }
@@ -197,6 +200,9 @@ export async function giveSeal(user, { to, kind, reason }, now = new Date()) {
     action: 'seal.give', subjectId: person.subject || '',
     target: { kind: 'contributor', id: person._id, label: person.name }, meta: { kind, reason: why },
   });
+  await notify([person._id], {
+    kind: 'honour', title: `${HONOURS[kind].title} من ${user.name || 'زميل'}`, body: why, link: '/editor/profile', actorName: user.name || '',
+  });
   return { ok: true, id: String(seal._id), username: person.username };
 }
 
@@ -217,6 +223,9 @@ export async function grantIjazah(user, { to, words }, now = new Date()) {
   await recordAudit({ id: user.id, name: user.name, kind: 'lead' }, {
     action: 'ijazah.grant', subjectId: person.subject,
     target: { kind: 'contributor', id: person._id, label: person.name }, meta: { words: text },
+  });
+  await notify([person._id], {
+    kind: 'honour', title: `إجازة من ${user.name || 'قائد مادتك'}`, body: text, link: '/editor/profile', actorName: user.name || '',
   });
   return { ok: true, username: person.username };
 }

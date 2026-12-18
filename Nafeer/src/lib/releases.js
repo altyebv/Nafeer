@@ -3,6 +3,7 @@ import { Release }        from '@/lib/models/Release';
 import { Announcement }   from '@/lib/models/announcement';
 import { publishSubject } from '@/lib/publishSubject';
 import { emailOwners }    from '@/lib/email/notify';
+import { notify }         from '@/lib/notify';
 import { recordAudit }    from '@/lib/audit';
 import { appUrl }         from '@/lib/appUrl';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
@@ -175,6 +176,12 @@ export async function applyDueReleases(now = new Date(), limit = 2, onlyId = nul
         authorName: 'نفير',
         targetContributorIds: [r.requestedById],
       }).catch(() => {}),
+      notify([r.requestedById], {
+        kind: $set.status === 'failed' ? 'release.failed' : 'release.done',
+        title: $set.status === 'failed' ? `تعذّر نشر ${subjectName(r.subjectId)}` : `نُشر إصدار ${subjectName(r.subjectId)}`,
+        body: $set.status === 'failed' ? `${$set.error}. أُبلغ المؤسس.` : 'وصل إلى التطبيق.',
+        link: '/editor/lead/release', ref: String(_id),
+      }),
       $set.status === 'failed' && emailOwners(`تعذّر نشر ${subjectName(r.subjectId)}`, `فشل إصدار طلبه ${r.requestedByName}: ${$set.error}`),
     ]);
   }
@@ -214,6 +221,10 @@ export async function failStuckReleases(now = new Date()) {
         title: 'تعذّر نشر الإصدار', body: `لم يكتمل نشر ${subjectName(r.subjectId)}. أُبلغ المؤسس.`,
         type: 'warning', authorName: 'نفير', targetContributorIds: [r.requestedById],
       }).catch(() => {}),
+      notify([r.requestedById], {
+        kind: 'release.failed', title: `تعذّر نشر ${subjectName(r.subjectId)}`,
+        body: 'لم يكتمل النشر. أُبلغ المؤسس.', link: '/editor/lead/release', ref: String(r._id),
+      }),
       emailOwners(`انقطع نشر ${subjectName(r.subjectId)}`, `إصدار طلبه ${r.requestedByName} بدأ النشر ولم يكتمل بعد ${STUCK_MINUTES} دقيقة. ${error}.`),
     ]);
   }

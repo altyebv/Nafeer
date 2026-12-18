@@ -11,6 +11,7 @@ import { publicThanksCount, receivedThanks } from '@/lib/thanks';
 import { readCommunity } from '@/lib/community';
 import { buddyForDashboard } from '@/lib/buddy';
 import { myRequests } from '@/lib/needs';
+import { hasUnread } from '@/shared/inbox';
 
 const DAY_MS = 86_400_000;
 
@@ -110,7 +111,7 @@ export async function GET(request) {
     const since = new Date(Date.now() - (WINDOW + 1) * DAY_MS);
     const [docs, contributor, team, thanks, community, buddy, requests] = await Promise.all([
       ContributorActivity.find({ contributorId: user.id, createdAt: { $gte: since } }, 'createdAt type').lean(),
-      Contributor.findById(user.id, 'stats').lean(),
+      Contributor.findById(user.id, 'stats notifAt notifSeenAt').lean(),
       // The subject's week for «نبنيها معاً» (lib/subjectWeek.js): same request.
       subjectWeek(user.subject, user.id).catch(() => null),
       // Thanks from colleagues and the shared picture (docs/together.md C0, C1):
@@ -135,6 +136,8 @@ export async function GET(request) {
         community,
         buddy,
         requests,
+        // Keeps the inbox's dot current on the dashboard (docs/notifications.md).
+        unread:  hasUnread(contributor || {}),
       },
     });
   } catch (err) {

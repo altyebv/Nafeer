@@ -15,6 +15,8 @@ import { unreadyWidget } from '@/lib/widgets';
 import { approveLessonItems } from '@/lib/lessonItems';
 import { markCommunityStale } from '@/lib/community';
 import { buddyAfterApprovalLater } from '@/lib/buddy';
+import { lessonOwnerId } from '@/lib/credits';
+import { notifyConversation } from '@/lib/reviewNotify';
 
 export { writeHistory };
 
@@ -290,12 +292,16 @@ export async function addLessonNote(contentId, { text, authorId, authorName, aut
 // the current round; it never blocks the resend.
 export async function askAboutLesson(contentId, { text, anchor, actor }) {
   await connectDB();
-  const lesson = await Lesson.findOne({ contentId }).select('reviewState').lean();
+  const lesson = await Lesson.findOne({ contentId }).select('contentId title ownerId createdBy reviewState').lean();
   if (!lesson) return null;
-  return addLessonNote(contentId, {
-    text: validateQuestion(text), anchor: cleanAnchor(anchor), round: lesson.reviewState?.round || 0,
+  const question = validateQuestion(text);
+  const note = await addLessonNote(contentId, {
+    text: question, anchor: cleanAnchor(anchor), round: lesson.reviewState?.round || 0,
     authorId: actor.id, authorName: actor.name, authorRole: actor.role, noteType: 'message',
   });
+  // The author hears of it in their inbox (docs/notifications.md). Never throws.
+  if (note) await notifyConversation({ lesson, toId: lessonOwnerId(lesson), by: actor, text: question, asking: true });
+  return note;
 }
 
 // Only the note's author edits its text.
@@ -351,6 +357,16 @@ export async function actOnLessonNote(contentId, noteId, action, { side, actor, 
   }
 
   await lesson.save();
+  // A reply reaches the other side's inbox (docs/notifications.md): the
+  // author's goes to whoever wrote the comment, the reviewer's to the author.
+  if (action === 'reply') {
+    const reply = note.replies[note.replies.length - 1];
+    await notifyConversation({
+      lesson, by: actor, text: reply?.text,
+      toId: side === 'author' ? note.authorId : lessonOwnerId(lesson),
+      asking: side !== 'author',
+    });
+  }
   return note.toObject();
 }
 

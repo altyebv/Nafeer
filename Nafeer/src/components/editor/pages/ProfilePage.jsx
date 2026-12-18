@@ -9,6 +9,7 @@ import { ShareCardDialog } from '@/components/profile/ShareCardDialog';
 import { MyHonours } from '@/components/honours/MyHonours';
 import SkillsCard from '@/components/together/SkillsCard';
 import BuddySettings from '@/components/together/BuddySettings';
+import NotificationSettings from '@/components/profile/NotificationSettings';
 import LeaveDialog from '@/components/leave/LeaveDialog';
 import { ContributorContext } from '@/components/editor/layout/ContributorContext';
 import { Button, Card, Field, PageHeader, SaveStatus, Textarea } from '@/components/ui';
@@ -120,6 +121,7 @@ export default function ProfilePage({ contributor }) {
       {/* What they can do for any team (docs/together.md C4). */}
       <SkillsCard initial={skills} />
       <BuddySettings initial={buddy} />
+      <NotificationSettings initial={contributor?.notifMute} />
 
       {/* Honours, testimonials, what shows, the certificate (docs/together.md C2). */}
       <MyHonours />

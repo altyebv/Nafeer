@@ -6,6 +6,7 @@ import { Contributor }  from '@/lib/models/Contributor';
 import { writeHistory } from '@/lib/api/lessons';
 import { creditLesson, lessonOwnerId } from '@/lib/credits';
 import { INTERVENTION_CATEGORIES, INTERVENTION_HOURS, interventionOpen } from '@/lib/lessonAccess';
+import { notify } from '@/lib/notify';
 
 // ─── A lead stepping into a member's lesson (docs/team-leads.md L4) ───────────
 //
@@ -44,6 +45,10 @@ async function tellOwners(lesson, { title, body, authorName, leadId, skip }) {
       title, body, type: 'warning', authorName,
       targetContributorIds: real.map((r) => r._id),
       leadAuthorId: leadId ? String(leadId) : null,
+    });
+    await notify(real.map((r) => r._id), {
+      kind: 'lesson.intervention', title, body, actorName: authorName,
+      link: `/editor/lessons/${encodeURIComponent(lesson.contentId)}`, ref: lesson.contentId,
     });
   } catch (e) {
     console.warn('[intervention notice failed]', e.message);

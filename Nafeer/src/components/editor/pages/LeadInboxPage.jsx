@@ -7,6 +7,7 @@ import { LEAD_REVIEW_ENDPOINTS as API, reviewCall } from '@/components/review/Le
 import { ConversationList, ReviewThread, useOpenConversation } from '@/components/review/ReviewConversation';
 import { formatNumber, formatRelative } from '@/lib/format';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
+import PushNudge from '@/components/editor/layout/PushNudge';
 
 // ─── The lead's review home (docs/review-conversation.md R1) ──────────────────
 // Every review in the lead's subject as a conversation, sorted by whose turn
@@ -65,6 +66,8 @@ export default function LeadInboxPage({ subjectId = null }) {
           </span>
         )}
       />
+
+      <PushNudge line="نخبرك على هاتفك حين يصلك درس للمراجعة؟" />
 
       {!rows.length ? (
         <EmptyState title="لا محادثات بعد"

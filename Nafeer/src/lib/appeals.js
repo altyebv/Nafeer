@@ -4,6 +4,7 @@ import { Lesson }       from '@/lib/models/Lesson';
 import { Contributor }  from '@/lib/models/Contributor';
 import { Announcement } from '@/lib/models/announcement';
 import { emailOwners }  from '@/lib/email/notify';
+import { notify }       from '@/lib/notify';
 import { appUrl }       from '@/lib/appUrl';
 import { lessonOwnerId } from '@/lib/credits';
 import { interventionOpen } from '@/lib/lessonAccess';
@@ -110,6 +111,12 @@ export async function resolveAppeal(id, { outcome, resolution = '', by }, now = 
     authorName: by?.name || 'المؤسس',
     targetContributorIds: [appeal.byId],
   }).catch((e) => console.warn('[appeal notice failed]', e.message));
+  await notify([appeal.byId], {
+    kind: 'appeal.decided',
+    title: outcome === 'upheld' ? 'قُبل اعتراضك' : 'رُدّ اعتراضك',
+    body: `${LABEL[appeal.kind]} — «${appeal.targetLabel}»${appeal.resolution ? `: ${appeal.resolution}` : '.'}`,
+    link: '/editor', ref: String(appeal._id), actorName: by?.name || 'المؤسس',
+  });
 
   return appeal;
 }

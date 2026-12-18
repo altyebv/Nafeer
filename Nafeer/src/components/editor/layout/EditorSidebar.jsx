@@ -8,11 +8,13 @@ import { useThemeStore }   from '@/store/themeStore';
 import { useAnnouncementStore } from '@/store/announcementStore';
 import { useWaiting, waitingOwner } from '@/components/editor/pages/DashboardWaiting';
 import { useRouter }       from 'next/navigation';
-import { Menu }            from 'lucide-react';
+import { Bell, Menu }      from 'lucide-react';
 import { SUBJECTS_CATALOG } from '@/shared/curriculum';
 import { MOBILE_PRIMARY, navFor } from '@/components/editor/layout/nav';
 import { SyncDot, SyncPill }   from '@/components/editor/layout/SyncBanner';
 import { useLayout }           from '@/hooks/useBreakpoint';
+import { InboxBell, UnreadDot } from '@/components/editor/layout/Inbox';
+import { useInboxStore }       from '@/store/inboxStore';
 
 const SUBJECT_LABEL = Object.fromEntries(
   SUBJECTS_CATALOG.map((s) => [s.id, { ar: s.nameAr, en: s.nameEn }])
@@ -291,6 +293,7 @@ export function DesktopSidebar({ currentPage, contributor, isOpen, onToggle }) {
           <span style={{ fontSize: 10, color: textDim, fontFamily: 'var(--font-mono)', letterSpacing: '0.12em' }}>EDITOR</span>
         </div>
 
+        {expanded && <InboxBell />}
         {expanded && <ThemeToggle theme={theme} toggle={toggleTheme} />}
       </div>
 
@@ -323,6 +326,12 @@ export function DesktopSidebar({ currentPage, contributor, isOpen, onToggle }) {
           >
             <Avatar contributor={contributor} size={34} />
           </Link>
+        </div>
+      )}
+      {/* The inbox's bell, on the rail under the avatar (docs/notifications.md) */}
+      {!expanded && (
+        <div className="flex justify-center pb-1 shrink-0">
+          <InboxBell size={36} />
         </div>
       )}
 
@@ -497,6 +506,8 @@ export function MobileBottomNav({ currentPage, contributor, moreOpen, onToggleMo
 
   const waiting = useWaiting(waitingOwner(contributor)).length;
   const nav = navFor(contributor);
+  const unread = useInboxStore((s) => s.unread);
+  const openInbox = useInboxStore((s) => s.openInbox);
   const primaryNav = nav.filter((n) => MOBILE_PRIMARY.includes(n.id));
 
   return (
@@ -557,6 +568,7 @@ export function MobileBottomNav({ currentPage, contributor, moreOpen, onToggleMo
           <span className="absolute top-2 right-[calc(50%-10px)]">
             <SyncDot />
           </span>
+          {unread && <UnreadDot className="absolute top-2 left-[calc(50%-12px)]" />}
           <Menu size={18} strokeWidth={2} style={{ color: moreOpen ? accent : 'inherit' }} />
           <span style={{ fontSize: 10.5, fontFamily: 'var(--font-arabic, serif)', lineHeight: 1 }}>المزيد</span>
         </button>
@@ -585,6 +597,22 @@ export function MobileBottomNav({ currentPage, contributor, moreOpen, onToggleMo
             </div>
 
             <div className="px-4 pb-5 space-y-1.5">
+              {/* The inbox, first: on a phone the bell lives here (docs/notifications.md) */}
+              <button
+                type="button"
+                onClick={() => { onToggleMore(); openInbox(); }}
+                className="w-full flex items-center gap-4 px-4 py-3.5 rounded-xl transition-all duration-150"
+                style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', color: textDim }}
+              >
+                <span className="relative">
+                  <Bell size={18} strokeWidth={1.9} aria-hidden="true" />
+                  {unread && <UnreadDot className="absolute -top-0.5 -left-0.5" />}
+                </span>
+                <div className="flex flex-col text-right">
+                  <span style={{ fontSize: 14, fontWeight: 600, fontFamily: 'var(--font-arabic, serif)', color: 'inherit' }}>الإشعارات</span>
+                  <span style={{ fontSize: 11, fontFamily: 'var(--font-arabic, serif)', color: textDim }}>{unread ? 'فيها جديد' : 'لا جديد'}</span>
+                </div>
+              </button>
               {/* Non-primary nav items (export excluded since it's gone from NAV) */}
               {nav.filter((n) => !MOBILE_PRIMARY.includes(n.id)).map((item) => {
                 const active = currentPage === item.id;

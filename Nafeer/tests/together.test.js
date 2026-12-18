@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // per piece; the snapshot keeps book order, moments are only the last 30 days
 // and name real people only.
 
-const db = vi.hoisted(() => ({ block: null, section: null, people: [], created: [], dup: false, snap: null, incs: [] }));
+const db = vi.hoisted(() => ({ block: null, section: null, people: [], created: [], dup: false, snap: null, incs: [], told: [] }));
 
 vi.mock('@/lib/db', () => ({ connectDB: vi.fn(async () => {}) }));
 vi.mock('next/server', () => ({ after: (fn) => fn() }));
@@ -34,6 +34,7 @@ vi.mock('@/lib/models/CommunitySnapshot', () => ({
 vi.mock('@/lib/models/Lesson', () => ({ Lesson: {} }));
 vi.mock('@/lib/models/Unit', () => ({ Unit: {} }));
 vi.mock('@/lib/models/announcement', () => ({ Announcement: {} }));
+vi.mock('@/lib/notify', () => ({ notify: vi.fn(async (to, n, o) => { db.told.push({ to, n, o }); return to.length; }) }));
 
 const { cleanThanksText, pieceLabel, recipientsOf, giveThanks } = await import('@/lib/thanks');
 const { subjectBars, deriveMoments, weekOf, leadLinesOf } = await import('@/lib/community');
@@ -70,6 +71,11 @@ describe('thanks rules', () => {
     db.people = [{ _id: B, name: 'سارة علي' }];
     const r = await giveThanks(me, { kind: 'block', id: 'b1', text: ' سهّل الفكرة ' });
     expect(r).toEqual({ ok: true, to: ['سارة'] });
+    // And in their inbox, gathered with this person's other unread thanks only.
+    expect(db.told.at(-1)).toMatchObject({
+      to: [B], n: { kind: 'thanks', ref: `thanks:${A}`, body: 'سهّل الفكرة', link: '/editor/profile' }, o: { skip: A },
+    });
+    expect(db.told.at(-1).n.title).toContain('القلب مضخة');
     expect(db.created[0]).toMatchObject({
       fromId: A, fromSubject: 'GEOGRAPHY', toIds: [B], text: 'سهّل الفكرة',
       target: { kind: 'block', id: 'b1', lessonId: 'BIOLOGY_U1_L1', subjectId: 'BIOLOGY', label: 'القلب مضخة' },

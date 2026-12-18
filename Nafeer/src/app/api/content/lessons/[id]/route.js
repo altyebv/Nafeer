@@ -16,6 +16,7 @@ import { closeIntervention } from '@/lib/intervention';
 import { dropPublishedCopy } from '@/lib/publishedCopy';
 import { readBody, assertInput, invalidData } from '@/lib/limits';
 import { widgetRequestsFor } from '@/lib/widgets';
+import { notifyReviewRequested } from '@/lib/reviewNotify';
 
 // GET /api/content/lessons/[id]
 // Returns lesson + sections + blocks (full content for editor), plus
@@ -169,6 +170,8 @@ export async function PATCH(request, { params }) {
       (await params).id, status, actorId, note || '', versionLabel || '', user.name || ''
     );
     if (!lesson) return err('الدرس غير موجود', 404);
+    // The leads hear of it in their inbox (docs/notifications.md).
+    if (status === 'review') after(() => notifyReviewRequested(lesson, { id: user.id, name: user.name }));
 
     return ok(lesson);
   } catch (e) {

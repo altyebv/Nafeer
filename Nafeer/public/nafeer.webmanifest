@@ -1,0 +1,16 @@
+{
+  "name": "نفير",
+  "short_name": "نفير",
+  "description": "أداة تحرير بشير: دروسك وفريقك وإشعاراتك.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/editor",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0e0c09",
+  "theme_color": "#0e0c09",
+  "icons": [
+    { "src": "/logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
