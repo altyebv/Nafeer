@@ -15,6 +15,7 @@ import { Contributor } from '@/lib/models/Contributor';
 import { REAL_PEOPLE } from '@/lib/SeedActor';
 import { normaliseLead, isLeadAvailable } from '@/lib/leads';
 import { sendPush } from '@/lib/push';
+import { isMutable } from '@/shared/inbox';
 
 // Every kind there is. `push`: also sent to the phone once N2 is built; kept to
 // what waits on the person, or a person asking after them.
@@ -93,7 +94,9 @@ export async function notify(toIds, n, { skip = null, now = new Date() } = {}) {
     if (!ids.length) return 0;
     await connectDB();
     const pushing = KINDS[n.kind].push;
-    const people = await Contributor.find({ _id: { $in: ids }, status: 'approved', ...REAL_PEOPLE })
+    // Those who muted this kind are left out (shared/inbox.js MUTE_GROUPS).
+    const muted = isMutable(n.kind) ? { notifMute: { $ne: n.kind } } : {};
+    const people = await Contributor.find({ _id: { $in: ids }, status: 'approved', ...REAL_PEOPLE, ...muted })
       .select(pushing ? '_id notifSeenAt +push' : '_id notifSeenAt').lean();
     if (!people.length) return 0;
     await Notification.bulkWrite(notificationOps(people, n, now), { ordered: false });
