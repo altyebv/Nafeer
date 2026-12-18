@@ -43,9 +43,18 @@ export async function updateQuestion(contentId, updates, contributorId, note = '
 }
 
 export async function updateQuestionStatus(contentId, newStatus, contributorId, note = '',) {
+  return updateStatus(Question, contentId, newStatus, contributorId, note);
+}
+
+/** An exam's review status: only an approved exam is published. */
+export async function updateExamStatus(contentId, newStatus, contributorId, note = '') {
+  return updateStatus(Exam, contentId, newStatus, contributorId, note);
+}
+
+async function updateStatus(Model, contentId, newStatus, contributorId, note) {
   await connectDB();
 
-  const current = await Question.findOne({ contentId });
+  const current = await Model.findOne({ contentId });
   if (!current) return null;
 
   const newVersion = (current.version || 1) + 1;
@@ -57,7 +66,7 @@ export async function updateQuestionStatus(contentId, newStatus, contributorId, 
     timestamp: new Date(),
   };
 
-  return Question.findOneAndUpdate(
+  return Model.findOneAndUpdate(
     { contentId },
     {
       $set: {
