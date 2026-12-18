@@ -35,7 +35,7 @@ async function fetchPhoto(url) {
 
 export default async function Image({ params }) {
   const { username } = await params;
-  const contributor = await getPublicContributor(decodeURIComponent(username)).catch(() => null);
+  const contributor = await getPublicContributor(username).catch(() => null);
 
   try {
     if (!contributor) return imageResponse(await renderSiteCard());

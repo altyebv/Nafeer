@@ -89,8 +89,15 @@ export async function getPublicContributor(username) {
   if (!username) return null;
   await connectDB();
 
+  let lookupUsername = username;
+  try {
+    lookupUsername = decodeURIComponent(username);
+  } catch (error) {
+    if (!(error instanceof URIError)) throw error;
+  }
+
   const doc = await Contributor
-    .findOne({ ...PROFILE_FILTER, username }, PUBLIC_FIELDS)
+    .findOne({ ...PROFILE_FILTER, username: lookupUsername }, PUBLIC_FIELDS)
     .lean();
 
   return serialize(doc);
