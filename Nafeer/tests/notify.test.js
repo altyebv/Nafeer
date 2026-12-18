@@ -120,6 +120,14 @@ describe('notify', () => {
     expect(db.pushed).toHaveLength(1);
   });
 
+  it('leaves out whoever muted the kind, in the same lookup; never for a return', async () => {
+    db.people = [{ _id: A }];
+    await notify([A], { kind: 'thanks', title: 'شكراً' }, { now });
+    expect(db.query.notifMute).toEqual({ $ne: 'thanks' });
+    await notify([A], { kind: 'lesson.returned', title: 'أُعيد', ref: 'L1' }, { now });
+    expect(db.query).not.toHaveProperty('notifMute');
+  });
+
   it('never throws when the database does', async () => {
     db.people = [{ _id: A }];
     db.fail = true;
