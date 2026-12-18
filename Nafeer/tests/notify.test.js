@@ -201,6 +201,16 @@ describe('review notifications', () => {
     await notifyConversation({ lesson, toId: B, by: { id: B, name: 'سارة' }, text: 'x' });
     expect(db.writes).toHaveLength(1); // never to yourself
   });
+
+  it('a question reaches the author’s phone; a reply does not', async () => {
+    db.people = [{ _id: A, push: [{ endpoint: 'https://p/1' }] }];
+    const lesson = { contentId: 'GEO_U1_L1', title: 'الخرائط' };
+    await notifyConversation({ lesson, toId: A, by: { id: B, name: 'سارة' }, text: 'ما المصدر؟', asking: true });
+    expect(db.pushed).toHaveLength(1);
+    expect(db.selected).toContain('+push');
+    await notifyConversation({ lesson, toId: A, by: { id: C, name: 'منى' }, text: 'من الهيئة' });
+    expect(db.pushed).toHaveLength(1);
+  });
 });
 
 describe('the dot', () => {
