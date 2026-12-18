@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, ConfirmButton, EmptyState, Field, Input, PageHeader, Segmented, Select, Textarea } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
+import { FLAG_GROUPS } from '@/shared/featureFlags';
 import { CreateSurveyModal } from '../components/modals/CreateSurveyModal';
 import { ScreenBody } from './AdminFrame';
 import { Switch } from './SubjectPage';
@@ -27,18 +28,6 @@ const CHANNELS = {
   ],
 };
 
-const FLAG_GROUPS = [
-  { title: 'المحتوى في التطبيق', flags: [
-    { key: 'feedEnabled', label: 'بطاقات التغذية', desc: 'المراجعة بالتكرار المتباعد' },
-    { key: 'examModeEnabled', label: 'وضع الاختبار', desc: 'محاكاة الامتحان كاملاً' },
-    { key: 'newHomeEnabled', label: 'الرئيسية الجديدة', desc: 'الرفيق وخطة اليوم ورف الكراسات' },
-  ] },
-  { title: 'التواصل مع الطلاب', flags: [
-    { key: 'commCenterEnabled', label: 'مركز التواصل', desc: 'الإعلانات والاستطلاعات في التطبيق' },
-    { key: 'feedbackEnabled', label: 'نموذج الملاحظات', desc: 'يرسل الطالب رأيه' },
-    { key: 'toursEnabled', label: 'الجولات التعريفية', desc: 'للمستخدم الجديد' },
-  ] },
-];
 
 async function post(url, body) {
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
