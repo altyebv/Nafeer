@@ -91,7 +91,7 @@ const widgetHeaders = [
 ];
 
 const nextConfig = {
-  serverExternalPackages: ['mongoose'],
+  serverExternalPackages: ['mongoose', 'web-push'],
 
   // The Open Graph cards (src/lib/og/render.js) read their fonts and art from
   // disk by path, which file tracing can't see. Ship them with those routes.
