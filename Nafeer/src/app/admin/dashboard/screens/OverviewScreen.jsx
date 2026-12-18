@@ -158,6 +158,7 @@ export function OverviewScreen({ onOpen }) {
           {data.expired?.length > 0 && <ExpiredCard people={data.expired} />}
           <CareCard care={data.care} />
           {data.quiet?.length > 0 && <QuietCard people={data.quiet} />}
+          <ReturnsCard r={data.returns} />
 
           <Card title="الموقع والبريد">
             <dl className="flex flex-col gap-2 t-label">
@@ -315,6 +316,42 @@ function QuietCard({ people }) {
           </li>
         ))}
       </ul>
+    </Card>
+  );
+}
+
+// ─── Do people see their returns? (docs/notifications.md N3) ─────────────────
+// From «أُعيد» to the author's first touch, typical case (median), split by
+// push. Yours only: it measures the system, not anyone (api/admin/overview).
+function span(h) {
+  if (h == null) return '—';
+  if (h < 1) return 'أقل من ساعة';
+  if (h < 48) return arCount(Math.round(h), { one: 'ساعة', two: 'ساعتان', few: 'ساعات', many: 'ساعة' });
+  return arCount(Math.round(h / 24), { one: 'يوم', two: 'يومان', few: 'أيام', many: 'يوماً' });
+}
+
+function ReturnsCard({ r }) {
+  if (!r) return null;
+  const lessons = (n) => arCount(n, { one: 'درس', two: 'درسان', few: 'دروس', many: 'درساً' });
+  return (
+    <Card title="هل تصل الإعادات؟" actions={<span className="t-caption text-fg-subtle">آخر {formatNumber(r.days)} يوماً</span>}>
+      {!r.answered && !r.waiting ? (
+        <p className="t-caption text-fg-subtle">لا إعادات بعد في هذه الفترة.</p>
+      ) : (
+        <>
+          <dl className="flex flex-col gap-2 t-label">
+            <Row k="من «أُعيد» إلى أول تعديل" v={span(r.medianHours)} />
+            <Row k={`مع تنبيهات الهاتف (${lessons(r.withPush.n)})`} v={span(r.withPush.medianHours)} />
+            <Row k={`بلا تنبيهات (${lessons(r.withoutPush.n)})`} v={span(r.withoutPush.medianHours)} />
+            {r.waiting > 0 && (
+              <Row k="لم يُلمس بعد 3 أيام" v={r.waiting === 1 ? `درس · ${formatRelative(r.oldestWaitingAt)}` : `${lessons(r.waiting)} · أقدمها ${formatRelative(r.oldestWaitingAt)}`} warn />
+            )}
+          </dl>
+          <p className="mt-3 t-caption text-fg-subtle">
+            الوسيط: نصف المؤلفين أسرع منه. حين يصير «مع التنبيهات» أسرع باستمرار، يمكن إيقاف بريد المراجعة لمن فعّلها.
+          </p>
+        </>
+      )}
     </Card>
   );
 }
