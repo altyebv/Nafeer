@@ -171,11 +171,29 @@ Files: `lib/push.js`, `lib/pushClient.js`, `public/sw.js`,
 `public/nafeer.webmanifest`, `api/notifications/push/route.js`.
 Tests: `tests/push.test.js`.
 
-### N3 — Control and the signal
-Per-kind mute in the profile settings. On the founder overview: median time
-from «أُعيد» to the next edit, the number that says whether people see
-returns. Turning off the review email for people who have push (open
-decision 3).
+### N3 — Control and the signal · built 2026-12-18
+- **Muting** on «ملفي», card «الإشعارات»: seven plain groups
+  (`shared/inbox.js` MUTE_GROUPS), the two always-on kinds shown locked with
+  why. Stored as kinds in `Contributor.notifMute`, saved through
+  `PATCH /api/contributors/me`. `notify()` leaves muted people out in the
+  lookup it already makes: no extra query. Muted means neither inbox nor
+  phone. The same card has this device's push switch.
+- **Push at the moment** (`PushNudge`): after sending a lesson for review,
+  and on a lead's review inbox. Once per device: the answer, yes or
+  «ليس الآن», is kept in the browser (`localStorage`), no request.
+- **The number**, on the founder overview, card «هل تصل الإعادات؟»: the
+  median time from «أُعيد» to the author's first touch, last 60 days, split
+  by whether the author has push on; returns untouched past 3 days counted.
+  The first touch is `reviewState.answeredAt`, stamped once by
+  `assertCanEditLessons` when the owner writes to a returned lesson (it reads
+  the lessons anyway; a return clears it). Only each lesson's latest return
+  is kept, so a lesson returned twice counts once.
+- **The review email** stays (decision 3). The card says when to drop it:
+  once «مع التنبيهات» is steadily faster.
+
+Files: `shared/inbox.js`, `components/profile/NotificationSettings.jsx`,
+`components/editor/layout/PushNudge.jsx`, `lib/returnSignal.js`,
+`lib/lessonAccess.js`. Tests: `tests/notifyControl.test.js`.
 
 ## Free-tier cost
 
@@ -188,12 +206,16 @@ decision 3).
 | Storage | ~300 bytes a row; 60 people × ~30 a month ≈ 0.5 MB, held 90 days |
 | Vendor | none. Browser push services are free; `web-push` is a library |
 
-## Open decisions
+## Decisions · 2026-12-18
 
-1. Welcome and check-in: inbox **and** the dashboard strip (both), or the
-   inbox only? Proposed: both; the strip is where they're read, the inbox is
-   the record.
-2. Push on approval: good news, but not waiting on anyone. Proposed: yes; it's
-   the moment people most want to hear.
-3. Once someone has push, keep the review email too? Proposed: keep it until
-   N3's signal says push alone is enough.
+All five agreed as proposed:
+
+1. Welcome and check-in go to both the inbox and the dashboard strip: the
+   strip is where they're read, the inbox is the record.
+2. Approval is pushed: the moment people most want to hear.
+3. The review email stays for people with push, until N3's number says push
+   alone is enough.
+4. «أُعيد درسك» and «ينتظرك درس للمراجعة» can't be muted: each one has
+   someone waiting on it. Every other kind can.
+5. The return-to-edit number is the founder's only: it measures the system,
+   not a person.
