@@ -639,8 +639,8 @@ function ItemsGroup({ row, endpoints, onDone }) {
 }
 
 /** Pick the conversation to open: the one asked for, else the oldest waiting on the viewer. */
-export function useOpenConversation(rows) {
-  const [selected, setSelected] = useState(null);
+export function useOpenConversation(rows, initial = null) {
+  const [selected, setSelected] = useState(initial);
   const current = useMemo(
     () => rows.find((r) => r.contentId === selected) || rows.find((r) => r.turn === 'me') || rows[0] || null,
     [rows, selected],
