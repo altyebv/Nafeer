@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { SectionHeader } from './ui/shared';
 import WidgetsWaiting from '@/components/widgets/WidgetsWaiting';
 import { formatDate } from '@/lib/format';
+import { BOOLEAN_FLAGS } from '@/shared/featureFlags';
 
 // ─── Design tokens (mirrors SeedSection exactly) ──────────────────────────────
 
@@ -215,11 +216,7 @@ function SubjectRow({ s, onPublish }) {
 function FlagsPanel({ flags, onFlagChange }) {
   if (!flags) return null;
 
-  const TOGGLES = [
-    { key: 'feedEnabled',      label: 'بطاقات التغذية',    desc: 'شاشة المراجعة بالتكرار المتباعد' },
-    { key: 'examModeEnabled',  label: 'وضع الاختبار',       desc: 'محاكاة الامتحانات الكاملة'       },
-    { key: 'newHomeEnabled',   label: 'الرئيسية الجديدة',   desc: 'الرفيق وخطة اليوم ورف الكراسات، من الإطلاق الجاي' },
-  ];
+  const TOGGLES = BOOLEAN_FLAGS.filter((f) => f.group === 'content');
 
   return (
     <div
