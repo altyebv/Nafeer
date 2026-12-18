@@ -73,9 +73,14 @@ export function closeReferences({
   const keptQuestions = questions
     // A checkpoint ships unapproved only as part of its section.
     .filter((q) => !q.isCheckpoint || !q.sectionContentId || sectionIds.has(q.sectionContentId))
-    .map((q) => trim(q, {
-      conceptIds, unitContentId: unitIds, lessonContentId: lessonIds, sectionContentId: sectionIds,
-    }, omitted, 'question', short(q.textAr)));
+    // A pool question keeps its unit, lesson and section as written: the app
+    // holds them as soft links, and the question joins its lesson when that
+    // lesson reaches the device. The pool publish (lib/publishPool.js) sends
+    // them the same way, so both publishes agree on each question.
+    .map((q) => trim(q, q.isCheckpoint
+      ? { conceptIds, unitContentId: unitIds, lessonContentId: lessonIds, sectionContentId: sectionIds }
+      : { conceptIds },
+    omitted, 'question', short(q.textAr)));
   const questionIds = ids(keptQuestions.filter(
     (q) => (q.status === 'approved' || q.isCheckpoint) && questionGoesToApp(q),
   ));
