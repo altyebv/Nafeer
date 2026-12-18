@@ -5,10 +5,10 @@ import { Button, IconButton } from '@/components/ui';
 import { pushState, turnOnPush } from '@/lib/pushClient';
 
 // ─── Push, offered at the moment it makes sense (docs/notifications.md N3) ────
-// After a member's first «إرسال للمراجعة», and on a lead's review inbox. Once
-// per device: «ليس الآن» or a yes is kept in this browser, so no request and
-// never twice. Shown only where the browser could still say yes; the bell's
-// drawer and «ملفي» always have the switch.
+// On a newcomer's first days, after a member's first «إرسال للمراجعة», and on
+// a lead's review inbox. Once per device: «ليس الآن» or a yes is kept in this
+// browser, so no request and never twice. Shown only where the browser could
+// still say yes; the bell's drawer and «ملفي» always have the switch.
 
 const KEY = 'nafeer-push-nudge';
 const seen = () => { try { return !!localStorage.getItem(KEY); } catch { return true; } };
