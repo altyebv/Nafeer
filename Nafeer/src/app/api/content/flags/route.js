@@ -25,7 +25,7 @@ const DEFAULT_FLAGS = {
   hotspotEnabled:     false,
   announcementBanner: null,
   visibleSubjectIds:  [],
-  newHomeEnabled:     false,
+  newHomeEnabled:     true,
   commCenterEnabled:  false,
   feedbackEnabled:    false,
   toursEnabled:       false,
