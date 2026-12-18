@@ -32,7 +32,8 @@ export function getAdminFirestore() {
 const COLLECTION = 'content_config';
 const DOC        = 'manifest';
 
-const DEFAULT_FLAGS = {
+/** What the app assumes for a flag the manifest does not store. */
+export const DEFAULT_FLAGS = {
   feedEnabled:        true,
   examModeEnabled:    true,
   hotspotEnabled:     false,
