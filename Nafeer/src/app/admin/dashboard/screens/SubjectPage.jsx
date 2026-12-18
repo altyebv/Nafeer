@@ -436,6 +436,7 @@ function PublishCard({ data, onPublished }) {
   const [mode, setMode] = useState('delta');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
+  const [poolBusy, setPoolBusy] = useState(false);
   const approved = data.counts.status.approved || 0;
   const unknown = data.publish == null;
 
@@ -452,6 +453,21 @@ function PublishCard({ data, onPublished }) {
     finally { setBusy(false); }
   };
 
+  // The exams and the practice questions, on their own: no approved lesson needed.
+  const publishPool = async () => {
+    setPoolBusy(true); setResult(null);
+    try {
+      const done = await api('/api/content/publish', { method: 'POST', body: { subjectId: data.id, scope: 'pool' } });
+      setResult({
+        ok: true,
+        text: done?.noChange ? 'لا جديد في الامتحانات والأسئلة منذ آخر نشر.' : `نُشرت ${done?.stats?.exams ?? 0} امتحانات و${done?.stats?.questions ?? 0} سؤالاً. تصل للطلاب عند فتح التطبيق.`,
+        omitted: done?.stats?.omitted,
+      });
+      onPublished();
+    } catch (e) { setResult({ ok: false, text: e.message }); }
+    finally { setPoolBusy(false); }
+  };
+
   const reason = unknown ? 'Firebase غير مهيّأ في هذه البيئة' : !approved ? 'لا دروس معتمدة' : null;
   return (
     <Card tone="accent" title="النشر إلى بشير"
@@ -462,6 +478,9 @@ function PublishCard({ data, onPublished }) {
         </p>
         <Button variant="primary" block loading={busy} disabled={!!reason} onClick={publish}>
           {reason ? `انشر ${data.nameAr} · ${reason}` : `انشر ${data.nameAr}`}
+        </Button>
+        <Button variant="secondary" block loading={poolBusy} disabled={unknown || busy} onClick={publishPool}>
+          نشر الامتحانات والأسئلة
         </Button>
         {result && <p role="status" className={`t-label ${result.ok ? 'text-success' : 'text-danger'}`}>{result.text}</p>}
         <OmittedList items={result?.omitted} />
