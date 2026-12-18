@@ -3,7 +3,8 @@ import { verifyAdminAuth } from '@/lib/adminAuth';
 import { connectDB }       from '@/lib/db';
 import { Announcement }    from '@/lib/models/announcement';
 import { EmailLog }        from '@/lib/models/EmailLog';
-import { getAdminFirestore, getManifest, DEFAULT_FLAGS } from '@/lib/FirebaseAdmin';
+import { getAdminFirestore, getManifest } from '@/lib/FirebaseAdmin';
+import { withDefaults } from '@/shared/featureFlags';
 
 const LIMIT = 20;
 
@@ -74,7 +75,7 @@ async function readApp() {
     ]);
     return {
       // A flag the manifest never stored shows the value the app assumes for it.
-      flags: { ...DEFAULT_FLAGS, ...(manifest?.featureFlags || {}) },
+      flags: withDefaults(manifest?.featureFlags),
       announcements: snap.docs.map((d) => ({ id: d.id, ...d.data() })),
     };
   } catch {
