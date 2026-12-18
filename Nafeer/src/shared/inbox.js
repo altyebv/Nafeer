@@ -41,3 +41,31 @@ export function inboxGroups(items, seenAt, now = new Date()) {
   }
   return GROUPS.filter((g) => out[g.id].length).map((g) => ({ ...g, items: out[g.id] }));
 }
+
+// ─── Muting (docs/notifications.md N3) ───────────────────────────────────────
+// What a member can switch off on «ملفي», in groups that read as plain
+// language. A muted kind reaches neither the inbox nor the phone. These two
+// can't be muted: each has someone waiting on it (decision 4).
+export const ALWAYS_ON = [
+  { kinds: ['lesson.returned'], label: 'أُعيد درسك بملاحظات' },
+  { kinds: ['review.requested'], label: 'درس ينتظر مراجعتك' },
+];
+
+export const MUTE_GROUPS = [
+  { id: 'approved', kinds: ['lesson.approved'], label: 'اعتُمد درسك' },
+  { id: 'questions', kinds: ['review.reply'], label: 'أسئلة المراجعة وردودها' },
+  { id: 'assigned', kinds: ['lesson.assigned', 'lesson.intervention'], label: 'أُسند إليك درس، أو تدخّل القائد فيه' },
+  { id: 'thanks', kinds: ['thanks', 'honour'], label: 'الشكر والأوسمة' },
+  { id: 'lead', kinds: ['welcome', 'checkin'], label: 'ترحيب قائدك وسؤاله عنك' },
+  { id: 'requests', kinds: ['request.status', 'appeal.decided'], label: 'طلباتك واعتراضاتك' },
+  { id: 'releases', kinds: ['release.done', 'release.failed'], label: 'الإصدارات' },
+];
+
+const MUTABLE = new Set(MUTE_GROUPS.flatMap((g) => g.kinds));
+export const isMutable = (kind) => MUTABLE.has(kind);
+
+/** The kinds kept from what the client sent: known, mutable, once each. */
+export function cleanMutes(list) {
+  if (!Array.isArray(list)) return [];
+  return [...new Set(list.filter((k) => typeof k === 'string' && MUTABLE.has(k)))];
+}
