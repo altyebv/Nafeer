@@ -17,7 +17,7 @@ import PushNudge from '@/components/editor/layout/PushNudge';
 
 const time = (v) => new Date(v || 0).getTime();
 
-export default function LeadInboxPage({ subjectId = null }) {
+export default function LeadInboxPage({ subjectId = null, openId = null }) {
   const [inbox, setInbox] = useState(null);
   const [error, setError] = useState(null);
   const [loadedAt, setLoadedAt] = useState(null);
@@ -35,10 +35,12 @@ export default function LeadInboxPage({ subjectId = null }) {
   const rows = useMemo(() => [...(inbox?.conversations || [])].sort((a, b) => (
     a.turn === 'done' ? time(b.at) - time(a.at) : time(a.at) - time(b.at)
   )), [inbox]);
-  const [current, setSelected] = useOpenConversation(rows);
+  const [current, setSelected] = useOpenConversation(rows, openId);
   // Narrow screens (R5): the list or the conversation, never both squeezed.
-  const [focused, setFocused] = useState(false);
+  const [focused, setFocused] = useState(!!openId);
   const open = (id) => { setSelected(id); setFocused(true); };
+  // A bell row tapped while already here: the page stays, the lesson changes.
+  useEffect(() => { if (openId) open(openId); }, [openId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error && !inbox) {
     return (
