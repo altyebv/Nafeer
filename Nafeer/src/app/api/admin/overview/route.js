@@ -1,4 +1,5 @@
 import { NextResponse }    from 'next/server';
+import mongoose            from 'mongoose';
 import { verifyAdminAuth } from '@/lib/adminAuth';
 import { connectDB }       from '@/lib/db';
 import { Contributor }     from '@/lib/models/Contributor';
@@ -19,9 +20,10 @@ import { Buddy }           from '@/lib/models/Buddy';
 import { Need }            from '@/lib/models/Need';
 import { NEWCOMER_DAYS }   from '@/lib/buddy';
 import { returnSignal, SIGNAL_DAYS } from '@/lib/returnSignal';
+import { quietPeople, withReachOut } from '@/lib/quietPeople';
+import { Notification } from '@/lib/models/Notification';
 
 const DAY_MS = 86_400_000;
-const QUIET_DAYS = 14;
 /** A board request open longer than this shows on «الناس». */
 const STALE_NEED_DAYS = 7;
 
@@ -57,7 +59,7 @@ export async function GET() {
       Subject.find({}, 'subjectId').lean(),
       Contributor.find(
         { ...REAL_PEOPLE },
-        'name status subject onboarded interviewToken interviewExpiresAt onboardingExpiresAt interviewAnswers.submittedAt dynamicAnswersSubmittedAt stats.lastActiveAt createdAt gender lead.active lead.subject left.at left.leadOf left.nomineeId',
+        'name status subject onboarded interviewToken interviewExpiresAt onboardingExpiresAt interviewAnswers.submittedAt dynamicAnswersSubmittedAt stats.lastActiveAt createdAt onboardedAt gender lead.active lead.subject left.at left.leadOf left.nomineeId',
       ).select('+interviewToken').lean(),
       Promise.all([Lesson, Concept, FeedItem, Question].map((M) => M.countDocuments({ status: 'review' }))),
       ContributorActivity.find({ createdAt: { $gte: weekStart } }, 'contributorId createdAt').lean(),
@@ -160,6 +162,18 @@ export async function GET() {
       approved:    t.approved + (s.lessons.approved || 0),
     }), { lessons: 0, withContent: 0, review: 0, approved: 0 });
 
+    // Who went quiet, and whether their lead already wrote to them: one read of
+    // the inbox rows, and only when someone is quiet.
+    let quiet = quietPeople(approved);
+    if (quiet.length) {
+      const sent = await Notification.aggregate([
+        { $match: { to: { $in: quiet.map((p) => new mongoose.Types.ObjectId(p.id)) }, kind: { $in: ['welcome', 'checkin'] } } },
+        { $sort: { at: -1 } },
+        { $group: { _id: '$to', kind: { $first: '$kind' }, actorName: { $first: '$actorName' }, at: { $first: '$at' } } },
+      ]).catch(() => []);
+      quiet = withReachOut(quiet, sent);
+    }
+
     return NextResponse.json({
       ok: true,
       data: {
@@ -181,12 +195,9 @@ export async function GET() {
         },
         people: { pipeline, approved: approved.length },
         expired,
-        // Working contributors who have gone quiet for QUIET_DAYS — the
-        // overview's nudge list (UX queue 5). Never-started first.
-        quiet: approved
-          .filter((c) => c.onboarded && (!c.stats?.lastActiveAt || Date.now() - new Date(c.stats.lastActiveAt) > QUIET_DAYS * DAY_MS))
-          .map((c) => ({ id: String(c._id), name: c.name, subject: c.subject || null, lastActiveAt: c.stats?.lastActiveAt || null, joinedAt: c.createdAt }))
-          .sort((a, b) => (a.lastActiveAt ? new Date(a.lastActiveAt) : 0) - (b.lastActiveAt ? new Date(b.lastActiveAt) : 0)),
+        // Working contributors who have gone quiet (lib/quietPeople.js): the
+        // overview's nudge list (UX queue 5), with what their lead already sent.
+        quiet,
         care: careOf({ approved, oldestReview, openPairs, approvedAuthors, staleNeeds }),
         site: { visits: site?.visitCount ?? 0, support: site?.supportCount ?? 0 },
         mail: { sent: mailSent, failed: mailFailed },
