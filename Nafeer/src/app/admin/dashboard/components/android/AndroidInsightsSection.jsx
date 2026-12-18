@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { SectionHeader } from '../ui/SectionHeader';
 import { formatDate } from '@/lib/format';
+import { BOOLEAN_FLAGS } from '@/shared/featureFlags';
 
 /* ─────────────────────────────────────────────────────────────────────────────
    TABS
@@ -682,29 +683,30 @@ function FeedbackCard({ item }) {
    Read + toggle comms feature flags (same logic as CommsSection's AppSettingsTab
    but scoped to this screen)
 ═════════════════════════════════════════════════════════════════════════════ */
-const FLAG_DEFS = [
-  {
-    key:      'commCenterEnabled',
+// This screen's longer wording and icons; which switches exist comes from @/shared/featureFlags.
+const FLAG_EXTRAS = {
+  commCenterEnabled: {
     label:    'مركز التواصل',
     desc:     'البوابة الرئيسية — يتحكم في ظهور الإعلانات والاستطلاعات والجولات في التطبيق.',
     icon:     '⌘',
     isMaster: true,
   },
-  {
-    key:       'feedbackEnabled',
+  feedbackEnabled: {
     label:     'نموذج الملاحظات',
     desc:      'يُظهر رابط الملاحظات في الملف الشخصي وإعدادات التطبيق.',
     icon:      '◈',
     dependsOn: null,
   },
-  {
-    key:       'toursEnabled',
+  toursEnabled: {
     label:     'الجولات التعريفية',
     desc:      'تشغيل الجولات تلقائياً عند أول دخول للمستخدم.',
     icon:      '◉',
     dependsOn: 'commCenterEnabled',
   },
-];
+};
+const FLAG_DEFS = BOOLEAN_FLAGS
+  .filter((f) => f.group === 'comms')
+  .map((f) => ({ ...f, ...FLAG_EXTRAS[f.key] }));
 
 function FlagsTab() {
   const [flags, setFlags]       = useState(null);
