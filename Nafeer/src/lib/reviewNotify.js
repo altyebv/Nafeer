@@ -11,7 +11,14 @@ import { Contributor } from '@/lib/models/Contributor';
 import { REAL_PEOPLE } from '@/lib/SeedActor';
 import { sendEmail } from '@/lib/email/emailService';
 import { appUrl } from '@/lib/appUrl';
-import { notify, reviewersOf } from '@/lib/notify';
+import { notify, reviewersOf, clip, TITLE_MAX } from '@/lib/notify';
+import { Notification } from '@/lib/models/Notification';
+import { notesCount } from '@/shared/inbox';
+
+export { notesCount };
+
+// The lead's review page, open on this lesson's conversation.
+const leadLink = (contentId) => `/editor/lead?c=${encodeURIComponent(contentId)}`;
 
 /**
  * A lesson was sent for review: its subject's leads who can review it now
@@ -27,7 +34,7 @@ export async function notifyReviewRequested(lesson, by) {
       kind: 'review.requested',
       title: again ? `«${lesson.title}» عاد بعد التعديل` : `«${lesson.title}» ينتظر مراجعتك`,
       body: by?.name ? `أُرسل للمراجعة من ${by.name}.` : 'أُرسل للمراجعة.',
-      link: '/editor/lead',
+      link: leadLink(lesson.contentId),
       ref: lesson.contentId,
       actorName: by?.name || '',
     }, { skip: by?.id });
@@ -47,17 +54,25 @@ export async function notifyConversation({ lesson, toId, by, text, asking }) {
     kind: 'review.reply',
     title: asking ? `سؤال من ${by?.name || 'المراجِع'} عن «${lesson.title}»` : `ردّ من ${by?.name || 'الكاتب'} على ملاحظتك في «${lesson.title}»`,
     body: text,
-    link: asking ? `/editor/lessons/${encodeURIComponent(lesson.contentId)}?review=1` : '/editor/lead',
+    link: asking ? `/editor/lessons/${encodeURIComponent(lesson.contentId)}?review=1` : leadLink(lesson.contentId),
     ref: lesson.contentId,
     actorName: by?.name || '',
   }, { skip: by?.id });
 }
 
-// «3 ملاحظات», agreeing with the count.
-export function notesCount(n) {
-  if (n === 1) return 'ملاحظة واحدة';
-  if (n === 2) return 'ملاحظتان';
-  return n >= 3 && n <= 10 ? `${n} ملاحظات` : `${n} ملاحظة`;
+/**
+ * A lesson was decided: every lead's «ينتظر مراجعتك» row on it now says how it
+ * ended, so a co-lead isn't left asked to review what is done. `at` stays, so
+ * nothing comes back as new. One write, whoever decided.
+ */
+export async function settleReviewRequests(contentId, title, outcome, by = '') {
+  const returned = outcome === 'returned';
+  await Notification.updateMany({ kind: 'review.requested', ref: String(contentId) }, {
+    $set: {
+      title: clip(returned ? `أُعيد «${title}» بملاحظات` : `اعتُمد «${title}»`, TITLE_MAX),
+      body: `بمراجعة ${by || 'المراجِع'}.`,
+    },
+  }).catch((e) => console.warn('[settleReviewRequests]', e.message));
 }
 
 /**
@@ -69,6 +84,7 @@ export async function notifyLessonReviewed(contentId, outcome, { comments = 0, b
     await connectDB();
     const lesson = await Lesson.findOne({ contentId }, 'title ownerId createdBy updatedBy').lean();
     if (!lesson) return;
+    await settleReviewRequests(contentId, lesson.title, outcome, by);
     const ids = [lesson.ownerId, lesson.createdBy, lesson.updatedBy].filter(Boolean);
     const people = await Contributor.find({ _id: { $in: ids }, ...REAL_PEOPLE }, 'name email').lean();
     const author = ids.map((id) => people.find((p) => String(p._id) === String(id))).find(Boolean);
