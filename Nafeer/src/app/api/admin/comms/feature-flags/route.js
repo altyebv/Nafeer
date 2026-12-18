@@ -1,15 +1,10 @@
 import { NextResponse }                    from 'next/server';
 import { verifyAdminAuth }                 from '@/lib/adminAuth';
 import { getManifest, updateFeatureFlags } from '@/lib/FirebaseAdmin';
+import { COMMS_FLAG_KEYS, pickFlags } from '@/shared/featureFlags';
 
-// ── Comms-owned flags ─────────────────────────────────────────────────────────
-// Only the keys this route is allowed to read / write.
-// All other manifest flags (feedEnabled, examModeEnabled, …) are untouched.
-const COMMS_FLAG_KEYS = [
-  'commCenterEnabled',
-  'feedbackEnabled',
-  'toursEnabled',
-];
+// Only the comms switches (COMMS_FLAG_KEYS) are read or written here;
+// all other manifest flags are untouched.
 
 // ── GET /api/admin/comms/feature-flags ────────────────────────────────────────
 export async function GET() {
@@ -18,15 +13,7 @@ export async function GET() {
 
   try {
     const manifest = await getManifest();
-    const flags    = manifest?.featureFlags ?? {};
-
-    // Return only the comms slice; fall back to safe defaults so the UI
-    // always gets a well-shaped object even before the manifest is published.
-    const commsFlags = {
-      commCenterEnabled: flags.commCenterEnabled ?? false,
-      feedbackEnabled:   flags.feedbackEnabled   ?? false,
-      toursEnabled:      flags.toursEnabled       ?? false,
-    };
+    const commsFlags = pickFlags(manifest?.featureFlags, COMMS_FLAG_KEYS);
 
     return NextResponse.json({ flags: commsFlags });
   } catch (e) {
@@ -73,11 +60,7 @@ export async function PATCH(req) {
     const merged = { ...existingFlags, ...incoming };
     await updateFeatureFlags(merged);
 
-    const commsFlags = {
-      commCenterEnabled: merged.commCenterEnabled ?? false,
-      feedbackEnabled:   merged.feedbackEnabled   ?? false,
-      toursEnabled:      merged.toursEnabled       ?? false,
-    };
+    const commsFlags = pickFlags(merged, COMMS_FLAG_KEYS);
 
     return NextResponse.json({ flags: commsFlags });
   } catch (e) {
