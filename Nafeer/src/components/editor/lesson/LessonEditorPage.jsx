@@ -41,6 +41,7 @@ import LessonConflicts from '@/components/editor/lesson/LessonConflicts';
 import ReadOnlyLesson, { InterventionBanner } from '@/components/editor/lesson/ReadOnlyLesson';
 import { AppealButton } from '@/components/appeals/AppealButton';
 import { minutesAgo } from '@/components/editor/lesson/SyncMarks';
+import PushNudge from '@/components/editor/layout/PushNudge';
 import { useAutosave } from '@/hooks/useAutosave';
 import { useOnline } from '@/hooks/useOnline';
 import UndoToast from '@/components/editor/shared/UndoToast';
@@ -103,6 +104,8 @@ export default function LessonEditorPage({
   const [showVariations, setShowVariations] = useState(false);
   const [askingHelp, setAskingHelp] = useState(false);
   const [reviewSuccess, setReviewSuccess] = useState(false);
+  // Sent for review: the moment to offer push (docs/notifications.md N3).
+  const [sentOnce, setSentOnce] = useState(false);
   const [approveSuccess, setApproveSuccess] = useState(false);
   const [showPreview,   setShowPreview]   = useState(false);
   const [showNotes,        setShowNotes]        = useState(false);
@@ -353,6 +356,7 @@ export default function LessonEditorPage({
       await syncAll(lessonId, subjectId);
       if (!(await submitForReview(lessonId, 'lesson'))) return;   // SaveStatus shows why
       setReviewSuccess(true);
+      setSentOnce(true);
       setTimeout(() => setReviewSuccess(false), 3500);
     } catch { /* SaveStatus shows it */ }
   };
@@ -746,6 +750,7 @@ export default function LessonEditorPage({
           onClose={() => setShowLinkVariation(false)}
         />
       )}
+      {sentOnce && <PushNudge floating line="نخبرك على هاتفك حين يردّ المراجِع؟" />}
     </EditorPage>
     </MathNotationContext.Provider>
   );
