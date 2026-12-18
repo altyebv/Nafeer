@@ -61,7 +61,7 @@ person did that concerns you, or something waiting on you. Nothing else.
 | `lesson.assigned` | The member a lead assigned it to | ✓ | — |
 | `lesson.intervention` | Lesson owner, when a lead steps in or takes over | ✓ | — |
 | `review.requested` | Subject's lead(s) | ✓ | ✓ |
-| `review.reply` | The other side of a review conversation | ✓ | — |
+| `review.reply` | The other side of a review conversation | ✓ | the reviewer's question only (walk 2026-12-18) |
 | `checkin` | The quiet member | ✓ | ✓ |
 | `welcome` | The newcomer | ✓ | — |
 | `thanks` | Who was thanked | ✓ | — |

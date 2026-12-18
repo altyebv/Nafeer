@@ -83,7 +83,8 @@ export function notificationOps(people, n, now = new Date()) {
 }
 
 /**
- * Tells `toIds`. `n` is { kind, title, body?, link?, ref?, actorName? }.
+ * Tells `toIds`. `n` is { kind, title, body?, link?, ref?, actorName?, push? }.
+ * `push` overrides the kind's own (KINDS) for this one notification.
  * Returns how many people it reached.
  */
 export async function notify(toIds, n, { skip = null, now = new Date() } = {}) {
@@ -93,7 +94,7 @@ export async function notify(toIds, n, { skip = null, now = new Date() } = {}) {
     const ids = recipientIds(toIds, skip);
     if (!ids.length) return 0;
     await connectDB();
-    const pushing = KINDS[n.kind].push;
+    const pushing = n.push ?? KINDS[n.kind].push;
     // Those who muted this kind are left out (shared/inbox.js MUTE_GROUPS).
     const muted = isMutable(n.kind) ? { notifMute: { $ne: n.kind } } : {};
     const people = await Contributor.find({ _id: { $in: ids }, status: 'approved', ...REAL_PEOPLE, ...muted })

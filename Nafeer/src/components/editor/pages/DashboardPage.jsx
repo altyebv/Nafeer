@@ -16,6 +16,7 @@ import SpecialistHome from '@/components/together/SpecialistHome';
 import BuddyCard from '@/components/together/BuddyCard';
 import { useInboxStore } from '@/store/inboxStore';
 import HqCard from '@/components/together/HqCard';
+import PushNudge from '@/components/editor/layout/PushNudge';
 
 // ─── /editor: the dashboard (canvas «Dashboard: now → us → me») ───────────────
 //
@@ -82,6 +83,8 @@ function MemberDashboard({ contributor }) {
       <DashboardHeader contributor={contributor} stats={stats} streak={activity?.summary?.streak} />
       <JoinMoment contributor={{ ...contributor, joinedAt: standing?.joinedAt }} />
       <NowCard me={me} firstDay={firstDay} inbox={inbox} inboxFailed={inboxFailed} requests={activity?.requests} />
+      {/* A newcomer hears of their first return or question before they look (walk 2026-12-18). */}
+      {firstDay && <PushNudge line="نخبرك على هذا الجهاز حين يُعاد درسك أو يسألك قائدك." />}
       <HqCard placement="main" link={standing?.hq} joinedAt={standing?.joinedAt} />
       <BuddyCard buddy={activity?.buddy} firstDay={firstDay} />
       <AnnouncementStrip />

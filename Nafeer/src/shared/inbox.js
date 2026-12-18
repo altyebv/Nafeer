@@ -18,6 +18,16 @@ export function hasUnread({ notifAt, notifSeenAt } = {}) {
 const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit' });
 const dayOf = (d) => dayFmt.format(new Date(d));
 
+/**
+ * «3 ملاحظات», agreeing with the count. Always the object form (ملاحظتين),
+ * because every line puts it after «مع» or a verb: «مع ملاحظتين», «وترك 3 ملاحظات».
+ */
+export function notesCount(n) {
+  if (n === 1) return 'ملاحظة واحدة';
+  if (n === 2) return 'ملاحظتين';
+  return n >= 3 && n <= 10 ? `${n} ملاحظات` : `${n} ملاحظة`;
+}
+
 export const GROUPS = [
   { id: 'today', label: 'اليوم' },
   { id: 'week', label: 'هذا الأسبوع' },

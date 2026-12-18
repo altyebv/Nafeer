@@ -53,6 +53,28 @@ export function InboxBell({ size = 30, iconSize = 16, className = '', style }) {
   );
 }
 
+/**
+ * On a phone the bell lives in «المزيد». When something is new it also floats
+ * at the top corner, so it is seen without opening the menu; it goes once read.
+ */
+export function FloatingBell() {
+  const unread = useInboxStore((s) => s.unread);
+  const openInbox = useInboxStore((s) => s.openInbox);
+  if (!unread) return null;
+  return (
+    <button
+      type="button"
+      onClick={openInbox}
+      aria-label="الإشعارات، فيها جديد"
+      className="fixed left-3 z-30 flex items-center justify-center w-10 h-10 rounded-full border border-line bg-raised text-fg shadow-lift"
+      style={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}
+    >
+      <Bell size={18} strokeWidth={1.9} aria-hidden="true" />
+      <UnreadDot className="absolute top-1.5 left-1.5" />
+    </button>
+  );
+}
+
 export function UnreadDot({ className = '' }) {
   return (
     <span
@@ -76,7 +98,8 @@ export function InboxDrawer() {
         <IconButton icon={X} size="sm" label="إغلاق" onClick={close} />
       </div>
 
-      <PushOffer />
+      {/* What asks for a choice goes on top; a settled state, at the end. */}
+      <PushOffer states={['ask', 'ios-install']} />
 
       <div className="flex-1 min-h-0 overflow-y-auto" aria-busy={loading}>
         {loading && !items && <p className="px-4 py-6 t-label text-fg-muted">لحظة…</p>}
@@ -114,6 +137,7 @@ export function InboxDrawer() {
         {items && items.length > 0 && (
           <p className="px-4 py-4 t-caption text-fg-subtle text-center">تبقى الإشعارات هنا 90 يوماً.</p>
         )}
+        {items && <PushOffer states={['on', 'denied']} frame="" />}
       </div>
     </Drawer>
   );
@@ -123,12 +147,13 @@ export function InboxDrawer() {
 // Offered here, where the member already chose to look at notifications, never
 // as a prompt on load. Only what matters most reaches the phone (lib/notify.js
 // KINDS.push), never at night.
-export function PushOffer({ frame = 'border-b border-line' }) {
+export function PushOffer({ frame = 'border-b border-line', states = null }) {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
   const [fail, setFail] = useState('');
   useEffect(() => { pushState().then(setState).catch(() => setState('unsupported')); }, []);
   if (!state || state === 'off' || state === 'unsupported') return null;
+  if (states && !states.includes(state)) return null;
 
   const act = (fn) => async () => {
     setBusy(true); setFail('');

@@ -108,9 +108,10 @@ async function lessonFor(lessonId) {
 }
 
 // A request changed hands: tell the other side (docs/notifications.md).
-// Rows on one request collapse.
-const tellAboutNeed = (need, toId, title, body, by) => notify([toId], {
-  kind: 'request.status', title, body, link: '/editor/board', ref: String(need._id), actorName: by?.name || '',
+// Each step is its own row (taken, delivered…): folded together, «taken» then
+// «delivered» read as delivered twice. The same step again still collapses.
+const tellAboutNeed = (need, step, toId, title, body, by) => notify([toId], {
+  kind: 'request.status', title, body, link: '/editor/board', ref: `${need._id}:${step}`, actorName: by?.name || '',
 }, { skip: by?.id });
 
 const onLesson = (need) => (need.lessonTitle ? ` على «${need.lessonTitle}»` : '');
@@ -157,7 +158,7 @@ export async function takeNeed(user, id) {
     { $set: { status: 'taken', takenBy: user.id, takenName: user.name || '', takenAt: new Date(), returnNote: '' } },
   );
   if (!r.modifiedCount) return fail('أخذه غيرك', 409, 'taken');
-  await tellAboutNeed(need, need.postedBy, `طلبك${onLesson(need)} صار في يد ${user.name || 'زميل'}`, need.text, user);
+  await tellAboutNeed(need, 'taken', need.postedBy, `طلبك${onLesson(need)} صار في يد ${user.name || 'زميل'}`, need.text, user);
   return { ok: true };
 }
 
@@ -244,7 +245,7 @@ export async function deliverNeed(user, id, { delivery, link, mediaId }) {
     { $set: { status: 'delivered', delivery: words, link: href, mediaId: media?.contentId || null, deliveredAt: new Date() } },
   );
   if (!r.modifiedCount) return fail('لم تأخذ هذا الطلب', 409);
-  await tellAboutNeed(need, need.postedBy, `سُلّم طلبك${onLesson(need)}`, words, user);
+  await tellAboutNeed(need, 'delivered', need.postedBy, `سُلّم طلبك${onLesson(need)}`, words, user);
   return { ok: true };
 }
 
@@ -263,7 +264,7 @@ export async function decideNeed(user, id, { decision, note }) {
     if (why.length < 5) return fail('اكتب سطراً عمّا ينقص');
     await Need.updateOne({ _id: need._id, status: 'delivered' }, { $set: { status: 'taken', returnNote: why } });
     if (need.kind === 'widget') await codeDecided(need._id, 'return');
-    await tellAboutNeed(need, need.takenBy, `أُعيد إليك ما سلّمته${onLesson(need)}`, why, user);
+    await tellAboutNeed(need, 'sentBack', need.takenBy, `أُعيد إليك ما سلّمته${onLesson(need)}`, why, user);
     return { ok: true };
   }
 
@@ -273,7 +274,7 @@ export async function decideNeed(user, id, { decision, note }) {
   );
   if (!r.modifiedCount) return fail('قُرّر من قبل', 409);
   if (lesson) await creditLesson(lesson.contentId, { contributorId: need.takenBy, name: need.takenName, kind: creditKindOf(need) });
-  await tellAboutNeed(need, need.takenBy, `قُبل ما سلّمته${onLesson(need)}`, 'صار اسمك بين من ساهموا في الدرس.', user);
+  await tellAboutNeed(need, 'accepted', need.takenBy, `قُبل ما سلّمته${onLesson(need)}`, 'صار اسمك بين من ساهموا في الدرس.', user);
   if (need.kind === 'widget') await codeDecided(need._id, 'accept');
   // An accepted image goes into the subject's library, ready for the block.
   if (need.kind === 'image' && need.mediaId) {

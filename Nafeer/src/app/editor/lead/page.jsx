@@ -5,7 +5,8 @@ import LeadInboxPage from '@/components/editor/pages/LeadInboxPage';
 // /api/lead/inbox on every load; anyone else gets its refusal on the page.
 // The editor's subject is passed along for the owner, who has none of their
 // own; for a lead the route ignores it and uses theirs.
-export default async function LeadRoute() {
-  const user = await getCurrentUser();
-  return <LeadInboxPage subjectId={user?.subject || null} />;
+// `?c=<contentId>` opens that conversation: the bell's rows link here.
+export default async function LeadRoute({ searchParams }) {
+  const [user, { c }] = await Promise.all([getCurrentUser(), searchParams]);
+  return <LeadInboxPage subjectId={user?.subject || null} openId={typeof c === 'string' ? c : null} />;
 }

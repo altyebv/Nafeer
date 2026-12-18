@@ -301,8 +301,13 @@ function QuietCard({ people }) {
             <span className="flex flex-col min-w-0">
               <span className="t-label text-fg-strong truncate">{p.name}</span>
               <span className="t-caption text-fg-subtle">
-                {SUBJECTS_BY_ID[p.subject]?.nameAr || 'بلا مادة'} · {p.lastActiveAt ? `آخر نشاط ${formatRelative(p.lastActiveAt)}` : `لم يبدأ منذ انضمامه ${formatRelative(p.joinedAt)}`}
+                {SUBJECTS_BY_ID[p.subject]?.nameAr || 'بلا مادة'} · {p.lastActiveAt ? `آخر نشاط ${formatRelative(p.lastActiveAt)}` : `لا نشاط بعد · الانضمام ${formatRelative(p.joinedAt)}`}
               </span>
+              {p.reachedOut && (
+                <span className="t-caption text-fg-muted">
+                  {p.reachedOut.kind === 'checkin' ? 'سؤال عن الحال' : 'ترحيب'} من {p.reachedOut.by || 'قائد المادة'} {formatRelative(p.reachedOut.at)}
+                </span>
+              )}
             </span>
             {sent[p.id] === 'sent' ? <span className="t-caption text-success shrink-0">أُرسل التذكير</span>
               : sent[p.id] === 'failed' ? <span className="t-caption text-danger shrink-0">تعذّر الإرسال</span>
@@ -310,7 +315,7 @@ function QuietCard({ people }) {
                 <ConfirmButton variant="secondary" tone="accent" size="sm" align="end" confirmLabel="أرسل"
                   title={`تذكير ${p.name.split(' ')[0]}؟`} description={nudgeBody(p.name, SUBJECTS_BY_ID[p.subject]?.nameAr)}
                   disabled={sent[p.id] === 'sending'} onConfirm={() => nudge(p)}>
-                  ذكّره
+                  تذكير
                 </ConfirmButton>
               )}
           </li>

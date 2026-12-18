@@ -11,7 +11,7 @@ import SyncBanner          from '@/components/editor/layout/SyncBanner';
 import { activeNavId, specialistCanOpen } from '@/components/editor/layout/nav';
 import { formatDate }      from '@/lib/format';
 import { AppealButton }    from '@/components/appeals/AppealButton';
-import { InboxDrawer }     from '@/components/editor/layout/Inbox';
+import { InboxDrawer, FloatingBell } from '@/components/editor/layout/Inbox';
 import { useInboxStore }   from '@/store/inboxStore';
 import { claimCache } from '@/store/cacheOwner';
 
@@ -101,6 +101,7 @@ export default function EditorChrome({ contributor, children }) {
         {notOpened && <NotOpenedBanner />}
         <ContributorContext.Provider value={contributor}>{children}</ContributorContext.Provider>
         <InboxDrawer />
+        {isMobile && !isLessonEditor && <FloatingBell />}
         {!isLessonEditor && (
           <footer className="mt-auto border-t border-line px-4 py-3 text-center t-caption text-fg-subtle">
             <NafeerPrivacyLink />
