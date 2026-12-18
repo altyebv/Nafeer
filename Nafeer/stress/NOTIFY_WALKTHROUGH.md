@@ -95,3 +95,12 @@ Fix #1–#4 and «Missing» #1, and a lead's bell becomes a to-do list they can 
 - **#6:** on a phone, while something is unread, a bell floats at the top corner and goes once the drawer is opened. Not in the lesson editor, whose header owns that corner.
 - **#7:** the drawer's top line is only for what asks for a choice (turn on, install on iPhone). «مفعّلة» and «المتصفح يمنع» moved to the end of the list.
 - **#8:** not a bug. That block is a heading whose text really is «مثال».
+
+## Added (2026-12-18, branch `notify-polish`)
+
+- **Missing #1:** the reviewer's question reaches the author's phone. `notify()` takes `push` per notification, and `notifyConversation` sets it when `asking`. The author's replies stay in the inbox.
+- **Missing #2:** a newcomer's dashboard (the «خطوتك الأولى» days) offers push with `PushNudge`. It is offered once per device and adds no request.
+- **Missing #3:** «هدأوا مؤخراً» (now `lib/quietPeople.js`):
+  - Someone who never started counts from the day they joined, so a one-week newcomer isn't "quiet" and the card's «14 يوماً» is true.
+  - Each person shows the latest welcome or check-in from their lead, e.g. «ترحيب من سارة منذ 6 أيام». This is one aggregate on the inbox rows, and only when someone is quiet.
+  - The wording is neutral: «لا نشاط بعد · الانضمام منذ…» and the button «تذكير».
