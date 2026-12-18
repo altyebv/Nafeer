@@ -18,6 +18,7 @@ import { pipelineStage }   from '@/lib/adminPipeline';
 import { Buddy }           from '@/lib/models/Buddy';
 import { Need }            from '@/lib/models/Need';
 import { NEWCOMER_DAYS }   from '@/lib/buddy';
+import { returnSignal, SIGNAL_DAYS } from '@/lib/returnSignal';
 
 const DAY_MS = 86_400_000;
 const QUIET_DAYS = 14;
@@ -49,6 +50,7 @@ export async function GET() {
       lessonAgg, contentLessons, dbSubjects, contributors,
       reviewCounts, activity, site, mailSent, mailFailed,
       oldestReview, openPairs, approvedAuthors, staleNeeds,
+      returnedLessons, pushOwners,
     ] = await Promise.all([
       Lesson.aggregate([{ $group: { _id: { s: '$subjectId', st: '$status' }, n: { $sum: 1 } } }]),
       Section.aggregate([{ $group: { _id: { s: '$subjectId', l: '$lessonContentId' } } }, { $group: { _id: '$_id.s', n: { $sum: 1 } } }]),
@@ -74,6 +76,10 @@ export async function GET() {
       ]),
       Need.find({ status: 'open', at: { $lt: new Date(Date.now() - STALE_NEED_DAYS * DAY_MS) } })
         .select('subjectId lessonTitle at').sort({ at: 1 }).limit(20).lean(),
+      // Do people see their returns? (docs/notifications.md N3)
+      Lesson.find({ 'reviewState.returnedAt': { $gte: new Date(Date.now() - SIGNAL_DAYS * DAY_MS) } })
+        .select('ownerId createdBy reviewState.returnedAt reviewState.answeredAt').lean(),
+      Contributor.find({ 'push.0': { $exists: true }, ...REAL_PEOPLE }, '_id').lean(),
     ]);
 
     // ── Subjects ──────────────────────────────────────────────────────────────
@@ -184,6 +190,7 @@ export async function GET() {
         care: careOf({ approved, oldestReview, openPairs, approvedAuthors, staleNeeds }),
         site: { visits: site?.visitCount ?? 0, support: site?.supportCount ?? 0 },
         mail: { sent: mailSent, failed: mailFailed },
+        returns: returnSignal(returnedLessons, pushOwners.map((c) => c._id)),
       },
     });
   } catch (e) {
