@@ -189,6 +189,9 @@ const ContributorSchema = new mongoose.Schema(
     // The newest notification's time (lib/notify.js), so the editor's dot is
     // a comparison of two fields it already reads, not a query.
     notifAt:             { type: Date,    default: null },
+    // Kinds they switched off on «ملفي» (shared/inbox.js MUTE_GROUPS): neither
+    // inbox nor phone. Only the mutable kinds are ever stored.
+    notifMute:           { type: [String], default: [] },
     // Phones and browsers they turned push on for (lib/push.js), newest first,
     // at most 3. A device the browser dropped is removed on the next send.
     push: {
