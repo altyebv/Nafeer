@@ -70,12 +70,6 @@ export async function publishPool({ subjectId, dryRun = false } = {}) {
       units, concepts: conceptDocs, questions: poolDocs, exams: examDocs,
     });
     const questions = closed.filter(questionGoesToApp);
-    if (questions.length === 0 && exams.length === 0) {
-      return NextResponse.json(
-        { ok: false, error: 'لا توجد امتحانات أو أسئلة معتمدة لهذه المادة' },
-        { status: 422 },
-      );
-    }
     const leftOut = await describeOmissions(omitted);
 
     const manifest  = await getManifest().catch(() => null);
@@ -87,6 +81,16 @@ export async function publishPool({ subjectId, dryRun = false } = {}) {
     // other type are not the pool's to change or delete.
     const checkpointIds = new Set(checkpointDocs.map((q) => q.contentId));
     const prevQuestions = prevIndex.QUESTION || {};
+
+    // An empty pool is published only to take away one published before.
+    const publishedBefore = Object.keys(prevIndex.EXAM || {}).length > 0
+      || Object.keys(prevQuestions).some((id) => !checkpointIds.has(id));
+    if (questions.length === 0 && exams.length === 0 && !publishedBefore) {
+      return NextResponse.json(
+        { ok: false, error: 'لا توجد امتحانات أو أسئلة معتمدة لهذه المادة' },
+        { status: 422 },
+      );
+    }
     const keptCheckpoints = Object.fromEntries(
       Object.entries(prevQuestions).filter(([id]) => checkpointIds.has(id)),
     );
