@@ -123,7 +123,7 @@ export function InboxDrawer() {
 // Offered here, where the member already chose to look at notifications, never
 // as a prompt on load. Only what matters most reaches the phone (lib/notify.js
 // KINDS.push), never at night.
-function PushOffer() {
+export function PushOffer({ frame = 'border-b border-line' }) {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
   const [fail, setFail] = useState('');
@@ -144,7 +144,7 @@ function PushOffer() {
   }[state];
 
   return (
-    <div className="flex items-start gap-3 px-4 py-3 border-b border-line bg-sunken shrink-0">
+    <div className={`flex items-start gap-3 px-4 py-3 bg-sunken shrink-0 ${frame}`}>
       {state === 'ios-install'
         ? <Smartphone size={16} strokeWidth={1.8} className="mt-0.5 shrink-0 text-fg-muted" aria-hidden="true" />
         : <BellRing size={16} strokeWidth={1.8} className="mt-0.5 shrink-0 text-fg-muted" aria-hidden="true" />}
