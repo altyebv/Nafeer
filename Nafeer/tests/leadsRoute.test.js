@@ -6,7 +6,10 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 const state = { admin: { id: 'admin', username: 'owner', role: 'admin' } };
 
-vi.mock('@/lib/adminAuth', () => ({ verifyAdminToken: vi.fn(async () => state.admin) }));
+vi.mock('@/lib/adminAuth', async () => ({
+  verifyAdminToken: vi.fn(async () => state.admin),
+  adminLabel: (await import('./helpers/session.js')).adminLabel,
+}));
 vi.mock('@/lib/db',        () => ({ connectDB: vi.fn(async () => {}) }));
 vi.mock('next/server', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -133,6 +136,27 @@ describe('PATCH — permissions', () => {
     await POST(req({ contributorId: ID(1) }));
     expect((await PATCH(req({ contributorId: ID(1), active: false }))).status).toBe(400);
     expect((await PATCH(req({ contributorId: ID(2), canPublish: true }))).status).toBe(404);
+  });
+});
+
+describe('PATCH — covers (decided 2026-12-19)', () => {
+  it('the founder names the subjects a lead covers; nothing by default', async () => {
+    await POST(req({ contributorId: ID(1) }));
+    expect(byId(ID(1)).lead.covers ?? []).toEqual([]);
+    const res = await PATCH(req({ contributorId: ID(1), covers: ['CHEMISTRY'] }));
+    expect(res.status).toBe(200);
+    expect(byId(ID(1)).lead.covers).toEqual(['CHEMISTRY']);
+    expect((await res.json()).lead.covers).toEqual(['CHEMISTRY']);
+    expect(AuditEvent.create).toHaveBeenLastCalledWith(expect.objectContaining({
+      meta: { covers: { from: [], to: ['CHEMISTRY'] } },
+    }));
+  });
+
+  it('refuses an unknown subject, too many, and a non-lead', async () => {
+    await POST(req({ contributorId: ID(1) }));
+    expect((await PATCH(req({ contributorId: ID(1), covers: ['NOPE'] }))).status).toBe(400);
+    expect((await PATCH(req({ contributorId: ID(1), covers: ['CHEMISTRY', 'BIOLOGY', 'MATH', 'QURAN'] }))).status).toBe(400);
+    expect((await PATCH(req({ contributorId: ID(2), covers: [] }))).status).toBe(404);
   });
 });
 
