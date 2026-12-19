@@ -201,3 +201,45 @@ describe('GET /api/lead/inbox', () => {
     expect(getLeadInbox).toHaveBeenCalledWith('GEOGRAPHY', null);
   });
 });
+
+// Cover assigned by the founder (lib/leads.js canCover, decided 2026-12-19).
+describe('PATCH /api/lead/review — cover the founder assigned', () => {
+  const BIO = { ...LEAD, subject: 'BIOLOGY', covers: ['CHEMISTRY'] };
+  // reviewersOf reads a subject's leads, coversOf its covering leads, with Contributor.find.
+  const leadsOf = (bySubject) => Contributor.find.mockImplementation((f) => ({
+    select: () => ({ lean: async () => (f['lead.covers']
+      ? (bySubject.covers?.[f['lead.covers']] || [])
+      : (bySubject[f['lead.subject']] || [])) }),
+  }));
+  beforeEach(() => {
+    Contributor.docs.push(
+      { _id: 'biolead',  status: 'approved', subject: 'BIOLOGY',   lead: BIO },
+      { _id: 'chemlead', status: 'approved', subject: 'CHEMISTRY', lead: { ...LEAD, subject: 'CHEMISTRY' } },
+    );
+    Lesson.docs.push({ contentId: 'chem', subjectId: 'CHEMISTRY', status: 'review', createdBy: 'chemmember' });
+  });
+  const bioLead = { _id: 'biolead', subject: 'BIOLOGY', lead: BIO };
+
+  it('a biology lead assigned to chemistry reviews it while no chemistry lead can', async () => {
+    leadsOf({ BIOLOGY: [bioLead], covers: { CHEMISTRY: [bioLead] } });
+    as('biolead');
+    expect((await patch({ contentId: 'chem', type: 'lesson', status: 'approved' })).status).toBe(200);
+    expect(recordAudit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      subjectId: 'CHEMISTRY', meta: expect.objectContaining({ cover: true }),
+    }));
+  });
+
+  it('cover ends once a chemistry lead is around', async () => {
+    leadsOf({ covers: { CHEMISTRY: [bioLead] }, CHEMISTRY: [{ _id: 'chemlead', subject: 'CHEMISTRY', lead: { ...LEAD, subject: 'CHEMISTRY' } }] });
+    as('biolead');
+    const res = await patch({ contentId: 'chem', type: 'lesson', status: 'approved' });
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toMatch('انتهت');
+  });
+
+  it('a lead not assigned to the subject gets no cover', async () => {
+    leadsOf({});
+    as('geolead');
+    expect((await patch({ contentId: 'by_member', type: 'lesson', status: 'approved' })).status).toBe(403);
+  });
+});
