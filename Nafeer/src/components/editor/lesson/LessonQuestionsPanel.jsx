@@ -9,6 +9,8 @@ import { AnswerEditor } from '@/components/editor/quizbank/QuestionForm';
 import { levelWord } from '@/components/editor/quizbank/QuestionsTab';
 import { draftForType, emptyQuestion, hasAnswer, normaliseQuestion } from '@/lib/questionDraft';
 import { NOUNS, arCount } from '@/lib/arCount';
+import { useGuide } from '@/components/editor/guide/useGuide';
+import { SurfaceMarks, WhereItAppears } from '@/components/editor/guide/WhereItAppears';
 import { ExternalLink, Plus, X } from 'lucide-react';
 
 // ─── LessonQuestionsPanel (UI pass, canvas «Lesson · questions») ─────────────
@@ -31,10 +33,20 @@ export default function LessonQuestionsPanel({ lessonId, unitId, onOpenGlobal, s
     useShallow((s) => ({ questions: s.questions, addQuestion: s.addQuestion, deleteQuestion: s.deleteQuestion })),
   );
   const { deleteQuestion: atlasDeleteQuestion, syncQuestion } = useAtlasSync();
+  const guide = useGuide();
 
   // Practice questions only: the lesson's checkpoints are listed above this
   // panel and written on their blocks in the content.
   const practice = questions.filter((q) => q.lessonId === lessonId && !q.isCheckpoint);
+
+  // With the guide on, the quick add offers the concepts this lesson's
+  // sections teach: a question with none never comes back in review.
+  const { sections, concepts } = useDataStore(useShallow((s) => ({ sections: s.sections, concepts: s.concepts })));
+  const lessonConcepts = (() => {
+    if (!guide.on) return [];
+    const ids = new Set(sections.filter((s) => s.lessonId === lessonId).flatMap((s) => s.conceptIds || []));
+    return concepts.filter((c) => ids.has(c.id));
+  })();
 
   const [draft, setDraft] = useState(null);   // null: the quick add is closed
   const [added, setAdded] = useState(null);
@@ -102,10 +114,29 @@ export default function LessonQuestionsPanel({ lessonId, unitId, onOpenGlobal, s
 
           <AnswerEditor form={draft} setForm={setDraft} subjectId={subjectId} />
 
-          <Field label="الشرح بعد الإجابة" hint="اختياري: يراه الطالب بعد أن يجيب.">
+          <Field label="الشرح بعد الإجابة" hint="اختياري: يراه الطالب بعد أن يجيب." why={guide.why('question.explanation')}>
             <Textarea value={draft.explanation || ''} rows={2} placeholder="لأن …"
               onChange={(e) => setDraft({ ...draft, explanation: e.target.value || null })} />
           </Field>
+
+          {lessonConcepts.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="المفهوم" title={guide.why('question.conceptIds')}>
+              <span className="t-caption text-fg-subtle me-1.5">المفهوم</span>
+              {lessonConcepts.map((c) => {
+                const on = (draft.conceptIds || []).includes(c.id);
+                return (
+                  <button key={c.id} type="button" aria-pressed={on}
+                    onClick={() => setDraft({ ...draft, conceptIds: on ? draft.conceptIds.filter((id) => id !== c.id) : [...(draft.conceptIds || []), c.id] })}
+                    className={cx('h-8 px-3 rounded-chip border t-caption transition-colors',
+                      on ? 'border-success-border bg-success-surface text-success' : 'border-line-strong bg-page text-fg-muted hover:text-fg')}>
+                    {c.titleAr}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {guide.on && <WhereItAppears question={draft} onChange={setDraft} />}
 
           <div className="flex flex-wrap items-center justify-end gap-2">
             {missing && <span className="t-caption text-fg-subtle me-auto">{missing} ليُضاف.</span>}
@@ -132,6 +163,7 @@ export default function LessonQuestionsPanel({ lessonId, unitId, onOpenGlobal, s
               <span className="shrink-0 h-6 px-2 inline-flex items-center rounded-chip border border-line-strong t-caption text-fg-muted">{shortType(q.type)}</span>
               <button type="button" aria-pressed={selectedId === q.id} onClick={() => onSelect?.(q.id)} title="اعرضه في الهاتف"
                 className="flex-1 min-w-0 t-ui text-fg truncate text-start hover:text-fg-strong">{q.textAr || 'بلا نص'}</button>
+              {guide.on && <SurfaceMarks question={q} />}
               <span className="shrink-0 t-caption text-fg-subtle">{levelWord(q.difficulty)}</span>
               <ConfirmButton variant="ghost" size="sm" title="حذف هذا السؤال؟" description="يُحذف من بنك الأسئلة ومن كل امتحان يضمّه."
                 onConfirm={() => remove(q.id)} align="end" icon={X} label="حذف السؤال" />
