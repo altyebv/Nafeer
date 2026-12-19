@@ -1,4 +1,4 @@
-import { verifyAdminToken } from '@/lib/adminAuth';
+import { verifyAdminToken, adminLabel } from '@/lib/adminAuth';
 import { askAboutLesson } from '@/lib/api/lessons';
 import { ReviewError } from '@/lib/review';
 
@@ -15,7 +15,7 @@ export async function POST(request, { params }) {
     const { contentId } = await params;
     const { text, anchor } = await request.json().catch(() => ({}));
     const note = await askAboutLesson(contentId, {
-      text, anchor, actor: { id: null, name: admin.displayName || admin.username || 'المؤسس', role: 'admin' },
+      text, anchor, actor: { id: null, name: adminLabel(admin), role: 'admin' },
     });
     if (!note) return err('الدرس غير موجود', 404);
     return ok(note);
