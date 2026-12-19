@@ -25,6 +25,12 @@ const SiteSettingsSchema = new mongoose.Schema(
     // only to signed-in contributors; never returned by the public route.
     hqWhatsapp: { type: String, default: '', trim: true },
 
+    // The authoring guide in the editor (docs/authoring-guide.md): «ليه؟»
+    // lines, where a question will appear, readiness on Basheer's levels.
+    // Off until the founder turns it on; contributors get it with the
+    // editor layout's own read of this document.
+    authoringGuide: { type: Boolean, default: false },
+
     // Analytics — cumulative
     visitCount:   { type: Number, default: 0 },
     supportCount: { type: Number, default: 0 },
