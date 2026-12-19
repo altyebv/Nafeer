@@ -35,7 +35,7 @@ export async function PATCH(request) {
     if (!Model) return err('نوع محتوى غير صالح');
     if (!['approved', 'draft'].includes(status)) return err('حالة غير صالحة. استخدم approved أو draft');
 
-    const { user, doc } = await requireLeadOfContent(Model, contentId, 'canReview');
+    const { user, doc, cover = false } = await requireLeadOfContent(Model, contentId, 'canReview');
     const isAdmin = user.role === 'admin';
 
     if (!isAdmin && isOwnWork(doc, user.id)) {
@@ -45,7 +45,7 @@ export async function PATCH(request) {
     if (type === 'lesson' && status === 'approved' && typeof seen !== 'string') return err(STALE_APPROVAL, 409);
 
     const reviewer = isAdmin
-      ? { id: user.id, name: 'المؤسس', role: 'admin' }
+      ? { id: user.id, name: user.name, role: 'admin' }
       : { id: user.id, name: user.name || 'قائد الفريق', role: 'lead' };
 
     let result;
@@ -68,6 +68,8 @@ export async function PATCH(request) {
         target:    { kind: type, id: contentId, label: contentId },
         meta: {
           // How long it waited for this decision — the team page's turnaround.
+          // A lead the founder assigned, reviewing for the subject (lib/leads.js canCover).
+          ...(cover && { cover: true }),
           waitedMs: doc.reviewState?.submittedAt ? Date.now() - new Date(doc.reviewState.submittedAt).getTime() : null,
           ...(status === 'draft' && type === 'lesson' ? { comments: result.comments, round: result.round } : {}),
         },
