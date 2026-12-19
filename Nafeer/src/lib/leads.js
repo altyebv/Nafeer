@@ -49,6 +49,7 @@ export function normaliseLead(lead, subject) {
     out[perm] = typeof lead[perm] === 'boolean' ? lead[perm] : DEFAULT_LEAD_PERMISSIONS[perm];
   }
   out.awayUntil = lead.awayUntil || null;
+  out.covers = cleanCovers(lead.covers, lead.subject);
   return out;
 }
 
@@ -132,6 +133,31 @@ export function assignVerdict(holder, { started = true, now = new Date() } = {})
   // No activity recorded yet: a newcomer, so still theirs.
   if (last && now - new Date(last) >= ABANDONED_DAYS * DAY_MS) return 'abandoned';
   return 'held';
+}
+
+// ─── Cover, assigned by the founder (decided 2026-12-19) ──────────────────────
+// The founder may name subjects a lead covers (`lead.covers`). When no lead
+// of such a subject can review a lesson (away, silent, none, or the only lead
+// wrote it), the covering lead may review it: review only, never the team.
+// Nothing is covered until the founder says so — teams start small.
+export const MAX_COVERS = 3;
+
+/** A lead's covers as stored, cleaned: known-looking ids, not their own subject. */
+export function cleanCovers(list, ownSubject) {
+  if (!Array.isArray(list)) return [];
+  return [...new Set(list.filter((s) => typeof s === 'string' && /^[A-Z_]{2,40}$/.test(s) && s !== ownSubject))].slice(0, MAX_COVERS);
+}
+
+/**
+ * Whether `user` (as requireContributor returns them) may cover
+ * `subjectId`: a reviewing lead the founder assigned to it, not in away
+ * mode. Whether the subject needs cover right now is the caller's to check
+ * (notify.js reviewersFor).
+ */
+export function canCover(user, subjectId, now = new Date()) {
+  if (!subjectId || user?.role === 'admin' || !user?.lead?.canReview) return false;
+  if (!(user.lead.covers || []).includes(subjectId)) return false;
+  return !(user.lead.awayUntil && new Date(user.lead.awayUntil) > now);
 }
 
 // A lead with no activity for this long is treated as away.
