@@ -201,6 +201,18 @@ export function SiteSettingsSection() {
                 onSaved={(v) => setSettings((s) => ({ ...s, hqWhatsapp: v }))} />
             </div>
 
+            {/* ── The editor ── */}
+            <div>
+              <p className="t-label font-semibold text-fg-muted mb-3">المحرر</p>
+              <SettingRow
+                label="دليل التأليف"
+                description="عند التفعيل، يرى المساهمون في المحرر سطر «ليه؟» تحت الحقل الذي يكتبون فيه، وأين سيظهر كل سؤال في بشير."
+                checked={!!settings.authoringGuide}
+                onChange={(v) => update('authoringGuide', v)}
+                loading={saving === 'authoringGuide'}
+              />
+            </div>
+
             {/* ── Landing page toggles ── */}
             <div>
               <p className="text-sm font-arabic font-semibold text-ink-400 mb-3">
