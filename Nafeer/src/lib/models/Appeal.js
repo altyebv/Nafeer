@@ -18,6 +18,11 @@ const AppealSchema = new mongoose.Schema(
     againstName: { type: String, default: '' },     // the lead whose decision it is
     againstId:   { type: String, default: '' },     // and their id, to tell them (walk 2026-12-18)
     text:        { type: String, required: true, maxlength: 1000 },
+    // Co-lead first (decided 2026-12-19): the subject's other lead decides,
+    // and the founder only after APPEAL_LEAD_DAYS, on a second appeal, or
+    // when there is no other lead. '' means the founder's.
+    deciderId:   { type: String, default: '', index: true },
+    deciderName: { type: String, default: '' },
 
     status:         { type: String, enum: ['open', 'upheld', 'dismissed'], default: 'open', index: true },
     resolution:     { type: String, default: '', maxlength: 1000 },
