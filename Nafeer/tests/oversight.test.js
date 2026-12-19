@@ -34,6 +34,7 @@ vi.mock('@/lib/models/Contributor', () => ({
   Contributor: {
     findById: vi.fn((id) => q(people.find((p) => p._id === id) ?? null)),
     findOne: vi.fn((f) => q(people.find((p) => p._id === f._id && p.subject === f.subject) ?? null)),
+    find: vi.fn((f) => q(people.filter((p) => p.lead?.active && p.lead.subject === f['lead.subject']))),
     updateOne: vi.fn(async () => ({ matchedCount: 1 })),
   },
 }));
@@ -230,6 +231,42 @@ describe('appeals', () => {
     expect(save).toHaveBeenCalledOnce();
     expect(notify).toHaveBeenCalledWith(['free'], expect.objectContaining({ body: expect.stringContaining('أُسقطت ملاحظات الجولة') }));
     expect(notify).toHaveBeenCalledWith(['lead'], expect.objectContaining({ title: expect.stringContaining('قبل المؤسس اعتراضاً') }));
+  });
+
+  describe('co-lead first', () => {
+    const asLead = (id) => ({ _id: id, name: id === 'lead' ? 'سارة' : 'خالد', subject: 'PHYSICS', lead: { active: true, subject: 'PHYSICS' } });
+    beforeEach(() => { people.push(asLead('lead'), asLead('co')); });
+
+    it('goes to the other lead, not the founder', async () => {
+      const a = await fileAppeal({ id: 'free', name: 'منى' }, { kind: 'return', lessonId: 'L1', text }, NOW);
+      expect(a).toMatchObject({ deciderId: 'co', deciderName: 'خالد' });
+      expect(sendEmail).not.toHaveBeenCalled();
+      expect(notify).toHaveBeenCalledWith(['co'], expect.objectContaining({ title: expect.stringContaining('ينتظر قرارك') }));
+      expect(notify).toHaveBeenCalledWith(['lead'], expect.objectContaining({ body: expect.stringContaining('يقرّر فيه خالد') }));
+    });
+
+    it('a lead away, or the only lead, leaves it with the founder', async () => {
+      people.find((p) => p._id === 'co').lead.awayUntil = new Date(NOW.getTime() + 86_400_000);
+      const a = await fileAppeal({ id: 'free', name: 'منى' }, { kind: 'return', lessonId: 'L1', text }, NOW);
+      expect(a.deciderId).toBe('');
+      expect(sendEmail).toHaveBeenCalled();
+    });
+
+    it('appealing again after the other lead dismissed it goes to the founder', async () => {
+      Appeal.exists.mockResolvedValueOnce(null).mockResolvedValueOnce({ _id: 'old' });
+      const a = await fileAppeal({ id: 'free', name: 'منى' }, { kind: 'return', lessonId: 'L1', text }, NOW);
+      expect(a.deciderId).toBe('');
+      expect(sendEmail).toHaveBeenCalled();
+    });
+
+    it('a lead decides only what went to them, and a dismissal points on to the founder', async () => {
+      Appeal.findOneAndUpdate.mockReturnValueOnce(q({ _id: 'a4', kind: 'pause', byId: 'paused', targetLabel: 'إيقاف التعديل', againstId: 'lead', status: 'dismissed' }));
+      await resolveAppeal('a4', { outcome: 'dismissed', by: { id: 'co', name: 'خالد', kind: 'lead' } }, NOW);
+      expect(Appeal.findOneAndUpdate.mock.calls.at(-1)[0]).toMatchObject({ deciderId: 'co', kind: { $ne: 'request' } });
+      expect(notify).toHaveBeenCalledWith(['paused'], expect.objectContaining({ body: expect.stringContaining('يقرّر فيه المؤسس'), actorName: 'خالد' }));
+      expect(notify).toHaveBeenCalledWith(['lead'], expect.objectContaining({ title: expect.stringContaining('ردّ خالد اعتراضاً') }));
+      await expect(resolveAppeal('a5', { outcome: 'upheld', by: { id: 'co', name: 'خالد', kind: 'lead' } }, NOW)).rejects.toMatchObject({ status: 409 });
+    });
   });
 
   it('dismissing changes nothing but the appeal', async () => {
