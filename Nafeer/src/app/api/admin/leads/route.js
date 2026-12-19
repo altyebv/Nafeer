@@ -1,11 +1,13 @@
 import { NextResponse, after } from 'next/server';
 import { connectDB }         from '@/lib/db';
-import { verifyAdminToken }  from '@/lib/adminAuth';
+import { verifyAdminToken, adminLabel }  from '@/lib/adminAuth';
 import { Contributor }       from '@/lib/models/Contributor';
 import {
   DEFAULT_LEAD_PERMISSIONS, LEAD_PERMISSIONS, MAX_LEADS_PER_SUBJECT,
-  normaliseLead, pickLeadPermissions,
+  normaliseLead, pickLeadPermissions, cleanCovers, MAX_COVERS,
 } from '@/lib/leads';
+import { notify } from '@/lib/notify';
+import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 import { AuditError, recordAudit, validateAudit } from '@/lib/audit';
 import { AuditEvent } from '@/lib/models/AuditEvent';
 import { Appeal } from '@/lib/models/Appeal';
@@ -21,6 +23,8 @@ import { tellAppointed, tellRemoved } from '@/lib/leadChanges';
 //                                           open appeals per subject
 //   POST   { contributorId, ...perms }    → appoint (perms default per lib/leads.js)
 //   PATCH  { contributorId, ...perms }    → change permissions
+//   PATCH  { contributorId, covers: [subjectId] } → subjects this lead reviews
+//                                           for when none of theirs can
 //   DELETE { contributorId, reason }      → remove; credits and history stay
 
 const LEAD_FIELDS = 'name username avatarUrl subject status lead stats.lastActiveAt';
@@ -29,7 +33,7 @@ const fail = (error, status = 400) => NextResponse.json({ ok: false, error }, { 
 
 const actorOf = (admin) => ({
   id:   admin.id || 'admin',
-  name: admin.displayName || admin.username || 'المؤسس',
+  name: adminLabel(admin),
   kind: 'admin',
 });
 
@@ -50,6 +54,7 @@ const shape = (c) => ({
   subject:   c.subject,
   since:     c.lead?.since || null,
   permissions: permsOf(c),
+  covers:    normaliseLead(c?.lead, c?.subject)?.covers || [],
 });
 
 async function readBody(request) {
@@ -148,7 +153,7 @@ export async function POST(request) {
     target: { kind: 'lead', id: c._id, label: c.name },
     meta: { permissions: perms },
   }));
-  after(() => tellAppointed(c, perms).catch((e) => console.warn('[tellAppointed]', e.message)));
+  after(() => tellAppointed(c, perms, adminLabel(admin)).catch((e) => console.warn('[tellAppointed]', e.message)));
 
   return NextResponse.json({ ok: true, lead: shape(updated) }, { status: 201 });
 }
@@ -159,6 +164,7 @@ export async function PATCH(request) {
   if (!admin) return fail('Unauthorized', 401);
 
   const body = await readBody(request);
+  if (Array.isArray(body.covers)) return setCovers(admin, body);
   const changes = pickLeadPermissions(body);
   if (!Object.keys(changes).length) return fail('لا توجد صلاحيات لتعديلها');
 
@@ -178,6 +184,43 @@ export async function PATCH(request) {
     target: { kind: 'lead', id: c._id, label: c.name },
     meta: { from: before, to: permsOf(updated) },
   }));
+
+  return NextResponse.json({ ok: true, lead: shape(updated) });
+}
+
+// ─── PATCH covers: who reviews for whom (decided 2026-12-19) ──────────────────
+// The founder decides which subjects a lead covers. Nothing is covered by
+// default. The lead hears of a subject added or taken away.
+async function setCovers(admin, body) {
+  await connectDB();
+  const c = await findContributor(body.contributorId);
+  if (!isCurrentLead(c)) return fail('هذا المساهم ليس قائد فريق', 404);
+  if (body.covers.some((s) => !SUBJECTS_BY_ID[s])) return fail('مادة غير معروفة');
+  if (body.covers.length > MAX_COVERS) return fail(`يغطي القائد ${MAX_COVERS} مواد على الأكثر`);
+  const covers = cleanCovers(body.covers, c.subject);
+  const before = normaliseLead(c.lead, c.subject).covers;
+  const updated = await Contributor.findByIdAndUpdate(
+    c._id, { $set: { 'lead.covers': covers } }, { new: true, projection: LEAD_FIELDS },
+  ).lean();
+
+  const added = covers.filter((s) => !before.includes(s));
+  const removed = before.filter((s) => !covers.includes(s));
+  const name = (s) => SUBJECTS_BY_ID[s]?.nameAr || s;
+  after(() => Promise.all([
+    recordAudit(actorOf(admin), {
+      action: 'lead.update', subjectId: c.subject,
+      target: { kind: 'lead', id: c._id, label: c.name },
+      meta: { covers: { from: before, to: covers } },
+    }),
+    (added.length || removed.length) && notify([c._id], {
+      kind: 'lead.notice',
+      title: added.length ? `المراجعة بالنيابة عن ${added.map(name).join(' و')} لك الآن` : `انتهت المراجعة بالنيابة عن ${removed.map(name).join(' و')}`,
+      body: added.length
+        ? 'حين لا يكون في المادة قائد متاح للمراجعة، تصلك دروسها في صندوق المراجعة موسومةً «بالنيابة». المراجعة فقط، لا إدارة الفريق.'
+        : 'لن تصلك دروسها بعد الآن.',
+      link: '/editor/lead', ref: `cover:${c._id}`, actorName: adminLabel(admin),
+    }).catch((e) => console.warn('[cover notice]', e.message)),
+  ]));
 
   return NextResponse.json({ ok: true, lead: shape(updated) });
 }
@@ -212,7 +255,7 @@ export async function DELETE(request) {
     reason,
     meta: { permissions: permsOf(c), subject: c.lead.subject },
   }));
-  after(() => tellRemoved(c).catch((e) => console.warn('[tellRemoved]', e.message)));
+  after(() => tellRemoved(c, adminLabel(admin)).catch((e) => console.warn('[tellRemoved]', e.message)));
 
   return NextResponse.json({ ok: true });
 }
