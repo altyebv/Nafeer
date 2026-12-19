@@ -56,7 +56,7 @@ export async function PUT(request) {
     if (!Object.keys($set).length) return err('لا شيء لحفظه');
 
     const isAdmin = user.role === 'admin';
-    const name = isAdmin ? 'المؤسس' : (user.name || 'قائد الفريق');
+    const name = isAdmin ? user.name : (user.name || 'قائد الفريق');
     $set.updatedById = String(user.id);
     $set.updatedByName = name;
 
