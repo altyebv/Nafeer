@@ -361,7 +361,7 @@ export async function actOnLessonNote(contentId, noteId, action, { side, actor, 
 
   await lesson.save();
   if (action === 'escalate') await notifyEscalated({ lesson, note, by: actor });
-  if (settling) await notifyEscalationSettled({ lesson, note, action, text: note.replies.at(-1)?.text });
+  if (settling) await notifyEscalationSettled({ lesson, note, action, text: note.replies.at(-1)?.text, by: actor?.name || 'المؤسس' });
   // A reply reaches the other side's inbox (docs/notifications.md): the
   // author's goes to whoever wrote the comment, the reviewer's to the author.
   if (action === 'reply') {
