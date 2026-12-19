@@ -4,8 +4,8 @@ import { Button, Dialog, Field, Textarea } from '@/components/ui';
 
 // ─── «اعتراض» (docs/team-leads.md L5) ─────────────────────────────────────────
 // A member contests a lead's decision about them — a return, an intervention
-// in their lesson, or a pause. It goes to the owner, who decides; the answer
-// arrives on the member's dashboard.
+// in their lesson, or a pause. The subject's other lead decides when there is
+// one, otherwise the founder (lib/appeals.js); the answer arrives in the inbox.
 
 const TITLE = {
   return:       'الاعتراض على إعادة الدرس',
@@ -16,12 +16,18 @@ const MIN = 20;
 
 export function AppealButton({ kind, lessonId = null, size = 'sm', variant = 'ghost', className }) {
   const [open, setOpen] = useState(false);
-  const [sent, setSent] = useState(false);
-  if (sent) return <span role="status" className="t-caption text-fg-subtle">أُرسل اعتراضك إلى المؤسس</span>;
+  const [sent, setSent] = useState(null);
+  if (sent) {
+    return (
+      <span role="status" className="t-caption text-fg-subtle">
+        {sent.decider ? `أُرسل اعتراضك إلى ${sent.decider}، القائد الآخر للمادة` : 'أُرسل اعتراضك إلى المؤسس'}
+      </span>
+    );
+  }
   return (
     <>
       <Button size={size} variant={variant} className={className} onClick={() => setOpen(true)}>اعتراض…</Button>
-      {open && <AppealDialog kind={kind} lessonId={lessonId} onClose={() => setOpen(false)} onSent={() => { setOpen(false); setSent(true); }} />}
+      {open && <AppealDialog kind={kind} lessonId={lessonId} onClose={() => setOpen(false)} onSent={(data) => { setOpen(false); setSent(data || {}); }} />}
     </>
   );
 }
@@ -40,7 +46,7 @@ function AppealDialog({ kind, lessonId, onClose, onSent }) {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.ok) throw new Error(json.error || 'تعذّر الإرسال');
-      onSent();
+      onSent(json.data);
     } catch (e) { setError(e.message); setBusy(false); }
   };
 
