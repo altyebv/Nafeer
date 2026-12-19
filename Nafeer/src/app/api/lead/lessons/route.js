@@ -20,7 +20,7 @@ export async function POST(request) {
     const body = await request.json().catch(() => ({}));
     const { user, doc } = await requireLeadOfContent(Lesson, body.contentId, 'canIntervene');
     const isAdmin = user.role === 'admin';
-    const lead = { id: user.id, name: isAdmin ? 'المؤسس' : (user.name || 'قائد الفريق') };
+    const lead = { id: user.id, name: isAdmin ? user.name : (user.name || 'قائد الفريق') };
     const actor = { ...lead, kind: isAdmin ? 'admin' : 'lead' };
 
     if (body.action === 'intervene') {
