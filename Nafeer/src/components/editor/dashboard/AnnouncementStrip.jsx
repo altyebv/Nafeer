@@ -4,6 +4,7 @@ import { HandHeart, Megaphone, Pin, X } from 'lucide-react';
 import { IconButton, cx } from '@/components/ui';
 import { useAnnouncementStore } from '@/store/announcementStore';
 import { formatRelative } from '@/lib/format';
+import AdminBadge from '@/components/people/AdminBadge';
 
 // ─── Announcements as a strip, only when there is one ─────────────────────────
 // They used to own half the page's width, empty or not. Now the newest two
@@ -50,7 +51,9 @@ export function AnnouncementStrip() {
         return (
         <li key={a.id} className={cx('flex items-start gap-3 ps-4 pe-2 py-2 rounded-control border', welcome ? 'bg-accent-wash border-line-accent' : 'bg-info-surface border-info-border')}>
           <Icon size={16} className={cx('shrink-0 mt-1', ink)} aria-label={a.pinned && !welcome ? 'مثبّت' : undefined} aria-hidden={a.pinned && !welcome ? undefined : true} />
-          <span className={cx('t-label font-semibold shrink-0', ink)}>{a.authorName || 'من الإدارة'}</span>
+          <span className={cx('t-label font-semibold shrink-0 inline-flex items-center gap-1', ink)}>
+            {a.authorName || 'من الإدارة'} <AdminBadge name={a.authorName} role={a.authorRole} />
+          </span>
           <span className="flex-1 min-w-0 flex flex-col">
             <span className="t-label font-normal text-fg">{a.title}</span>
             {/* The text too, kept short: a lead's welcome lives in it. */}
