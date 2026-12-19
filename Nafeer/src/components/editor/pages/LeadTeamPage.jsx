@@ -11,6 +11,7 @@ import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 import InviteSpecialist from '@/components/together/InviteSpecialist';
 import TeamBuddies from '@/components/together/TeamBuddies';
 import { WelcomeDialog } from '@/components/editor/dashboard/WelcomeDialog';
+import AdminBadge from '@/components/people/AdminBadge';
 
 // ─── The lead's team page (docs/team-leads.md L2) ─────────────────────────────
 // Who is on the subject and how they are doing, from one request
@@ -85,6 +86,9 @@ export default function LeadTeamPage({ subjectId, viewerId }) {
         <Stat label="القادة المتاحون" value={`${team.leads.filter((l) => l.available).length}/${team.leads.length}`}
           hint={team.leads.map((l) => `${l.name}${l.available ? '' : ' (غائب)'}`).join('، ') || '—'} />
       </div>
+
+      {/* Appeals against the other lead, decided here first (co-lead first). */}
+      {team.appeals?.length > 0 && <AppealsToDecide items={team.appeals} onDone={load} />}
 
       <Card padding="none" className="overflow-hidden" title={<span className="block px-4 pt-4">الأعضاء</span>}>
         {team.members.length === 0
@@ -288,6 +292,74 @@ function AwayDialog({ post, onClose, onDone }) {
 
 // What a lead can't settle alone goes to the founder, and the answer comes back
 // in the inbox (walk 2026-12-18). The list loads when the dialog opens.
+// ─── Appeals this lead decides (co-lead first, lib/appeals.js) ────────────────
+// A member contests the other lead's decision; this lead upholds or dismisses
+// it. Upholding undoes the decision as the founder's would. A dismissal can be
+// appealed once more, to the founder, who also takes it after a few days.
+const APPEAL_KIND = { return: 'إعادة درس', intervention: 'تدخّل في درس', pause: 'إيقاف التعديل' };
+const UPHOLD_MEANS = {
+  return:       'تُسقط ملاحظات الجولة، فيُرسَل الدرس من جديد.',
+  intervention: 'ينتهي التدخّل ويعود الدرس إلى كاتبه.',
+  pause:        'يُرفع الإيقاف.',
+};
+
+function AppealsToDecide({ items, onDone }) {
+  const [deciding, setDeciding] = useState(null);
+  return (
+    <Card id="appeals" title="اعتراضات تنتظر قرارك" actions={<Badge tone="warn">{items.length}</Badge>}>
+      <p className="t-label text-fg-subtle mb-3">
+        على قرارات القائد الآخر. يصل الاعتراض إلى المؤسس إن لم تقرّر فيه خلال أيام، أو إن اعترض العضو على قرارك.
+      </p>
+      <ul className="flex flex-col gap-2">
+        {items.map((a) => (
+          <li key={a._id} className="flex flex-col gap-2 p-3 rounded-control border border-line">
+            <span className="t-caption text-fg-subtle">
+              {APPEAL_KIND[a.kind]}{a.againstName ? ` — قرار ${a.againstName}` : ''} · {formatRelative(a.createdAt)}
+            </span>
+            <span className="t-label text-fg"><strong>{a.byName}</strong> على «{a.targetLabel}»</span>
+            <p className="read t-body text-fg whitespace-pre-wrap">{a.text}</p>
+            <div className="flex gap-2 flex-wrap">
+              <Button size="sm" variant="secondary" onClick={() => setDeciding(a)}>قرّر…</Button>
+              {a.kind !== 'pause' && (
+                <Button size="sm" variant="ghost" as={Link} href={`/editor/lead?c=${encodeURIComponent(a.targetId)}`}>اعرض الدرس</Button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {deciding && <DecideAppealDialog appeal={deciding} onClose={() => setDeciding(null)} onDone={() => { setDeciding(null); onDone(); }} />}
+    </Card>
+  );
+}
+
+function DecideAppealDialog({ appeal, onClose, onDone }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState(null);
+  const decide = async (outcome) => {
+    setBusy(outcome); setError(null);
+    try {
+      await reviewCall('/api/lead/appeals', { method: 'POST', body: { id: appeal._id, outcome, resolution: text.trim() } }, '/signin');
+      onDone();
+    } catch (e) { setError(e.message); setBusy(null); }
+  };
+  return (
+    <Dialog open onClose={onClose} title={`اعتراض ${appeal.byName || ''}`}
+      description={`القبول: ${UPHOLD_MEANS[appeal.kind]} الردّ: يبقى القرار، وللعضو أن يعترض مرة أخرى إلى المؤسس.`}
+      footer={(
+        <>
+          <Button variant="primary" onClick={() => decide('upheld')} loading={busy === 'upheld'} disabled={!!busy}>أقبله</Button>
+          <Button variant="secondary" onClick={() => decide('dismissed')} loading={busy === 'dismissed'} disabled={!!busy}>أردّه</Button>
+          <Button variant="ghost" onClick={onClose} disabled={!!busy}>إلغاء</Button>
+        </>
+      )}>
+      <Field label="كلمتك للعضو" hint="تصله مع القرار، ويراها القائد الآخر." error={error}>
+        <Textarea rows={3} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} />
+      </Field>
+    </Dialog>
+  );
+}
+
 function AskFounderDialog({ members, onClose }) {
   const [data, setData] = useState(null);
   const [topic, setTopic] = useState('');
@@ -412,7 +484,7 @@ function Announcements({ items, viewerId, post, onChange }) {
                     {a.pinned && <Badge size="sm" tone="accent">مثبّت</Badge>}
                   </span>
                   <span className="read t-label text-fg-muted whitespace-pre-wrap">{a.body}</span>
-                  <span className="t-caption text-fg-subtle">{a.authorName} · {formatRelative(a.createdAt)}</span>
+                  <span className="t-caption text-fg-subtle inline-flex items-center gap-1">{a.authorName} <AdminBadge name={a.authorName} role={a.authorRole} /> · {formatRelative(a.createdAt)}</span>
                 </div>
                 {a.leadAuthorId === viewerId && (
                   <ConfirmButton variant="ghost" size="sm" tone="danger" confirmLabel="احذف" align="start"
