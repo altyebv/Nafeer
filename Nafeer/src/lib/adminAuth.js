@@ -8,8 +8,21 @@ const COOKIE_MAX_AGE = 60 * 60 * 12; // 12 hours
 
 // ─── Issue a JWT for a verified admin ────────────────────────────────────────
 
-export async function issueAdminToken(admin) {
+// ─── How an admin is named to members and leads (decided 2026-12-19) ─────────
+// The founder is «المؤسس». Another admin goes by their own name, and the UI
+// sets it apart with a «الإدارة» badge (components/ui PersonName). A token
+// from before `founder` existed is the founder's: there was no other admin.
+export const FOUNDER_LABEL = 'المؤسس';
+export const isFounderToken = (admin) => admin?.founder !== false;
+export function adminLabel(admin) {
+  if (!admin || isFounderToken(admin)) return FOUNDER_LABEL;
+  return admin.displayName || admin.username || 'الإدارة';
+}
+
+// `founder` comes from lib/admins.js isFounder, read at sign-in.
+export async function issueAdminToken(admin, { founder = true } = {}) {
   return new SignJWT({
+    founder:     !!founder,
     role:        'admin',
     id:          admin._id.toString(),
     username:    admin.username,
@@ -60,6 +73,9 @@ export async function getAdminSession() {
     name: admin.displayName || admin.username || admin.email,
     email: admin.email,
     role: admin.role,
+    founder: isFounderToken(admin),
+    // What members and leads read as this admin's name.
+    label: adminLabel(admin),
   };
 }
 
@@ -82,5 +98,8 @@ export async function getAdminAsUser() {
     role:    'admin',
     subject: null,
     email:   admin.email || admin.username,
+    // What members and leads read as this admin's name (adminLabel).
+    name:    adminLabel(admin),
+    founder: isFounderToken(admin),
   };
 }
