@@ -1,12 +1,16 @@
 'use client';
+import { useGuide } from '@/components/editor/guide/useGuide';
 
 const optionLabels = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
 
 // notes / onNotesChange are optional: one note per choice, in the same order,
 // saying why that choice is wrong. The app shows it when a student picks it.
+// With the authoring guide on, the note's placeholder is its «ليه؟» line: a
+// box this small explains itself (docs/authoring-guide.md).
 export default function MCQOptions({ options, correctIndex, onChange, onCorrectChange, notes = null, onNotesChange = null }) {
   const opts = options.length ? options : ['', '', '', ''];
   const withNotes = typeof onNotesChange === 'function';
+  const notePlaceholder = useGuide().why('question.optionNotes') || 'لماذا هذا الخيار خطأ؟ (اختياري)';
 
   const updateNote = (index, value) => {
     const next = opts.map((_, idx) => notes?.[idx] || '');
@@ -77,7 +81,7 @@ export default function MCQOptions({ options, correctIndex, onChange, onCorrectC
               value={notes?.[index] || ''}
               onChange={(e) => updateNote(index, e.target.value)}
               className="w-full h-9 rounded-control border border-line bg-page px-3 t-label text-fg outline-none placeholder:text-fg-subtle focus:border-line-accent"
-              placeholder="لماذا هذا الخيار خطأ؟ (اختياري)"
+              placeholder={notePlaceholder}
             />
           )}
           </div>
