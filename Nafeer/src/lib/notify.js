@@ -153,3 +153,31 @@ export async function reviewersOf(subjectId, now = new Date()) {
     .filter((c) => normaliseLead(c.lead, c.subject)?.canReview && isLeadAvailable(c, now))
     .map((c) => String(c._id));
 }
+
+/**
+ * The leads the founder assigned to cover `subjectId` (lib/leads.js
+ * canCover) who could review now: active, reviewing, not away. Their ids.
+ */
+export async function coversOf(subjectId, now = new Date()) {
+  if (!subjectId) return [];
+  await connectDB();
+  const leads = await Contributor.find({
+    'lead.active': true, 'lead.covers': subjectId, status: 'approved', ...REAL_PEOPLE,
+  }).select('_id subject lead stats.lastActiveAt').lean();
+  return leads
+    .filter((c) => normaliseLead(c.lead, c.subject)?.canReview && isLeadAvailable(c, now))
+    .map((c) => String(c._id));
+}
+
+/**
+ * Who reviews a lesson in `subjectId` written by `authorId` now: the
+ * subject's own leads but the author; with none, the leads assigned to cover
+ * it, `cover: true`. One read, two when it falls to cover.
+ */
+export async function reviewersFor(subjectId, authorId = null, now = new Date()) {
+  const not = (id) => String(id) !== String(authorId);
+  const own = (await reviewersOf(subjectId, now)).filter(not);
+  if (own.length) return { ids: own, cover: false };
+  const cover = (await coversOf(subjectId, now)).filter(not);
+  return { ids: cover, cover: cover.length > 0 };
+}
