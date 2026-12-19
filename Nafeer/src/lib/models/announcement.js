@@ -35,6 +35,10 @@ const AnnouncementSchema = new mongoose.Schema(
     // Denormalized — no populate needed
     authorId:   { type: mongoose.Schema.Types.ObjectId, ref: 'Admin', default: null },
     authorName: { type: String, default: 'الإدارة', trim: true },
+    // 'admin' for an admin's notice, so the strip can badge a name that is
+    // not «المؤسس» (components/people/AdminBadge). Older admin notices carry
+    // authorId instead.
+    authorRole: { type: String, default: '' },
 
     // Empty = show to all; populated = show only to these subject contributors
     targetSubjects: { type: [String], default: [] },
