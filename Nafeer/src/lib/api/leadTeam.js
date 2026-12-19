@@ -144,7 +144,7 @@ export async function getTeam(subjectId, now = new Date()) {
     }),
     announcements: announcements.map((a) => ({
       id: String(a._id), title: a.title, body: a.body, pinned: !!a.pinned,
-      authorName: a.authorName, leadAuthorId: a.leadAuthorId, createdAt: a.createdAt,
+      authorName: a.authorName, authorRole: a.authorRole || '', leadAuthorId: a.leadAuthorId, createdAt: a.createdAt,
     })),
   };
 }
