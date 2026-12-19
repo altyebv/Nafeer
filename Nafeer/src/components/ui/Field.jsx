@@ -43,12 +43,17 @@ export const Select = forwardRef(function Select({ className, children, ...rest 
   );
 });
 
-export function Field({ label, hint, error, required = false, id: idProp, className, children }) {
+// `why` (docs/authoring-guide.md) is what Basheer does with the field, in one
+// line. It shows only while the field has focus, so a form full of them
+// takes no room until someone writes in one; a screen reader hears it with
+// the field all the same.
+export function Field({ label, hint, why, error, required = false, id: idProp, className, children }) {
   const autoId  = useId();
   const id      = idProp || autoId;
   const hintId  = hint  ? `${id}-hint`  : undefined;
+  const whyId   = why   ? `${id}-why`   : undefined;
   const errorId = error ? `${id}-error` : undefined;
-  const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined;
+  const describedBy = [errorId, hintId, whyId].filter(Boolean).join(' ') || undefined;
 
   const control = isValidElement(children)
     ? cloneElement(children, {
@@ -60,7 +65,7 @@ export function Field({ label, hint, error, required = false, id: idProp, classN
     : children;
 
   return (
-    <div className={cx('flex flex-col gap-1.5', className)}>
+    <div className={cx('group/field flex flex-col gap-1.5', className)}>
       {label && (
         <label htmlFor={id} className="t-label text-fg">
           {label}
@@ -71,6 +76,7 @@ export function Field({ label, hint, error, required = false, id: idProp, classN
       {error
         ? <p id={errorId} className="t-caption text-danger">{error}</p>
         : hint && <p id={hintId} className="t-caption text-fg-subtle">{hint}</p>}
+      {why && <p id={whyId} className="hidden group-focus-within/field:block t-caption text-fg-muted">{why}</p>}
     </div>
   );
 }
