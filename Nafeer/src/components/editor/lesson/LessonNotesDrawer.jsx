@@ -7,6 +7,7 @@ import { openNotes } from '@/lib/waiting';
 import { awaitsOwner } from '@/lib/review';
 import { noteState } from '@/lib/review';
 import { formatDate } from '@/lib/format';
+import AdminBadge from '@/components/people/AdminBadge';
 
 // ─── LessonNotesDrawer ────────────────────────────────────────────────────────
 // Slide-in panel from the right. Loads notes from API, supports:
@@ -72,6 +73,7 @@ function NoteCard({ note, currentUser, onResolve, onDelete }) {
             <span className="text-[12px] font-semibold text-ink-200 font-arabic leading-none">
               {note.authorName || 'مساهم'}
             </span>
+            <AdminBadge name={note.authorName} role={note.authorRole} />
             {note.authorRole === 'lead' && (
               <span className="text-[10px] text-amber-400 font-arabic leading-none">قائد الفريق</span>
             )}
