@@ -8,6 +8,7 @@ import { appUrl }      from '@/lib/appUrl';
 import { arCount }     from '@/lib/format';
 import { normaliseLead, isLeadAvailable } from '@/lib/leads';
 import { Appeal }      from '@/lib/models/Appeal';
+import { APPEAL_LEAD_DAYS } from '@/lib/appeals';
 import { uncoveredReviews } from '@/lib/digest';
 import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 
@@ -108,7 +109,12 @@ export async function leadNeeds(now = new Date()) {
     .filter((l) => l.lead);
   const led = [...new Set(leads.map((l) => l.lead.subject))];
   const reviewers = {};
-  for (const l of leads) if (l.lead.canReview) (reviewers[l.lead.subject] ??= []).push(l.id);
+  const covers = {};
+  for (const l of leads) {
+    if (!l.lead.canReview) continue;
+    (reviewers[l.lead.subject] ??= []).push(l.id);
+    for (const s of l.lead.covers) (covers[s] ??= []).push(l.id);
+  }
   const silent = all
     .filter((c) => normaliseLead(c.lead, c.subject) && !isLeadAvailable(c, now)
       && !(c.lead.awayUntil && new Date(c.lead.awayUntil) > now))
@@ -123,13 +129,18 @@ export async function leadNeeds(now = new Date()) {
       { $match: { status: 'review' } },
       { $group: { _id: { s: '$subjectId', o: { $ifNull: ['$ownerId', '$createdBy'] } }, count: { $sum: 1 } } },
     ]),
-    Appeal.aggregate([{ $match: { status: 'open' } }, { $group: { _id: { $eq: ['$kind', 'request'] }, n: { $sum: 1 } } }]),
+    // An appeal with the other lead (co-lead first) is the founder's only once
+    // it has waited APPEAL_LEAD_DAYS.
+    Appeal.aggregate([
+      { $match: { status: 'open', $or: [{ deciderId: { $in: ['', null] } }, { createdAt: { $lt: new Date(now - APPEAL_LEAD_DAYS * 86_400_000) } }] } },
+      { $group: { _id: { $eq: ['$kind', 'request'] }, n: { $sum: 1 } } },
+    ]),
     Lesson.countDocuments({ notes: { $elemMatch: { 'escalated.at': { $ne: null }, 'escalated.settledAt': null, state: 'open' } } }),
   ]);
   const waiting = review.map((r) => ({ subjectId: r._id.s, owner: r._id.o, count: r.count }));
   return {
     led,
-    review: uncoveredReviews(reviewers, waiting),
+    review: uncoveredReviews(reviewers, waiting, covers),
     appeals: appeals.find((a) => a._id === false)?.n || 0,
     requests: appeals.find((a) => a._id === true)?.n || 0,
     escalated,
