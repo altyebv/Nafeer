@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Admin } from '@/lib/models/Admin';
 import { issueAdminToken, setAdminCookie } from '@/lib/adminAuth';
+import { isFounder } from '@/lib/admins';
 
 // ─── Dev-only route — disabled in production ─────────────────────────────────
 // The admin twin of /api/dev/autologin: visit
@@ -18,7 +19,7 @@ export async function GET(request) {
     const admin = await Admin.findOne({ isActive: true }).sort({ createdAt: 1 }).lean();
     if (!admin) return NextResponse.json({ error: 'No active admin — run npm run seed:admin' }, { status: 404 });
 
-    await setAdminCookie(await issueAdminToken(admin));
+    await setAdminCookie(await issueAdminToken(admin, { founder: await isFounder(admin) }));
 
     // Same reason as autologin: never redirect a local session to the deployed site.
     const next = new URL(request.url).searchParams.get('next') || '/admin/dashboard';
