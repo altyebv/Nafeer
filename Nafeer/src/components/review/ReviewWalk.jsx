@@ -7,6 +7,7 @@ import QuestionTryout from '@/components/editor/quizbank/QuestionTryout';
 import { formatNumber, formatRelative } from '@/lib/format';
 import { REACTIONS, WRONG_PREFIX, anchors, isRoundTwo, previousNotes, sectionEdits, walkFindings, widgetBlocks } from '@/lib/walk';
 import WidgetsScreen from '@/components/review/WidgetsScreen';
+import AdminBadge from '@/components/people/AdminBadge';
 
 // ─── The review walk (docs/review-conversation.md R3, concept A) ──────────────
 // The trail on one side, the lesson as the student meets it in the middle,
@@ -171,7 +172,7 @@ function PreviousScreen({ lesson, answers, onAnswer }) {
               {n.replies?.length > 0 && (
                 <ul className="flex flex-col gap-1 ps-3 border-s-2 border-line">
                   {n.replies.map((r, i) => (
-                    <li key={i} className="t-label font-normal text-fg-muted"><span className="text-fg-subtle">{r.authorName}:</span> {r.text}</li>
+                    <li key={i} className="t-label font-normal text-fg-muted"><span className="text-fg-subtle">{r.authorName}<AdminBadge name={r.authorName} role={r.authorRole} />:</span> {r.text}</li>
                   ))}
                 </ul>
               )}
