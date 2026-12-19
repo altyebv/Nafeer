@@ -27,7 +27,7 @@ export async function PATCH(request, { params }) {
     if (!ACTIONS.includes(action)) return err('إجراء غير صالح');
 
     const actor = isAdmin
-      ? { id: user.id, name: 'المؤسس', role: 'admin' }
+      ? { id: user.id, name: user.name, role: 'admin' }
       : { id: user.id, name: user.name || 'قائد الفريق', role: 'lead' };
     const note = await actOnLessonNote(contentId, noteId, action, {
       side: isAdmin ? 'owner' : 'reviewer', actor, text,
