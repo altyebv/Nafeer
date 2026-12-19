@@ -118,7 +118,7 @@ export async function cancelRelease(releaseId, { by, reason = '', subjectId = nu
   // Whoever asked for it hears why, when someone else stopped it (walk
   // 2026-12-18): a release cancelled in silence just gets requested again.
   if (String(by?.id || '') !== String(r.requestedById)) {
-    const who = by?.kind === 'admin' ? 'المؤسس' : (by?.name || 'المؤسس');
+    const who = by?.name || 'المؤسس';
     await notify([r.requestedById], {
       kind: 'lead.notice',
       title: `أُوقف إصدار ${subjectName(r.subjectId)} قبل نشره`,
