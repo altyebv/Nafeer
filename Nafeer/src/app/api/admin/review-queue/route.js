@@ -1,4 +1,4 @@
-import { verifyAdminToken } from '@/lib/adminAuth';
+import { verifyAdminToken, adminLabel } from '@/lib/adminAuth';
 import { getReviewQueue, getEscalated, approveOrReject, returnLesson } from '@/lib/api/reviewQueue';
 import { ReviewError } from '@/lib/review';
 import { STALE_APPROVAL } from '@/lib/reviewStamp';
@@ -77,16 +77,16 @@ export async function PATCH(request) {
       const result = await returnLesson(
         contentId,
         { comments: comments ?? [], summary: note || '' },
-        { id: admin.id, name: admin.displayName || admin.username || 'المراجِع' },
+        { id: admin.id, name: adminLabel(admin) },
       );
-      after(() => notifyLessonReviewed(contentId, 'returned', { comments: result.comments, by: 'المؤسس' }));
+      after(() => notifyLessonReviewed(contentId, 'returned', { comments: result.comments, by: adminLabel(admin) }));
       return ok(result);
     }
 
     if (type === 'lesson' && status === 'approved' && typeof seen !== 'string') return err(STALE_APPROVAL, 409);
 
     const result = await approveOrReject(contentId, type, status, admin.id, note || '', { seen });
-    if (type === 'lesson' && status === 'approved') after(() => notifyLessonReviewed(contentId, 'approved', { by: 'المؤسس' }));
+    if (type === 'lesson' && status === 'approved') after(() => notifyLessonReviewed(contentId, 'approved', { by: adminLabel(admin) }));
     return ok(result);
   } catch (e) {
     if (e instanceof ReviewError) return err(e.message, REVIEW_ERROR_STATUS[e.code] || 400);
