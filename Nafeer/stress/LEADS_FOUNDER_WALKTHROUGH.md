@@ -167,7 +167,26 @@ Scripts: `leads.mjs` and `leads2.mjs` in the session scratchpad.
   - lessons no lead can review;
   - leads silent without away mode, also flagged on the leads screen.
 
-Still open: cover reviewers from another subject; appeals going to the other lead before the founder; letting a lead with publish rights ship an urgent fix.
+Decided and built 2026-12-19:
+- **Cover reviewers, assigned by the founder** (`lead.covers`, `canCover` in lib/leads.js). Nothing is covered by default, because teams start small. On the leads screen, «يراجع بالنيابة عن» sets up to 3 subjects per lead. The user first named natural pairs (Math ↔ Math science, Quran ↔ Islamic studies, Chemistry ↔ Biology), then chose to have the founder assign cover instead of fixed pairs.
+  - When no lead of the subject can review a lesson (away, silent, none, or the only lead wrote it), an assigned lead may review it. This covers review only, not the team.
+  - Cover is checked on every request, so it ends as soon as a lead of the subject is back.
+  - Cover lessons show in the covering lead's inbox as «بالنيابة».
+  - The review request reaches the covering lead.
+  - A covered lesson no longer counts in the founder's «يحتاجك».
+- **Co-lead first appeals** (`deciderOf` in lib/appeals.js): an appeal against one lead goes to the subject's other lead, if that lead can manage the team and is around. That lead decides it on the team page.
+  - The founder gets it when there is no other lead, when the decision was the founder's own, when the member appeals again after the other lead dismissed it, or after `APPEAL_LEAD_DAYS` (3).
+  - The founder can decide any open appeal at any time.
+
+Still open:
+- Letting a lead with publish rights ship an urgent fix.
+
+Also built 2026-12-19: **a second admin signs by name**.
+- The founder (marked `founder` in the admins collection, else the first admin created; `isFounder` in lib/admins.js, read at sign-in) is «المؤسس».
+- Any other admin goes by their name (`adminLabel` in lib/adminAuth.js).
+- Where a name is shown (review comments and replies, announcements), a purple «الإدارة» badge marks it (components/people/AdminBadge).
+- Plain-text notices and emails carry the name only.
+- Sentences about who *will* decide («يقرّر فيه المؤسس») still name the founder's role.
 
 ## Suggested order
 
