@@ -54,7 +54,7 @@ export async function POST(request) {
     const body = await request.json().catch(() => ({}));
     const { user, subjectId } = await requireLeadOfOwnSubject('canPublish', body.subjectId);
     const isAdmin = user.role === 'admin';
-    const actor = { id: user.id, name: isAdmin ? 'المؤسس' : (user.name || 'قائد الفريق'), kind: isAdmin ? 'admin' : 'lead' };
+    const actor = { id: user.id, name: isAdmin ? user.name : (user.name || 'قائد الفريق'), kind: isAdmin ? 'admin' : 'lead' };
 
     if (body.action === 'request') {
       if (isAdmin) return err('المؤسس ينشر مباشرة من قسم النشر');
