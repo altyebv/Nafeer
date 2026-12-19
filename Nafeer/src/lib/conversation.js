@@ -72,6 +72,7 @@ function noteEvent(n, round) {
     round,
     at: n.createdAt,
     by: n.authorName || '',
+    role: n.authorRole || 'contributor',
     text: n.text,
     anchor: n.anchor || { kind: 'lesson', id: null, label: '' },
     state: noteState(n),
