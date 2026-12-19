@@ -24,7 +24,7 @@ export async function PATCH(request) {
   const body   = await request.json();
   const update = {};
 
-  for (const key of ['showContributorsOnLanding', 'showFriendsOnLanding']) {
+  for (const key of ['showContributorsOnLanding', 'showFriendsOnLanding', 'authoringGuide']) {
     if (typeof body[key] === 'boolean') update[key] = body[key];
   }
 
