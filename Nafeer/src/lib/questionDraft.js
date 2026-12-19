@@ -6,6 +6,7 @@ import { sanitiseMarkers } from '@/lib/markerUtils';
 import { MARKER_SENTINEL, distractorsOf, markerIssues } from '@/lib/markerQuestion';
 import { wordBank, wrongWords } from '@/lib/fillBlank';
 import { optionList } from '@/lib/checkpoints';
+import { withFormulaPoints } from '@/lib/questionPoints';
 
 export const emptyQuestion = () => ({
   type: 'MCQ',
@@ -117,8 +118,9 @@ export const hasAnswer = (form) => {
 };
 
 // A fresh draft of another type: keeps the text and the picture; pins only
-// survive between the two picture types when they mean the same thing.
-export const draftForType = (form, type, cfg) => ({
+// survive between the two picture types when they mean the same thing. The mark
+// follows the new type unless the writer typed their own (lib/questionPoints.js).
+export const draftForType = (form, type, cfg) => withFormulaPoints(form, {
   ...form,
   type,
   correctAnswer: type === 'IMAGE_MARKER' ? MARKER_SENTINEL.label : '',
