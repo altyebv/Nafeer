@@ -199,8 +199,46 @@ function LeadRow({ lead, onRemove }) {
           </label>
         ))}
       </fieldset>
+      <CoversPicker lead={lead} />
       {error && <p role="alert" className="t-label text-danger">{error}</p>}
     </div>
+  );
+}
+
+// ─── Who covers for whom (decided 2026-12-19) ─────────────────────────────────
+// The founder picks the subjects this lead reviews for when none of their own
+// leads can. Nothing by default. Saves on each tap; the lead is told.
+const MAX_COVERS = 3;
+function CoversPicker({ lead }) {
+  const [covers, setCovers] = useState(lead.covers || []);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  const toggle = async (id) => {
+    const prev = covers;
+    const next = covers.includes(id) ? covers.filter((s) => s !== id) : [...covers, id];
+    if (next.length > MAX_COVERS) { setError(`${MAX_COVERS} مواد على الأكثر`); return; }
+    setCovers(next); setSaving(true); setError(null);
+    try { await call('PATCH', { contributorId: String(lead._id), covers: next }); }
+    catch (e) { setCovers(prev); setError(e.message); }
+    finally { setSaving(false); }
+  };
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="t-label text-fg">يراجع بالنيابة عن</legend>
+      <p className="t-caption text-fg-subtle">حين لا يكون في المادة قائد متاح، تصل دروسها إلى هذا القائد. المراجعة فقط، لا إدارة الفريق.</p>
+      <div className="flex flex-wrap gap-1.5">
+        {SUBJECTS_CATALOG.filter((s) => s.id !== lead.subject).map((s) => {
+          const on = covers.includes(s.id);
+          return (
+            <Button key={s.id} size="sm" variant={on ? 'secondary' : 'ghost'} aria-pressed={on} disabled={saving}
+              onClick={() => toggle(s.id)}>
+              {s.nameAr}
+            </Button>
+          );
+        })}
+      </div>
+      {error && <p role="alert" className="t-label text-danger">{error}</p>}
+    </fieldset>
   );
 }
 
