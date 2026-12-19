@@ -123,12 +123,14 @@ export function buildOwnerWaiting(w) {
  * [{ subjectId, owner, count }]. A lesson whose only available lead is its own
  * author counts as well (four eyes), marked `own`. Pure.
  */
-export function uncoveredReviews(reviewers, waiting) {
+export function uncoveredReviews(reviewers, waiting, covers = {}) {
   const out = new Map();
   for (const w of waiting || []) {
     const leads = reviewers?.[w.subjectId] || [];
     const others = leads.filter((id) => String(id) !== String(w.owner));
     if (others.length) continue;
+    // A lead the founder assigned covers it (lib/leads.js canCover).
+    if ((covers?.[w.subjectId] || []).some((id) => String(id) !== String(w.owner))) continue;
     const own = leads.length > 0;
     const key = `${w.subjectId}:${own}`;
     const row = out.get(key) || { subjectId: w.subjectId, count: 0, ...(own ? { own: true } : {}) };
