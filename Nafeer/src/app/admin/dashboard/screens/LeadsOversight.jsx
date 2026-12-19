@@ -113,6 +113,9 @@ export function AppealsPanel() {
             <span className="t-caption text-fg-subtle">
               {subjectName(a.subjectId)} · {KIND[a.kind]}{a.againstName ? ` — قرار ${a.againstName}` : ''} · {formatRelative(a.createdAt)}
             </span>
+            {a.deciderName && (
+              <span className="t-caption text-fg-muted">عند {a.deciderName}، القائد الآخر للمادة — يصلك إن لم يُقرَّر فيه خلال أيام، ولك أن تقرّر فيه الآن.</span>
+            )}
             <span className="t-label text-fg"><strong>{a.byName}</strong> {a.kind === 'request' ? `: ${a.targetLabel}` : `على «${a.targetLabel}»`}</span>
             <p className="read t-body text-fg whitespace-pre-wrap">{a.text}</p>
             <div className="flex gap-2 flex-wrap">
