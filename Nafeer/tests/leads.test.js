@@ -48,7 +48,7 @@ describe('normaliseLead', () => {
 
   it('fills permissions missing from older documents with the defaults', () => {
     const lead = normaliseLead({ active: true, subject: 'PHYSICS', canPublish: true }, 'PHYSICS');
-    expect(lead).toEqual({ active: true, subject: 'PHYSICS', ...DEFAULT_LEAD_PERMISSIONS, canPublish: true, awayUntil: null });
+    expect(lead).toEqual({ active: true, subject: 'PHYSICS', ...DEFAULT_LEAD_PERMISSIONS, canPublish: true, awayUntil: null, covers: [] });
   });
 
   it('starts the risky permissions off', () => {
