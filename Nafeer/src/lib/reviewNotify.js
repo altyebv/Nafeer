@@ -12,7 +12,8 @@ import { REAL_PEOPLE } from '@/lib/SeedActor';
 import { sendEmail } from '@/lib/email/emailService';
 import { appUrl } from '@/lib/appUrl';
 import { emailOwners } from '@/lib/email/notify';
-import { notify, reviewersOf, clip, TITLE_MAX } from '@/lib/notify';
+import { notify, reviewersFor, clip, TITLE_MAX } from '@/lib/notify';
+import { SUBJECTS_BY_ID } from '@/shared/curriculum';
 import { Notification } from '@/lib/models/Notification';
 import { notesCount } from '@/shared/inbox';
 
@@ -31,7 +32,7 @@ export async function notifyReviewRequested(lesson, by) {
   try {
     if (!lesson?.subjectId) return;
     const again = (lesson.reviewState?.round || 0) > 0;
-    const reviewers = (await reviewersOf(lesson.subjectId)).filter((id) => String(id) !== String(by?.id));
+    const { ids: reviewers, cover } = await reviewersFor(lesson.subjectId, by?.id);
     if (!reviewers.length) {
       await notify([by?.id], {
         kind: 'review.reply',
@@ -44,7 +45,10 @@ export async function notifyReviewRequested(lesson, by) {
     await notify(reviewers, {
       kind: 'review.requested',
       title: again ? `«${lesson.title}» عاد بعد التعديل` : `«${lesson.title}» ينتظر مراجعتك`,
-      body: by?.name ? `أُرسل للمراجعة من ${by.name}.` : 'أُرسل للمراجعة.',
+      body: [
+        by?.name ? `أُرسل للمراجعة من ${by.name}.` : 'أُرسل للمراجعة.',
+        cover ? `بالنيابة عن فريق ${SUBJECTS_BY_ID[lesson.subjectId]?.nameAr || lesson.subjectId}: لا قائد فيه يراجعه الآن.` : '',
+      ].filter(Boolean).join(' '),
       link: leadLink(lesson.contentId),
       ref: lesson.contentId,
       actorName: by?.name || '',
@@ -102,7 +106,7 @@ export async function notifyEscalated({ lesson, note, by }) {
  * The founder settled a raised comment: the lead who raised it hears how, and
  * the author too when it was dropped (a reply reaches them already).
  */
-export async function notifyEscalationSettled({ lesson, note, action, text }) {
+export async function notifyEscalationSettled({ lesson, note, action, text, by = 'المؤسس' }) {
   try {
     const dropped = action === 'drop';
     const how = dropped ? 'أسقطها' : 'ردّ عليها';
@@ -110,18 +114,18 @@ export async function notifyEscalationSettled({ lesson, note, action, text }) {
     if (leadId) {
       await notify([leadId], {
         kind: 'lead.notice',
-        title: `حسم المؤسس ملاحظتك في «${lesson.title}»`,
+        title: `حسم ${by} ملاحظتك في «${lesson.title}»`,
         body: dropped ? 'أسقطها.' : `ردّ: ${text || ''}`,
-        link: leadLink(lesson.contentId), ref: `${lesson.contentId}:${note._id}`, actorName: 'المؤسس',
+        link: leadLink(lesson.contentId), ref: `${lesson.contentId}:${note._id}`, actorName: by,
       });
     }
     if (dropped) {
       await notify([lesson.ownerId || lesson.createdBy], {
         kind: 'review.reply',
-        title: `حسم المؤسس ملاحظة في «${lesson.title}»`,
+        title: `حسم ${by} ملاحظة في «${lesson.title}»`,
         body: `${how}، فلا حاجة لتعديلها.`,
         link: `/editor/lessons/${encodeURIComponent(lesson.contentId)}?review=1`,
-        ref: lesson.contentId, actorName: 'المؤسس',
+        ref: lesson.contentId, actorName: by,
       });
     }
   } catch (e) {
