@@ -19,7 +19,7 @@ export async function POST(request, { params }) {
     }
     const { text, anchor } = await readBody(request);
     const actor = isAdmin
-      ? { id: null, name: 'المؤسس', role: 'admin' }
+      ? { id: null, name: user.name, role: 'admin' }
       : { id: user.id, name: user.name || 'قائد الفريق', role: 'lead' };
     const note = await askAboutLesson(contentId, { text, anchor, actor });
     if (!note) return err('الدرس غير موجود', 404);
