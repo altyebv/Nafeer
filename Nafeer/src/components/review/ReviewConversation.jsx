@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpLeft, CheckCheck, CornerDownLeft, RotateCcw, Undo2, X } from 'lucide-react';
 import { Badge, Button, Card, ConfirmButton, EmptyState, Textarea, cx } from '@/components/ui';
 import { arCount, formatDate, formatRelative, formatNumber } from '@/lib/format';
+import { SUBJECTS_BY_ID } from '@/shared/curriculum';
+import AdminBadge from '@/components/people/AdminBadge';
 import { MAX_RETURN_COMMENTS, noteActionError } from '@/lib/review';
 import { LessonReader, reviewCall } from '@/components/review/LessonReview';
 import ReviewWalk from '@/components/review/ReviewWalk';
@@ -86,6 +88,7 @@ export function ConversationList({ rows, selected, onSelect, doneDays = 7 }) {
                   g.id !== 'me' && !on && 'opacity-90')}>
                 <span className="flex items-start justify-between gap-2">
                   <strong className="t-ui text-fg-strong min-w-0">{r.title}</strong>
+                  {r.cover && <Badge size="sm" tone="info">بالنيابة · {SUBJECTS_BY_ID[r.cover]?.nameAr || r.cover}</Badge>}
                   {r.type === 'items' && <Badge size="sm">{arCount(r.items.length, { one: 'عنصر واحد', two: 'عنصران', few: 'عناصر', many: 'عنصراً' })}</Badge>}
                 </span>
                 <span className="t-caption text-fg-subtle">
@@ -382,8 +385,8 @@ function NoteEvent({ e, thread, mine, endpoints, call, onChanged }) {
           </span>
         </span>
         <p className="read t-body text-fg">{e.text}</p>
-        <span className="t-caption text-fg-subtle">
-          {e.by} · {formatRelative(e.at)}
+        <span className="t-caption text-fg-subtle inline-flex items-center gap-1 flex-wrap">
+          {e.by} <AdminBadge name={e.by} role={e.role} /> · {formatRelative(e.at)}
           {e.state !== 'open' && e.stateByName ? ` · ${e.state === 'fixed' ? 'عالجها' : 'أسقطها'} ${e.stateByName} ${formatRelative(e.stateAt)}` : ''}
         </span>
       </div>
@@ -394,7 +397,7 @@ function NoteEvent({ e, thread, mine, endpoints, call, onChanged }) {
           <div key={i} className={cx('w-full max-w-[32rem] flex flex-col gap-1 p-3 rounded-card border',
             fromAuthor ? 'self-start bg-raised border-line' : 'self-end bg-accent-wash border-line-accent')}>
             <p className="read t-label font-normal text-fg">{r.text}</p>
-            <span className="t-caption text-fg-subtle">{r.by} · {formatRelative(r.at)}</span>
+            <span className="t-caption text-fg-subtle inline-flex items-center gap-1">{r.by} <AdminBadge name={r.by} role={r.role} /> · {formatRelative(r.at)}</span>
           </div>
         );
       })}
