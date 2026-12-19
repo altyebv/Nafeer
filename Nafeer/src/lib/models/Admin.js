@@ -8,6 +8,9 @@ const AdminSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true, select: false },
     displayName:  { type: String, default: '', trim: true },
     isActive:     { type: Boolean, default: true },
+    // The founder signs as «المؤسس»; others by name (lib/admins.js isFounder).
+    // Unset everywhere means the first admin created.
+    founder:      { type: Boolean, default: undefined },
     lastSignedInAt: { type: Date, default: null },
   },
   { timestamps: true }
