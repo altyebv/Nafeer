@@ -75,6 +75,7 @@ export async function GET(req) {
       type:       a.type       || 'info',
       pinned:     a.pinned     || false,
       authorName: a.authorName || 'الإدارة',
+      authorRole: a.authorRole || (a.authorId ? 'admin' : ''),
       createdAt:  a.createdAt,
     }));
 
