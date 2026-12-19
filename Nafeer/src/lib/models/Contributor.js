@@ -271,6 +271,9 @@ const ContributorSchema = new mongoose.Schema(
       // Away mode, set by the lead themself: their reviews fall to the
       // co-lead and the owner until this date (lib/leads.js isLeadAvailable).
       awayUntil:           { type: Date,    default: null },
+      // Subjects this lead reviews for when none of their own leads can,
+      // set by the founder (lib/leads.js canCover). Empty: covers nothing.
+      covers:              { type: [String], default: [] },
     },
 
     // ── Paused by a lead (docs/team-leads.md L2) ─────────────────────────────
