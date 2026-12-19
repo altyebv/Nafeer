@@ -14,7 +14,8 @@ export function signInAs(payload) {
 
 export function signInAsAdmin() {
   session.contributor = null;
-  session.admin = { id: 'admin', role: 'admin', subject: null, email: 'admin@test' };
+  // As getAdminAsUser hands the founder on (lib/adminAuth.js adminLabel).
+  session.admin = { id: 'admin', role: 'admin', subject: null, email: 'admin@test', name: 'المؤسس', founder: true };
 }
 
 export function signOut() {
@@ -29,6 +30,10 @@ export const authMock = {
   buildTokenPayload: vi.fn((c) => ({ id: String(c._id) })),
 };
 
+// lib/adminAuth.js adminLabel, kept in step: the founder is «المؤسس», another admin their name.
+export const adminLabel = (admin) => (!admin || admin.founder !== false ? 'المؤسس' : (admin.displayName || admin.username || 'الإدارة'));
+
 export const adminAuthMock = {
   getAdminAsUser: vi.fn(async () => session.admin),
+  adminLabel,
 };
