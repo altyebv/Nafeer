@@ -4,6 +4,8 @@ import { Search } from 'lucide-react';
 import { EmptyState, Input, Select, cx } from '@/components/ui';
 import StatusBadge from '@/components/editor/shared/StatusBadge';
 import { NOUNS, arCount } from '@/lib/arCount';
+import { useGuide } from '@/components/editor/guide/useGuide';
+import { SurfaceDots } from '@/components/editor/guide/WhereItAppears';
 import {
   QUESTION_TYPES,
   QUESTION_TYPE_CONFIG,
@@ -34,6 +36,7 @@ export default function QuestionsTab({ questions, units = [], lessons = [], sele
   // With the editor open beside it the list is narrow: rows keep the two-line
   // phone layout instead of the five columns.
   const W = (cls) => (panelOpen ? '' : cls);
+  const guide = useGuide();
   const [scope, setScope]               = useState('all');   // 'all' | 'none' | unit:<id> | lesson:<id>
   const [filterType, setFilterType]     = useState('');
   const [filterSource, setFilterSource] = useState('');
@@ -173,7 +176,10 @@ export default function QuestionsTab({ questions, units = [], lessons = [], sele
                     <span className={W('md:hidden')}> · {levelWord(q.difficulty)}</span>
                   </span>
                   <span className={cx('hidden t-caption text-fg-muted', W('md:block'))}>{levelWord(q.difficulty)}</span>
-                  <span className={cx('hidden', W('md:block'))}><StatusBadge status={q.atlasStatus || 'draft'} /></span>
+                  <span className={cx('hidden items-center gap-2', W('md:flex'))}>
+                    <StatusBadge status={q.atlasStatus || 'draft'} />
+                    {guide.on && <SurfaceDots question={q} />}
+                  </span>
                 </button>
               );
             })}
