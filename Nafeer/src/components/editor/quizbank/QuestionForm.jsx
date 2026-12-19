@@ -1,5 +1,6 @@
 'use client';
 import { useMemo } from 'react';
+import { withFormulaPoints } from '@/lib/questionPoints';
 import {
   COGNITIVE_LEVELS,
   COGNITIVE_LEVEL_CONFIG,
@@ -209,7 +210,7 @@ export default function QuestionForm({ form, setForm, concepts, units, lessons, 
         </Field>
         <div className="flex flex-col gap-1.5">
           <span className="t-label text-fg">المستوى</span>
-          <Segmented label="المستوى" items={LEVELS} value={levelOf(form.difficulty)} onChange={(v) => setField('difficulty', v)} />
+          <Segmented label="المستوى" items={LEVELS} value={levelOf(form.difficulty)} onChange={(v) => setForm(withFormulaPoints(form, { ...form, difficulty: v }))} />
         </div>
       </div>
 
