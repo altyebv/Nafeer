@@ -1,4 +1,4 @@
-import { verifyAdminToken } from '@/lib/adminAuth';
+import { verifyAdminToken, adminLabel } from '@/lib/adminAuth';
 import { actOnLessonNote } from '@/lib/api/lessons';
 import { ReviewError } from '@/lib/review';
 
@@ -22,7 +22,7 @@ export async function PATCH(request, { params }) {
 
     const note = await actOnLessonNote(contentId, noteId, action, {
       side:  'owner',
-      actor: { id: null, name: admin.displayName || admin.username || 'المؤسس', role: 'admin' },
+      actor: { id: null, name: adminLabel(admin), role: 'admin' },
       text,
     });
     if (!note) return err('الملاحظة غير موجودة', 404);
