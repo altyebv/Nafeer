@@ -53,7 +53,7 @@ export async function tellAway(lead, awayUntil) {
 }
 
 /** The founder appointed a lead: they hear it, and so does the other lead. */
-export async function tellAppointed(c, perms) {
+export async function tellAppointed(c, perms, byName = 'المؤسس') {
   const subject = subjectName(c.subject);
   const can = [perms.canIntervene && 'التدخّل', perms.canPublish && 'طلب الإصدار', perms.canDecideApplicants && 'قبول المتقدّمين']
     .filter(Boolean);
@@ -61,14 +61,14 @@ export async function tellAppointed(c, perms) {
     kind: 'lead.notice',
     title: `قيادة فريق ${subject} لك الآن`,
     body: `لك مراجعة الدروس وإدارة الفريق${can.length ? `، و${can.join(' و')}` : ''}. صفحة القيادة في القائمة.`,
-    link: '/editor/lead', ref: `lead:${c._id}`, actorName: 'المؤسس',
+    link: '/editor/lead', ref: `lead:${c._id}`, actorName: byName,
   });
   const others = await otherLeads(c.subject, c._id);
   await notify(others.map((o) => o._id), {
     kind: 'lead.notice',
     title: `${c.name} في قيادة فريق ${subject} معك`,
     body: 'تتقاسمان المراجعة، ولا يراجع أحدكما درسه بنفسه.',
-    link: '/editor/lead/team', ref: `lead:${c._id}`, actorName: 'المؤسس',
+    link: '/editor/lead/team', ref: `lead:${c._id}`, actorName: byName,
   });
 }
 
@@ -76,19 +76,19 @@ export async function tellAppointed(c, perms) {
  * The founder ended a lead's role: they hear it (the reason stays in the
  * founder's log), and the other lead hears they now lead alone.
  */
-export async function tellRemoved(c) {
+export async function tellRemoved(c, byName = 'المؤسس') {
   const subject = subjectName(c.lead?.subject || c.subject);
   await notify([c._id], {
     kind: 'lead.notice',
     title: `انتهت قيادتك لفريق ${subject}`,
     body: 'تبقى في الفريق بكل ما كتبته. شكراً على ما قدّمته في القيادة.',
-    link: '/editor', ref: `lead:${c._id}`, actorName: 'المؤسس',
+    link: '/editor', ref: `lead:${c._id}`, actorName: byName,
   });
   const others = await otherLeads(c.lead?.subject || c.subject, c._id);
   await notify(others.map((o) => o._id), {
     kind: 'lead.notice',
     title: `انتهت قيادة ${c.name} لفريق ${subject}`,
     body: 'مراجعة المادة عليك وحدك الآن، ودروسك يراجعها المؤسس.',
-    link: '/editor/lead/team', ref: `lead:${c._id}`, actorName: 'المؤسس',
+    link: '/editor/lead/team', ref: `lead:${c._id}`, actorName: byName,
   });
 }
