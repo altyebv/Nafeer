@@ -81,7 +81,7 @@ export async function POST(request) {
         : scope.kind === 'all' ? {} : { targetContributorIds: people.map((p) => p._id) };
       const doc = await Announcement.create({
         title, body: text, type: 'info',
-        authorId: session.id, authorName: session.name || session.displayName || 'الإدارة',
+        authorId: session.id, authorName: session.label || 'الإدارة', authorRole: 'admin',
         ...target,
       });
       result.board = { ok: true, id: String(doc._id) };
