@@ -15,6 +15,8 @@ import FillBlankWords from './FillBlankWords';
 import TableAnswer from './TableAnswer';
 import CompareAnswer from './CompareAnswer';
 import MarkerFields from './MarkerFields';
+import { useGuide } from '@/components/editor/guide/useGuide';
+import { WhereItAppears } from '@/components/editor/guide/WhereItAppears';
 
 // ─── QuestionForm (UI pass U3, canvas «Quiz bank · proposed») ────────────────
 // What a question needs up front: its text, the answer, why, which lesson and
@@ -145,6 +147,7 @@ export function AnswerEditor({ form, setForm, subjectId }) {
 
 export default function QuestionForm({ form, setForm, concepts, units, lessons, subjectId, isTestSubject = false }) {
   const setField = (key, value) => setForm({ ...form, [key]: value });
+  const guide = useGuide();
 
   const sortedUnits = useMemo(() => [...units].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), [units]);
   const lessonsOf = (unitId) => lessons.filter((l) => l.unitId === unitId).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -181,7 +184,7 @@ export default function QuestionForm({ form, setForm, concepts, units, lessons, 
         </div>
       )}
 
-      <Field label="الشرح بعد الإجابة" hint="لماذا هذه هي الإجابة؟ يراه الطالب بعد أن يجيب.">
+      <Field label="الشرح بعد الإجابة" hint="لماذا هذه هي الإجابة؟ يراه الطالب بعد أن يجيب." why={guide.why('question.explanation')}>
         <Textarea value={form.explanation || ''} onChange={(e) => setField('explanation', e.target.value || null)} rows={2}
           placeholder="لأن …" />
       </Field>
@@ -209,6 +212,9 @@ export default function QuestionForm({ form, setForm, concepts, units, lessons, 
           <Segmented label="المستوى" items={LEVELS} value={levelOf(form.difficulty)} onChange={(v) => setField('difficulty', v)} />
         </div>
       </div>
+
+      {/* The feed's switch lives in its place here, not as a box under «تفاصيل أكثر». */}
+      {guide.on && <WhereItAppears question={form} onChange={setForm} />}
 
       <details className="group rounded-control border border-line bg-sunken">
         <summary className="flex items-center justify-between gap-2 cursor-pointer list-none px-3 py-2.5 t-label text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
@@ -247,7 +253,7 @@ export default function QuestionForm({ form, setForm, concepts, units, lessons, 
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_7rem] gap-3">
-            <Field label="المصدر">
+            <Field label="المصدر" why={guide.why('question.source')}>
               <Select value={form.source || 'ORIGINAL'} onChange={(e) => setField('source', e.target.value)}>
                 {Object.keys(QUESTION_SOURCES).map((key) => <option key={key} value={key}>{QUESTION_SOURCE_CONFIG[key].label}</option>)}
               </Select>
@@ -264,7 +270,7 @@ export default function QuestionForm({ form, setForm, concepts, units, lessons, 
           </Field>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Field label="المستوى المعرفي">
+            <Field label="المستوى المعرفي" why={guide.why('question.cognitiveLevel')}>
               <Select value={form.cognitiveLevel || 'RECALL'} onChange={(e) => setField('cognitiveLevel', e.target.value)}>
                 {Object.keys(COGNITIVE_LEVELS).map((key) => <option key={key} value={key}>{COGNITIVE_LEVEL_CONFIG[key].label}</option>)}
               </Select>
@@ -291,10 +297,12 @@ export default function QuestionForm({ form, setForm, concepts, units, lessons, 
             </Field>
           )}
 
-          <label className="flex w-fit cursor-pointer items-center gap-2 t-label text-fg">
-            <input type="checkbox" checked={!!form.feedEligible} onChange={(e) => setField('feedEligible', e.target.checked)} className="w-4 h-4" />
-            يظهر في التغذية
-          </label>
+          {!guide.on && (
+            <label className="flex w-fit cursor-pointer items-center gap-2 t-label text-fg">
+              <input type="checkbox" checked={!!form.feedEligible} onChange={(e) => setField('feedEligible', e.target.checked)} className="w-4 h-4" />
+              يظهر في التغذية
+            </label>
+          )}
           {/* Checkpoints are not made here: they are written where the lesson asks them. */}
           <p className="t-caption text-fg-subtle">لسؤال يُسأل داخل الدرس، أضف «نقطة تحقق» في مكانها من محتوى الدرس.</p>
         </div>
