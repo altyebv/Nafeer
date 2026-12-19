@@ -33,8 +33,9 @@ async function standingOf(user) {
     await connectDB();
     const [c, site] = await Promise.all([
       Contributor.findById(user.id).select('lead subject skills paused buddy onboardedAt createdAt stats.lastActiveAt notifAt notifSeenAt').lean(),
-      // «نفير HQ» (lib/hq.js): one small read beside the contributor's.
-      SiteSettings.findOne({ key: 'global' }).select('hqWhatsapp').lean(),
+      // «نفير HQ» (lib/hq.js) and the authoring guide's switch: one small
+      // read beside the contributor's.
+      SiteSettings.findOne({ key: 'global' }).select('hqWhatsapp authoringGuide').lean(),
     ]);
     return {
       // From the database, not the JWT: the owner may give a subject or skills later.
@@ -50,6 +51,8 @@ async function standingOf(user) {
       // The inbox's dot (docs/notifications.md): two fields of this same read.
       unread: hasUnread(c || {}),
       hq:         site?.hqWhatsapp || '',
+      // The authoring guide (docs/authoring-guide.md), read by useGuide().
+      guide:      !!site?.authoringGuide,
       lead:   normaliseLead(c?.lead, c?.subject),
       paused: isPaused(c?.paused)
         ? { until: c.paused.until || null, reason: c.paused.reason || '', byName: c.paused.byName || '' }
