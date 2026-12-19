@@ -15,6 +15,7 @@ import { sendNotice } from '@/lib/email/notify';
 import { appUrl } from '@/lib/appUrl';
 import { notify } from '@/lib/notify';
 import { tellPaused, tellAway } from '@/lib/leadChanges';
+import { appealsToDecide } from '@/lib/appeals';
 
 // ─── /api/lead/team (docs/team-leads.md L2) ───────────────────────────────────
 //   GET  ?subjectId=   → the team page (lib/api/leadTeam.js); subjectId only
@@ -43,13 +44,15 @@ const CHECKIN_DAYS = 7;
 export async function GET(request) {
   try {
     const subjectParam = new URL(request.url).searchParams.get('subjectId');
-    const { subjectId } = await requireLeadOfOwnSubject('canManageTeam', subjectParam);
-    const [team, buddies] = await Promise.all([
+    const { user, subjectId } = await requireLeadOfOwnSubject('canManageTeam', subjectParam);
+    const [team, buddies, appeals] = await Promise.all([
       getTeam(subjectId),
       // The newcomers and their buddies (docs/together.md C6): same request.
       teamBuddies(subjectId).catch((e) => { console.warn('[team buddies]', e.message); return null; }),
+      // Appeals against the other lead that this lead decides (co-lead first).
+      user.role === 'admin' ? [] : appealsToDecide(user.id).catch((e) => { console.warn('[team appeals]', e.message); return []; }),
     ]);
-    return ok({ ...team, buddies });
+    return ok({ ...team, buddies, appeals });
   } catch (e) {
     if (e instanceof Response) return e;
     console.error('[GET /api/lead/team]', e);
@@ -68,7 +71,7 @@ export async function POST(request) {
     const { user, subjectId } = await requireLeadOfOwnSubject('canManageTeam', body.subjectId);
     const actor = {
       id:   user.id,
-      name: user.role === 'admin' ? 'المؤسس' : (user.name || 'قائد الفريق'),
+      name: user.role === 'admin' ? user.name : (user.name || 'قائد الفريق'),
       kind: user.role === 'admin' ? 'admin' : 'lead',
     };
     await connectDB();
@@ -177,7 +180,7 @@ const ACTIONS = {
         title: 'أُسند إليك درس',
         body: `أسند إليك ${actor.name} الدرس «${lesson.title}».`,
         type: 'info',
-        authorName: actor.name,
+        authorName: actor.name, authorRole: actor.kind === 'admin' ? 'admin' : 'lead',
         targetContributorIds: [to._id],
         leadAuthorId: actor.kind === 'lead' ? String(user.id) : null,
       }).catch((e) => console.warn('[assign notice failed]', e.message)),
@@ -212,7 +215,7 @@ const ACTIONS = {
     const a = await Announcement.create({
       title, body: text, type: to ? 'welcome' : 'update', pinned: !to && body.pinned === true,
       community,
-      authorName: actor.name,
+      authorName: actor.name, authorRole: actor.kind === 'admin' ? 'admin' : 'lead',
       ...(to ? { targetContributorIds: [to._id] } : { targetSubjects: [subjectId] }),
       leadAuthorId: String(user.id),
     });
@@ -245,7 +248,7 @@ const ACTIONS = {
     // The strip already shows who wrote it; the email subject names them.
     const title = 'سؤال عن حالك';
     await Announcement.create({
-      title, body: text, type: 'checkin', authorName: actor.name,
+      title, body: text, type: 'checkin', authorName: actor.name, authorRole: actor.kind === 'admin' ? 'admin' : 'lead',
       targetContributorIds: [to._id], leadAuthorId: String(user.id),
     });
     after(() => Promise.all([
