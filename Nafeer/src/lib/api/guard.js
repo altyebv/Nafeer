@@ -2,7 +2,9 @@ import { getCurrentUser } from '@/lib/auth';
 import { getAdminAsUser } from '@/lib/adminAuth';
 import { connectDB } from '@/lib/db';
 import { Contributor } from '@/lib/models/Contributor';
-import { isPaused, leadCan, normaliseLead } from '@/lib/leads';
+import { isPaused, leadCan, normaliseLead, canCover } from '@/lib/leads';
+import { reviewersFor } from '@/lib/notify';
+import { lessonOwnerId } from '@/lib/credits';
 
 const unauthorized = () =>
   Response.json({ ok: false, error: 'غير مصرح' }, { status: 401 });
@@ -27,6 +29,13 @@ const pausedRefusal = (paused) =>
       error: `أوقف قائد الفريق صلاحية التعديل لديك مؤقتاً${paused.reason ? `: ${paused.reason}` : ''}`,
       until: paused.until || null,
     },
+    { status: 403 }
+  );
+
+// A cover lead whose cover ended (the subject's lead is back) mid-review.
+const coverEnded = () =>
+  Response.json(
+    { ok: false, error: 'عاد إلى المادة قائد يراجعها — المراجعة بالنيابة انتهت' },
     { status: 403 }
   );
 
@@ -104,7 +113,15 @@ export async function requireLeadOfContent(Model, contentId, perm) {
     .select('contentId subjectId status createdBy ownerId reviewState.submittedAt reviewState.returned').lean();
   if (!doc) throw notFound();
 
-  if (!leadCan(user, perm, doc.subjectId)) throw leadForbidden();
+  if (!leadCan(user, perm, doc.subjectId)) {
+    // Cover (lib/leads.js canCover): a lead the founder assigned reviews
+    // while nobody of this subject can. Checked now, not remembered, so cover
+    // ends the moment a lead of the subject is back. One read, only here.
+    if (perm !== 'canReview' || !canCover(user, doc.subjectId)) throw leadForbidden();
+    const { ids, cover } = await reviewersFor(doc.subjectId, lessonOwnerId(doc));
+    if (!cover || !ids.includes(String(user.id))) throw coverEnded();
+    return { user, doc, cover: true };
+  }
 
   return { user, doc };
 }
