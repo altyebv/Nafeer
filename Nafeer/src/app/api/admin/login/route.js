@@ -3,6 +3,7 @@ import { connectDB }                           from '@/lib/db';
 import { rateLimit }                           from '@/lib/rateLimit';
 import { Admin }                               from '@/lib/models/Admin';
 import { issueAdminToken, setAdminCookie }     from '@/lib/adminAuth';
+import { isFounder } from '@/lib/admins';
 
 export async function POST(request) {
   const limited = await rateLimit(request, 'adminLogin');
@@ -41,7 +42,7 @@ export async function POST(request) {
     admin.lastSignedInAt = new Date();
     await admin.save();
 
-    const token = await issueAdminToken(admin);
+    const token = await issueAdminToken(admin, { founder: await isFounder(admin) });
     await setAdminCookie(token);
 
     return NextResponse.json({
