@@ -6,6 +6,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { useAtlasSync } from '@/hooks/useAtlasSync';
 import { sanitiseMarkers } from '@/lib/markerUtils';
 import { emptyQuestion, normaliseQuestion } from '@/lib/questionDraft';
+import { withSuggestions } from '@/lib/basheerRules';
+import { useGuide } from '@/components/editor/guide/useGuide';
 
 import { Button, TabPanel, Tabs } from '@/components/ui';
 import { useLayout } from '@/hooks/useBreakpoint';
@@ -86,6 +88,7 @@ export default function QuizBankPage({ subjectId, isAdmin = false }) {
   const [editingQId, setEditingQId] = useState(null);
   const [editingExamId, setEditingExamId] = useState(null);
   const [qForm, setQForm] = useState(emptyQuestion);
+  const guide = useGuide();
   const [examForm, setExamForm] = useState(emptyExam);
 
   const isTestSubject = isAdmin || subjectId?.startsWith('TEST_');
@@ -121,6 +124,7 @@ export default function QuizBankPage({ subjectId, isAdmin = false }) {
       sourceDetails: q.sourceDetails || null,
       sourceYear: q.sourceYear || null,
       feedEligible: q.feedEligible || false,
+      chosen: q.chosen,
       unitId: q.unitId || null,
       lessonId: q.lessonId || null,
       sectionId: q.sectionId || null,
@@ -137,7 +141,7 @@ export default function QuizBankPage({ subjectId, isAdmin = false }) {
   const handleSaveQuestion = () => {
     const cleanQuestion = normaliseQuestion(qForm);
     if (!cleanQuestion.textAr || !cleanQuestion.correctAnswer || (!cleanQuestion.lessonId && !isTestSubject)) return;
-    const saveForm = cleanQuestion;
+    const saveForm = guide.on ? withSuggestions(cleanQuestion) : cleanQuestion;
 
     if (editingQId) {
       updateQuestion(editingQId, saveForm);
