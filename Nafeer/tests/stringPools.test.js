@@ -143,7 +143,8 @@ describe('checkPool', () => {
     const always = Object.fromEntries(POOLS.filter((p) => p.notification)
       .map((p) => [p.name, p.placeholders.filter((x) => x.always).map((x) => x.id)]));
     expect(always).toEqual({
-      notif_daily: [], notif_next_lesson: ['lesson', 'subject'], notif_streak_risk: ['streak'],
+      notif_daily: [], notif_next_lesson: ['lesson', 'subject'],
+      notif_review: ['subject'], notif_practice: ['subject'], notif_streak_risk: ['streak'],
       notif_streak_last_call: ['streak'],
       notif_away_short: ['days_away'], notif_away_long: ['days_away'], notif_last_call: [],
       notif_exam_countdown: ['days_left'],
