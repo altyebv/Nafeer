@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { WHY, SURFACES, feedSwitchable, firstFix, questionSurfaces } from '@/lib/basheerRules';
+import {
+  WHY, SURFACES, choose, feedSwitchable, firstFix, isSuggested, questionSurfaces, questionValue,
+  suggestCognitive, suggestMinutes, suggestSeconds, withSuggestions,
+} from '@/lib/basheerRules';
 
 // A practice MCQ that reaches every place a practice question can.
 const mcq = (extra = {}) => ({
@@ -75,5 +78,57 @@ describe('the «ليه؟» lines', () => {
       expect(line, key).not.toMatch(/\n/);
       expect(line, key).not.toMatch(/[٠-٩]/);
     }
+  });
+});
+
+describe('suggested values (G2)', () => {
+  test('an item without `chosen`: only the old silent default is a suggestion', () => {
+    expect(isSuggested({ cognitiveLevel: 'RECALL' }, 'cognitiveLevel', 'question')).toBe(true);
+    expect(isSuggested({ cognitiveLevel: 'APPLY' }, 'cognitiveLevel', 'question')).toBe(false);
+    expect(isSuggested({ estimatedMinutes: 15 }, 'estimatedMinutes', 'lesson')).toBe(true);
+    expect(isSuggested({ estimatedMinutes: 20 }, 'estimatedMinutes', 'lesson')).toBe(false);
+  });
+
+  test('with `chosen`, the list decides whatever the value', () => {
+    expect(isSuggested({ chosen: [], cognitiveLevel: 'APPLY' }, 'cognitiveLevel', 'question')).toBe(true);
+    expect(isSuggested({ chosen: ['cognitiveLevel'], cognitiveLevel: 'RECALL' }, 'cognitiveLevel', 'question')).toBe(false);
+  });
+
+  test('choosing one field on an older question keeps the others it had set', () => {
+    expect(choose({ cognitiveLevel: 'RECALL', estimatedSeconds: 90 }, 'cognitiveLevel', 'question'))
+      .toEqual(['estimatedSeconds', 'cognitiveLevel']);
+    expect(choose({ chosen: ['cognitiveLevel'] }, 'cognitiveLevel', 'question')).toEqual(['cognitiveLevel']);
+  });
+
+  test('thinking level follows difficulty, a step up for written answers', () => {
+    expect(suggestCognitive({ type: 'MCQ', difficulty: 2 })).toBe('RECALL');
+    expect(suggestCognitive({ type: 'MCQ', difficulty: 3 })).toBe('UNDERSTAND');
+    expect(suggestCognitive({ type: 'MCQ', difficulty: 4 })).toBe('APPLY');
+    expect(suggestCognitive({ type: 'EXPLAIN', difficulty: 2 })).toBe('UNDERSTAND');
+    expect(suggestCognitive({ type: 'COMPARE', difficulty: 4 })).toBe('ANALYZE');
+  });
+
+  test('seconds by type, half again when hard', () => {
+    expect(suggestSeconds({ type: 'TRUE_FALSE', difficulty: 2 })).toBe(20);
+    expect(suggestSeconds({ type: 'MCQ', difficulty: 4 })).toBe(45);
+    expect(suggestSeconds({ type: 'EXPLAIN', difficulty: 3 })).toBe(120);
+  });
+
+  test('saving fills suggestions and writes `chosen`', () => {
+    const q = withSuggestions({ type: 'MCQ', difficulty: 3, cognitiveLevel: 'RECALL', estimatedSeconds: 90 });
+    expect(q).toMatchObject({ cognitiveLevel: 'UNDERSTAND', estimatedSeconds: 90, chosen: ['estimatedSeconds'] });
+    const kept = withSuggestions({ ...q, difficulty: 4 });
+    expect(kept).toMatchObject({ cognitiveLevel: 'APPLY', estimatedSeconds: 90 });
+    expect(questionValue({ type: 'TRUE_FALSE', difficulty: 2, chosen: [] }, 'estimatedSeconds')).toBe(20);
+  });
+
+  test('minutes from the lesson: 100 words a minute, plus pictures and checkpoints', () => {
+    expect(suggestMinutes([])).toBe(3);
+    const words = (n) => Array.from({ length: n }, () => 'كلمة').join(' ');
+    expect(suggestMinutes([{ type: 'TEXT', content: words(950) }])).toBe(10);
+    expect(suggestMinutes([
+      { type: 'TEXT', content: `<p>${words(400)}</p>` },
+      { type: 'IMAGE', content: null }, { type: 'QUESTION', content: null },
+    ])).toBe(6);
   });
 });
