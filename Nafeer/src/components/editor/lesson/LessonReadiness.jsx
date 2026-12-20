@@ -220,11 +220,13 @@ function Group({ title, tone, rows, onJump }) {
       <ul>
         {shown.map((row) => (
           <li key={row.id} className="border-t border-line">
-            <button type="button" onClick={() => onJump(row.tab, row.target, true)}
-              className="w-full flex items-center gap-2 py-2 text-start t-label text-fg hover:text-fg-accent">
-              <span className="flex-1 min-w-0">{row.label}</span>
-              <ArrowLeft size={13} strokeWidth={2} className="shrink-0 text-fg-accent" aria-hidden="true" />
-            </button>
+            {onJump ? (
+              <button type="button" onClick={() => onJump(row.tab, row.target, true)}
+                className="w-full flex items-center gap-2 py-2 text-start t-label text-fg hover:text-fg-accent">
+                <span className="flex-1 min-w-0">{row.label}</span>
+                <ArrowLeft size={13} strokeWidth={2} className="shrink-0 text-fg-accent" aria-hidden="true" />
+              </button>
+            ) : <p className="py-2 t-label text-fg">{row.label}</p>}
           </li>
         ))}
       </ul>
@@ -237,7 +239,8 @@ function Group({ title, tone, rows, onJump }) {
   );
 }
 
-function Levels({ levels, checks, onJump }) {
+// Without [onJump] (a reviewer reading) the rows are only said.
+export function Levels({ levels, checks = [], onJump }) {
   const { broken, unseen, smarter } = levels;
   const unwritten = checks.filter((c) => !c.done).map((c) => ({ id: c.id, label: c.label, tab: c.tab }));
   return (
@@ -252,7 +255,7 @@ function Levels({ levels, checks, onJump }) {
       <Group title="لم يُكتب بعد" tone="text-fg-muted" rows={unwritten} onJump={onJump} />
       <Group title="لن يراه الطالب" tone="text-warn" rows={unseen} onJump={onJump} />
       <Group title="أذكى لو أضفت" tone="text-fg-accent" rows={smarter} onJump={onJump} />
-      {!unwritten.length && !unseen.length && !broken.length && (
+      {onJump && !unwritten.length && !unseen.length && !broken.length && (
         <p className="t-caption text-fg-subtle leading-relaxed">لا شيء يضيع على الطالب. راجع الدرس في المعاينة ثم أرسله.</p>
       )}
     </section>

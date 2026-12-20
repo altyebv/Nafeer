@@ -8,6 +8,8 @@ import AdminBadge from '@/components/people/AdminBadge';
 import { MAX_RETURN_COMMENTS, noteActionError } from '@/lib/review';
 import { LessonReader, reviewCall } from '@/components/review/LessonReview';
 import ReviewWalk from '@/components/review/ReviewWalk';
+import { Levels } from '@/components/editor/lesson/LessonReadiness';
+import { useGuide } from '@/components/editor/guide/useGuide';
 import { clearWalk, isRoundTwo, loadWalk, reconcileWalk, saveWalk, walkComplete, walkSteps } from '@/lib/walk';
 
 // ─── Review as a conversation (docs/review-conversation.md R1) ───────────────
@@ -126,6 +128,7 @@ export function ReviewThread({ row, endpoints, onDone, onActivity }) {
 }
 
 function LessonThread({ row, endpoints, onDone, onActivity }) {
+  const guide = useGuide();
   const [thread, setThread] = useState(null);
   const [lesson, setLesson] = useState(null);
   const [error, setError] = useState(null);
@@ -232,6 +235,7 @@ function LessonThread({ row, endpoints, onDone, onActivity }) {
       <div className="flex flex-col gap-4 min-w-0">
         {header}
         <AuthorAway row={row} endpoints={endpoints} />
+        {guide.on && lesson.levels && <Levels levels={lesson.levels} />}
         <ReviewWalk lesson={lesson} steps={steps} walk={walk} setWalk={setWalk} decision={decision} onSkip={skip}
           onAsk={async (anchor, text) => {
             // «اسأله عنها»: sent now, not a draft; the thread shows it.
@@ -261,6 +265,7 @@ function LessonThread({ row, endpoints, onDone, onActivity }) {
       </section>
 
       <aside aria-label="الدرس" className="flex flex-col gap-3 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto xl:pe-1">
+        {guide.on && lesson.levels && <Levels levels={lesson.levels} />}
         <h3 className="t-label text-fg-muted">الدرس كما هو الآن</h3>
         <LessonReader lesson={lesson} anchor={anchor} countOn={countOn}
           onPick={deciding ? setAnchor : null} />

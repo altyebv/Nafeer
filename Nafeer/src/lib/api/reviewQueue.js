@@ -2,6 +2,7 @@ import { connectDB } from '@/lib/db';
 import { reviewStamp, atStamp, STALE_APPROVAL } from '@/lib/reviewStamp';
 import { hasMissingImage, MISSING_IMAGE } from '@/lib/imageRequests';
 import { unreadyWidget } from '@/lib/widgets';
+import { lessonLevels } from '@/lib/basheerRules';
 import { approveLessonItems, heldCards } from '@/lib/lessonItems';
 import { Lesson }   from '@/lib/models/Lesson';
 import { Concept }  from '@/lib/models/Concept';
@@ -314,6 +315,21 @@ function choicesOf(options) {
   return list.map((o) => (typeof o === 'string' ? o : o?.text ?? JSON.stringify(o)));
 }
 
+function levelsOf(lesson, questions, feedItems) {
+  const lessonId = lesson.contentId;
+  return lessonLevels({ id: lessonId, metadata: lesson.metadata || {} }, {
+    sections: lesson.sections.map((s) => ({
+      id: s.contentId, lessonId, title: s.title, order: s.order ?? 0, partIndex: s.partIndex ?? 0,
+      conceptIds: s.conceptIds || [], learningType: s.learningType,
+    })),
+    blocks: lesson.sections.flatMap((s) => s.blocks.map((b) => ({
+      id: b.contentId, sectionId: s.contentId, type: b.type, content: b.content, metadata: b.metadata || {},
+    }))),
+    questions: questions.map((q) => ({ ...q, id: q.contentId, lessonId, sectionId: q.sectionContentId })),
+    feedItems: feedItems.map((f) => ({ id: f.contentId, lessonId, type: f.type, conceptId: f.conceptContentId })),
+  });
+}
+
 // ─── getLessonForReview ───────────────────────────────────────────────────────
 // Everything the reviewer reads in one request (DS2 step 3): the lesson and
 // its details, sections with their blocks, its questions and feed cards — the
@@ -416,6 +432,9 @@ export async function getLessonForReview(contentId) {
     })),
     review,
     checklist: guide?.checklist || [],
+    // What the gaps cost in Basheer (docs/authoring-guide.md G3), worked out
+    // here from the whole documents; shown only while the guide is on.
+    levels: levelsOf(lesson, questions, feedItems),
     // Oldest first: { entity, id, sectionId, action, at, by, label, words }.
     // `servedAt` is the server's clock, which the walk compares edits with.
     since,
