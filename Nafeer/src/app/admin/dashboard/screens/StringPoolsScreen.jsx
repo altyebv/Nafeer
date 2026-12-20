@@ -377,10 +377,10 @@ function FallbackLine({ line, pool, gender, present, onCopy }) {
 // body under it — the form for the chosen gender, falling back to the general
 // one, with the pool's placeholders filled by sample values. A placeholder the
 // pool does not have stays raw and marked, as the app would never send it.
-// Beside the app's name, the app's own header: the lesson's subject for a
-// next-lesson reminder, otherwise the live streak. Emoji render as typed.
+// Beside the app's name, the app's own header: the subject for a next-lesson,
+// review or practice reminder, otherwise the live streak. Emoji render as typed.
 function NotificationPreview({ entry, pool, gender, className }) {
-  const header = pool.name === 'notif_next_lesson'
+  const header = ['notif_next_lesson', 'notif_review', 'notif_practice'].includes(pool.name)
     ? NOTIF_PLACEHOLDERS.subject.sample
     : `🔥 ${NOTIF_PLACEHOLDERS.streak.sample}`;
   const pick = (base) => (entry[`${base}_${gender}`] || '').trim() || (entry[base] || '').trim();
