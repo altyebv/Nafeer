@@ -2,17 +2,18 @@ import { after } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { requireLead, requireSubjectAccess, ok, err } from '@/lib/api/guard';
 import {
-  SubjectGuide, MAX_CHECKLIST_ITEM_LENGTH, MAX_CHECKLIST_ITEMS, MAX_HANDBOOK_LENGTH,
+  SubjectGuide, MAX_ASSISTANT_NOTES_LENGTH, MAX_CHECKLIST_ITEM_LENGTH, MAX_CHECKLIST_ITEMS, MAX_HANDBOOK_LENGTH,
 } from '@/lib/models/SubjectGuide';
 import { recordAudit } from '@/lib/audit';
 
 // ─── /api/content/guide?subjectId= (docs/team-leads.md L2) ────────────────────
-//   GET → { handbook, checklist, updatedByName, updatedAt } — any member
-//   PUT { handbook?, checklist? } → the lead (canManageTeam) or the owner
+//   GET → { handbook, checklist, assistantNotes, updatedByName, updatedAt } — any member
+//   PUT { handbook?, checklist?, assistantNotes? } → the lead (canManageTeam) or the owner
 
 const shape = (g) => ({
   handbook:      g?.handbook || '',
   checklist:     g?.checklist || [],
+  assistantNotes: g?.assistantNotes || '',
   updatedByName: g?.updatedByName || null,
   updatedAt:     g?.updatedAt || null,
 });
@@ -42,6 +43,12 @@ export async function PUT(request) {
       const handbook = body.handbook.trim();
       if (handbook.length > MAX_HANDBOOK_LENGTH) return err(`الدليل طويل جداً (الحد ${MAX_HANDBOOK_LENGTH} حرف)`);
       $set.handbook = handbook;
+    }
+    if (body.assistantNotes !== undefined) {
+      if (typeof body.assistantNotes !== 'string') return err('الملاحظات غير صالحة');
+      const notes = body.assistantNotes.trim();
+      if (notes.length > MAX_ASSISTANT_NOTES_LENGTH) return err(`ملاحظات المساعد ${MAX_ASSISTANT_NOTES_LENGTH} حرف على الأكثر`);
+      $set.assistantNotes = notes;
     }
     if (body.checklist !== undefined) {
       if (!Array.isArray(body.checklist)) return err('قائمة المراجعة غير صالحة');

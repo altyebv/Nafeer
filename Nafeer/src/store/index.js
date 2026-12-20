@@ -102,6 +102,9 @@ export function useDataStore(selector) {
 
 export { useShallow };
 
+/** The merged data as it is now, for code outside a render (an event, a paste). */
+export const readData = () => buildMerged();
+
 function buildMerged() {
   const subject  = useSubjectStore.getState();
   const content  = useContentStore.getState();

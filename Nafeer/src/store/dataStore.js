@@ -17,4 +17,4 @@
  * everything from MongoDB, so no data is lost.
  */
 
-export { useDataStore } from './index';
+export { useDataStore, readData } from './index';
