@@ -31,6 +31,8 @@ const LessonSchema = new mongoose.Schema(
     title:            { type: String, required: true },
     order:            { type: Number, required: true },
     estimatedMinutes: { type: Number, default: 15 },
+    // The fields the author set, of those Nafeer suggests (lib/basheerRules.js).
+    chosen:           { type: [String], default: undefined },
     summary:          { type: String, default: null },
 
     // ── Contributor notes / review feedback ───────────────────────────────
