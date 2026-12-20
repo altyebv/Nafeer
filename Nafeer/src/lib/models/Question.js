@@ -79,6 +79,9 @@ const QuestionSchema = new mongoose.Schema(
     sourceDetails:       { type: String, default: null },
     sourceYear:          { type: Number, default: null },
     feedEligible:        { type: Boolean, default: false },
+    // The fields the author set, of those Nafeer suggests (lib/basheerRules.js).
+    // Absent on questions from before the authoring guide.
+    chosen:              { type: [String], default: undefined },
 
     // Location links (contentIds)
     unitContentId:    { type: String, default: null, index: true },
