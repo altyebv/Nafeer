@@ -57,8 +57,8 @@ export const NOTIF_PLACEHOLDERS = {
                hint: 'إن غاب يوماً فأكثر. مدةٌ تأتي بعد «ليك» أو «بقالك»: يومين، أسبوع، 30 يوم.' },
   lesson:    { label: 'الدرس التالي',     sample: 'الحركة الدائرية',
                hint: 'إن عُرف الدرس التالي.' },
-  subject:   { label: 'مادة الدرس',       sample: 'الفيزياء',
-               hint: 'إن عُرف الدرس التالي. قد تكون مذكّرة أو مؤنثة، فلا تجعل فعلاً أو صفة تطابقها.' },
+  subject:   { label: 'المادة',           sample: 'الفيزياء',
+               hint: 'مادة الدرس التالي إن عُرف، ومادة المراجعة أو التمرين في إشعاريهما. قد تكون مذكّرة أو مؤنثة، فلا تجعل فعلاً أو صفة تطابقها.' },
 };
 
 /**
@@ -213,7 +213,7 @@ export const POOL_GROUPS = [
       },
       {
         name: 'notif_next_lesson', label: 'الدرس التالي', notification: true, defaultMood: 'study',
-        sentWhen: 'في وقت التذكير، إن لم يذاكر شيئاً اليوم وعُرف درسه التالي. يتناوب مع التذكير اليومي يوماً بيوم، والضغط عليه يفتح الدرس.',
+        sentWhen: 'في وقت التذكير، إن لم يذاكر شيئاً اليوم وعُرف درسه التالي. يتناوب مع التذكير اليومي يوماً بيوم، إلا إن بدأت خطة اليوم بمراجعة أو تمرين فيأخذ إشعارهما دوره. والضغط عليه يفتح الدرس.',
         placeholders: notifPlaceholders(['name', 'streak', 'lesson', 'subject'], { always: ['lesson', 'subject'] }),
         fallback: [
           { id: 'app_next_1', title: '{lesson} 📘',
@@ -226,6 +226,41 @@ export const POOL_GROUPS = [
           { id: 'app_next_4', title: 'خطوة لقدّام 👣',
             text: 'جهزنا ليك {lesson}. أقرا أول جزء بس، والباقي بيجي براهو.',
             text_female: 'جهزنا ليك {lesson}. أقري أول جزء بس، والباقي بيجي براهو.' },
+        ],
+      },
+      {
+        name: 'notif_review', label: 'مراجعة خطة اليوم', notification: true, defaultMood: 'cool',
+        sentWhen: 'في دور «الدرس التالي»، إن كانت خطة اليوم تبدأ بمراجعة ولم يذاكر شيئاً اليوم. الضغط عليه يفتح المراجعة في مادتها.',
+        placeholders: notifPlaceholders(['name', 'streak', 'subject'], { always: ['subject'] }),
+        fallback: [
+          { id: 'app_review_1', title: 'كم كرت في {subject}؟ ✨',
+            text: 'مراجعة خفيفة، عشر دقايق بس، والحاجات الفاتت بتثبت.' },
+          { id: 'app_review_2', title: 'الحاجات دي بتتنسى 👀',
+            text: 'راجعها هسع قبل ما تطير. كروت {subject} جاهزة ليك.',
+            text_female: 'راجعيها هسع قبل ما تطير. كروت {subject} جاهزة ليك.' },
+          { id: 'app_review_3', title: '{streak} وماشي صاح 🔥', title_female: '{streak} وماشة صاح 🔥',
+            text: 'مراجعة صغيرة في {subject} بتحفظ السلسلة وتثبّت الحاجات القديمة.' },
+          { id: 'app_review_4', title: 'دقايق قليلة بس ⏳',
+            text: 'ما محتاج تقرا جديد الليلة. لف على كروت {subject} وخلاص.',
+            text_female: 'ما محتاجة تقري جديد الليلة. لفي على كروت {subject} وخلاص.' },
+        ],
+      },
+      {
+        name: 'notif_practice', label: 'تمرين خطة اليوم', notification: true, defaultMood: 'flex',
+        sentWhen: 'في دور «الدرس التالي»، إن كانت خطة اليوم تبدأ بتمرين (على المادة أو على نقاط الضعف) ولم يذاكر شيئاً اليوم. الضغط عليه يفتح التمرين.',
+        placeholders: notifPlaceholders(['name', 'streak', 'subject'], { always: ['subject'] }),
+        fallback: [
+          { id: 'app_practice_1', title: 'تمرين في {subject} ✍️',
+            text: 'كم سؤال بس، يوريك وين واقف. يلا نجرّب.',
+            text_female: 'كم سؤال بس، يوريك وين واقفة. يلا نجرّب.' },
+          { id: 'app_practice_2', title: 'جاهز للتحدي؟ 💪', title_female: 'جاهزة للتحدي؟ 💪',
+            text: 'جهزنا ليك أسئلة من {subject}. حل كم واحد وشوف حالك.',
+            text_female: 'جهزنا ليك أسئلة من {subject}. حلي كم واحد وشوفي حالك.' },
+          { id: 'app_practice_3', title: 'الحاجات الما ثبتت 🎯',
+            text: 'في {subject} في كم حاجة محتاجة تمرين. نقفلها الليلة؟' },
+          { id: 'app_practice_4', title: 'يا {name} 👋',
+            text: 'سؤال زي دا ممكن يجيك في الامتحان. أحسن تتدرّب عليهو معانا هسع.',
+            text_female: 'سؤال زي دا ممكن يجيك في الامتحان. أحسن تتدرّبي عليهو معانا هسع.' },
         ],
       },
       {
