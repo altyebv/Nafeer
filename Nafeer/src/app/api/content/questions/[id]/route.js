@@ -31,7 +31,7 @@ export async function PUT(request, { params }) {
       'cognitiveLevel', 'source', 'sourceExamContentId', 'sourceDetails',
       'sourceYear', 'feedEligible', 'unitContentId', 'lessonContentId',
       'sectionContentId', 'isCheckpoint', 'conceptIds',
-      'markers', 'markerMode', 'image',
+      'markers', 'markerMode', 'image', 'chosen',
     ];
     const safeUpdates = Object.fromEntries(
       Object.entries(updates).filter(([k]) => allowed.includes(k))
