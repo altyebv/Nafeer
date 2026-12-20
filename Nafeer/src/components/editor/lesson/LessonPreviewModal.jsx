@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { HIGHLIGHT_STYLES, QUESTION_TYPE_CONFIG, SECTION_KIND_CONFIG } from '@/shared/constants';
-import { INLINE_TYPES, optionList, sectionWithRecall } from '@/lib/checkpoints';
+import { INLINE_TYPES, matchPairs, optionList, sectionWithRecall } from '@/lib/checkpoints';
 import { listRows } from '@/lib/listItems';
 import FormulaPreview from '@/components/editor/shared/FormulaPreview';
 import MathText from '@/components/editor/shared/MathText';
@@ -455,9 +455,18 @@ function BlockPreview({ block }) {
 // ─── Checkpoint card ──────────────────────────────────────────────────────────
 function CheckpointPreview({ question }) {
   // As the app asks it: choices as written, the items to order mixed up (by a fixed turn, so the preview is steady).
-  const opts = optionList(question.options);
-  const items = question.type === 'ORDER' && opts.length > 1 ? [...opts.slice(1), opts[0]] : opts;
+  // A match shows its terms with an empty slot each, and the answers mixed below them;
+  // a gap stands in the sentence, and the words to fill it are the choices.
+  const isMatch = question.type === 'MATCH';
+  const pairs = isMatch ? matchPairs(question.options) : [];
+  const opts = isMatch ? pairs.map((p) => p.left) : optionList(question.options).map(String);
+  const items = ['ORDER', 'MATCH'].includes(question.type) && opts.length > 1 ? [...opts.slice(1), opts[0]] : opts;
   const choices = question.type === 'TRUE_FALSE' ? ['صح', 'خطأ'] : items;
+  // The first run of underscores is the gap (GapSentence in ReaderQuestion.kt); with none, it closes the sentence.
+  const sentence = String(question.textAr || 'السؤال');
+  const gap = question.type === 'FILL_BLANK' ? sentence.match(/_{2,}/) : null;
+  const before = gap ? sentence.slice(0, gap.index) : sentence;
+  const after = gap ? sentence.slice(gap.index + gap[0].length) : '';
   return (
     <div className="mx-4 my-3 rounded-xl p-3" style={{ background: '#0f1620', border: '1px solid #1e3a5f' }}>
       <div className="flex items-center gap-2 mb-2">
@@ -468,7 +477,26 @@ function CheckpointPreview({ question }) {
           {QUESTION_TYPE_CONFIG[question.type]?.label || question.type}
         </span>
       </div>
-      <p className="text-sm font-arabic text-white/80 leading-relaxed mb-3"><MathText text={question.textAr || 'السؤال'} /></p>
+      {question.type === 'FILL_BLANK' ? (
+        <p className="text-sm font-arabic text-white/80 leading-relaxed mb-3">
+          <MathText text={before} />
+          <span className="inline-block min-w-[3.5rem] mx-1 border-b-2 align-baseline" style={{ borderColor: '#60a5fa' }}>&nbsp;</span>
+          {after && <MathText text={after} />}
+        </p>
+      ) : (
+        <p className="text-sm font-arabic text-white/80 leading-relaxed mb-3"><MathText text={question.textAr || 'السؤال'} /></p>
+      )}
+      {isMatch && pairs.length > 0 && (
+        <div className="space-y-1.5 mb-2">
+          {pairs.map((p, i) => (
+            <div key={i} className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg" style={{ background: '#1a1713' }}>
+              <span className="flex-1 text-xs font-arabic text-white/70">{p.right}</span>
+              <span className="w-16 h-5 rounded border border-dashed flex-shrink-0" style={{ borderColor: '#3b4a5a' }} />
+            </div>
+          ))}
+          <div className="h-px" style={{ background: '#2a2520' }} />
+        </div>
+      )}
       <div className="space-y-1.5">
         {choices.map((opt, i) => (
           <div key={i} className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg" style={{ background: '#1a1713' }}>
