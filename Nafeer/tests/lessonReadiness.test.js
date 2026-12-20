@@ -30,3 +30,11 @@ describe('countsInWords', () => {
     expect(countsInWords({ sections: 0, blocks: 0, questions: 0, feed: 0 })).toBe('فارغ');
   });
 });
+
+describe('with the authoring guide on', () => {
+  it('leaves the summary out: the app does not show it', () => {
+    const r = lessonReadiness({ id: 'L1', title: 'قراءة الصور الجوية' }, stores, { guide: true });
+    expect(r.checks.map((c) => c.id)).toEqual(['title', 'sections', 'content', 'questions', 'feed']);
+    expect(r.complete).toBe(false);
+  });
+});

@@ -17,10 +17,16 @@ export const READINESS_CHECKS = [
 export const isAutoTitle = (title) => !title?.trim() || SCAFFOLD_TITLE_RE.test(title.trim());
 
 /**
+ * The checks for [guide]: with the authoring guide on, the summary is out
+ * (Basheer doesn't show it, guideline §4.2).
+ */
+export const readinessChecks = (guide) => (guide ? READINESS_CHECKS.filter((c) => c.id !== 'summary') : READINESS_CHECKS);
+
+/**
  * @returns {{ checks: {id,label,done}[], done: number, missing: string[],
  *             counts: { sections, blocks, questions, feed } }}
  */
-export function lessonReadiness(lesson, { sections = [], blocks = [], questions = [], feedItems = [] }) {
+export function lessonReadiness(lesson, { sections = [], blocks = [], questions = [], feedItems = [] }, { guide = false } = {}) {
   const ls = sections.filter((s) => s.lessonId === lesson.id);
   const ids = new Set(ls.map((s) => s.id));
   const counts = {
@@ -37,10 +43,11 @@ export function lessonReadiness(lesson, { sections = [], blocks = [], questions 
     questions: counts.questions > 0,
     feed:      counts.feed > 0,
   };
-  const checks = READINESS_CHECKS.map((c) => ({ ...c, done: ok[c.id] }));
+  const checks = readinessChecks(guide).map((c) => ({ ...c, done: ok[c.id] }));
   return {
     checks,
     done: checks.filter((c) => c.done).length,
+    complete: checks.every((c) => c.done),
     missing: checks.filter((c) => !c.done).map((c) => c.label),
     counts,
   };

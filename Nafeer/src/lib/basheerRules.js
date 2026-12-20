@@ -6,7 +6,10 @@
 // disagree. Shown only while the authoring guide is on
 // (docs/authoring-guide.md); the only thing stored is an item's `chosen` list.
 
-import { checkpointIssues } from '@/lib/checkpoints';
+import { INLINE_TYPES, checkpointIssues } from '@/lib/checkpoints';
+import { readVerseMeta } from '@/lib/verse';
+import { arCount, NOUNS } from '@/lib/arCount';
+import { COGNITIVE_LEVELS, FEED_ITEM_TYPES, LEARNING_TYPES, QUESTION_SOURCES, QUESTION_TYPES } from '@/shared/constants';
 
 /**
  * The «ليه؟» lines (guideline §4 "Why line"), in Sudanese Arabic as the
@@ -31,6 +34,14 @@ export const WHY = {
   'feed.lessonId':           'حدد الدرس اللي الكرت ده بيتبع ليه، عشان يظهر للطالب في وقته.',
   'feed.contentAr':          'الكرت بيتقرا في ثواني. لو أطول من 320 حرف حيتقسم.',
 };
+
+/** Which part of the reference page (G5) a «ليه؟» line belongs to. */
+export function referenceAnchor(key) {
+  if (key.startsWith('concept.') || key.endsWith('.conceptIds')) return 'concepts';
+  if (key.startsWith('question.')) return 'questions';
+  if (key.startsWith('feed.')) return 'cards';
+  return 'frame';
+}
 
 /** The places a question can appear in Basheer (guideline §4.6), in the order the editor shows them. */
 export const SURFACES = [
@@ -197,4 +208,130 @@ export function suggestMinutes(blocks) {
     minutes += wordsIn(b.content) / WORDS_PER_MINUTE + (MINUTES_PER[b.type] || 0);
   }
   return Math.max(3, Math.ceil(minutes));
+}
+
+// ─── Readiness on Basheer's levels (G3) ──────────────────────────────────────
+// Guideline §3: S1 breaks import, S2 is written but never shown, S3 makes the
+// app dumber. S4 (the summary) is not read, so it is not asked for here.
+// A row names the place that fixes it: a tab and, where there is one, the
+// `data-sync-id` of the field. It never explains; the field's «ليه؟» does.
+
+const PART_ORDINALS = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'];
+
+/** Why Basheer won't ask checkpoint [q], in a couple of words; null when it will. */
+export function checkpointShort(q) {
+  if (!q) return 'بلا سؤال';
+  if (!checkpointIssues(q).length) return null;
+  if (!String(q.textAr ?? '').trim()) return 'بلا نص';
+  if (!INLINE_TYPES.includes(q.type)) return 'نوعها لا يُسأل هنا';
+  if (!q.sectionId) return 'بلا قسم';
+  return { MCQ: 'الخيارات ناقصة', TRUE_FALSE: 'بلا إجابة', ORDER: 'الترتيب ناقص', MATCH: 'الأزواج ناقصة', FILL_BLANK: 'كلمات الفراغ ناقصة' }[q.type];
+}
+
+/** The tag on a checkpoint or verse block Basheer won't ask or review; null when it is fine. */
+export function blockTag(block, questions, sectionId) {
+  const content = String(block?.content ?? '').trim();
+  if (!content) return null;   // still being written
+  if (block.type === 'QUESTION') {
+    const why = checkpointShort(questions.find((q) => q.id === content && q.isCheckpoint && q.sectionId === sectionId));
+    return why && `لن تُسأل: ${why}`;
+  }
+  if (block.type === 'VERSE' && !readVerseMeta(block.metadata).pieceId) return 'لن تُراجَع: بلا قطعة حفظ';
+  return null;
+}
+
+const outside = (value, list) => !!value && !Object.values(list).includes(value);
+const blank = (v) => !String(v ?? '').trim();
+
+/**
+ * What a lesson's gaps cost in Basheer, from what the editor's stores hold.
+ * @returns {{ broken: Row[], unseen: Row[], smarter: Row[] }}
+ *   Row: { id, label, tab, target, sectionId? }
+ */
+export function lessonLevels(lesson, { sections = [], blocks = [], questions = [], feedItems = [], concepts = [] }) {
+  const own = sections.filter((s) => s.lessonId === lesson.id)
+    .sort((a, b) => (a.partIndex ?? 0) - (b.partIndex ?? 0) || a.order - b.order);
+  const sectionIds = new Set(own.map((s) => s.id));
+  const ownBlocks = blocks.filter((b) => sectionIds.has(b.sectionId));
+  const asked = questions.filter((q) => q.lessonId === lesson.id);
+  const cards = feedItems.filter((f) => f.lessonId === lesson.id);
+  // A concept that was deleted no longer links anything.
+  const known = concepts.length ? new Set(concepts.map((c) => c.id)) : null;
+  const linked = (ids) => (ids || []).some((id) => !known || known.has(id));
+  const blockOf = (q) => ownBlocks.find((b) => b.type === 'QUESTION' && String(b.content ?? '').trim() === q.id);
+
+  const broken = [];
+  const breaks = (id, label, tab, target) => broken.push({ id: `broken:${id}`, label, tab, target });
+  own.forEach((s) => { if (outside(s.learningType, LEARNING_TYPES)) breaks(s.id, `غرض غير معروف في «${s.title}»`, 'body', s.id); });
+  asked.forEach((q) => {
+    if (outside(q.type, QUESTION_TYPES) || outside(q.cognitiveLevel, COGNITIVE_LEVELS) || outside(q.source, QUESTION_SOURCES)) {
+      breaks(q.id, 'سؤال فيه قيمة لا يعرفها التطبيق', 'questions', `question:${q.id}`);
+    }
+  });
+  cards.forEach((f) => { if (outside(f.type, FEED_ITEM_TYPES)) breaks(f.id, 'بطاقة بنوع لا يعرفه التطبيق', 'feed', `feed:${f.id}`); });
+
+  const unseen = [];
+  own.forEach((s) => {
+    if (!linked(s.conceptIds)) unseen.push({ id: `concept:${s.id}`, label: `قسم «${s.title || 'بلا عنوان'}» بلا مفهوم`, tab: 'body', target: `concept:${s.id}`, sectionId: s.id });
+  });
+  const loose = asked.filter((q) => !linked(q.conceptIds));
+  if (loose.length) {
+    // A practice question takes its concept on its row; go there first.
+    const first = loose.find((q) => !q.isCheckpoint) || loose[0];
+    unseen.push({
+      id: 'questions:concept', label: `${arCount(loose.length, NOUNS.question)} بلا مفهوم`,
+      ...(first.isCheckpoint
+        ? { tab: 'body', target: blockOf(first)?.id || first.id, sectionId: first.sectionId }
+        : { tab: 'questions', target: `question:${first.id}` }),
+    });
+  }
+  asked.filter((q) => q.isCheckpoint).forEach((q) => {
+    const why = checkpointShort(q);
+    if (why) unseen.push({ id: `checkpoint:${q.id}`, label: `نقطة تحقق لن تُسأل: ${why}`, tab: 'body', target: blockOf(q)?.id || q.id, sectionId: q.sectionId });
+  });
+  ownBlocks.forEach((b) => {
+    const content = String(b.content ?? '').trim();
+    // A block naming a question of this section was counted with that question.
+    const counted = b.type === 'QUESTION' && asked.some((q) => q.id === content && q.isCheckpoint && q.sectionId === b.sectionId);
+    const tag = counted ? null : blockTag(b, questions, b.sectionId);
+    if (tag) unseen.push({ id: `block:${b.id}`, label: b.type === 'VERSE' ? 'آية أو أبيات لن تُراجَع' : 'نقطة تحقق لن تُسأل', tab: 'body', target: b.id, sectionId: b.sectionId });
+  });
+  cards.filter((f) => !f.conceptId || (known && !known.has(f.conceptId))).forEach((f) => {
+    unseen.push({ id: `feed:${f.id}`, label: 'بطاقة تغذية بلا مفهوم', tab: 'feed', target: `feed:${f.id}` });
+  });
+
+  const smarter = [];
+  const add = (id, label, tab, target) => smarter.push({ id, label, tab, target });
+  const meta = lesson.metadata || {};
+  if (!blank(meta.hook) && blank(meta.hookAnswer)) add('hookAnswer', 'إجابة سؤال البداية', 'body', 'field:hookAnswer');
+  // The exam bridge: part n closes on the n-th ministry MCQ or true/false.
+  const parts = new Set(own.map((s) => s.partIndex ?? 0)).size;
+  const bridges = asked.filter((q) => !q.isCheckpoint && QUICK_TYPES.includes(q.type) && MINISTRY_SOURCES.includes(q.source)).length;
+  if (bridges < parts) {
+    const missing = parts - bridges;
+    add('bridge', parts === 1 ? 'سؤال وزارة في ختام الدرس'
+      : missing === 1 ? `سؤال وزارة للجزء ${PART_ORDINALS[bridges] || bridges + 1}`
+        : `أسئلة وزارة لـ ${missing} أجزاء`, 'questions', null);
+  }
+  if (blank(meta.hook)) add('hook', 'سؤال البداية', 'body', 'field:hook');
+  if (!(meta.orientation || []).length) add('orientation', '«ستتعلم في هذا الدرس»', 'body', 'field:orientation');
+  if (blank(meta.forwardPull)) add('forwardPull', 'جملة الخاتمة', 'body', 'field:forwardPull');
+  // One question left on defaults is normal; all of them means nobody looked.
+  const untouched = (q) => (q.difficulty || 1) === 1 && isSuggested(q, 'cognitiveLevel', 'question') && isSuggested(q, 'estimatedSeconds', 'question');
+  if (asked.length > 1 && asked.every(untouched)) add('defaults', 'كل الأسئلة على القيم المقترحة', 'questions', null);
+
+  return { broken, unseen, smarter };
+}
+
+// ─── Feed cards (G5) ─────────────────────────────────────────────────────────
+/** Past this many characters a card is split into pages. */
+export const CARD_CHARS = 320;
+
+/** «287 / 320», or the pages a longer card is split into. A card with markup is never split. */
+export function cardLength(text) {
+  const value = String(text ?? '');
+  const n = value.length;
+  if (n <= CARD_CHARS || /<[a-z]|\$|\*\*/i.test(value)) return { n, over: false, label: `${n} / ${CARD_CHARS}` };
+  const pages = Math.ceil(n / CARD_CHARS);
+  return { n, over: true, label: pages === 2 ? 'صفحتان' : `${pages} صفحات` };
 }

@@ -10,6 +10,9 @@
 // none (the owner viewing the editor) every lesson counts.
 import { SCAFFOLD_TITLE_RE } from '@/lib/lessonReadiness';
 
+// Readiness is out of five checks with the authoring guide on, six without.
+const total = (r) => r.checks?.length ?? 6;
+
 // A title the member (or the TOC import) gave, not the scaffold's «الدرس 3».
 const named = (title) => !!title?.trim() && !SCAFFOLD_TITLE_RE.test(title.trim());
 
@@ -19,19 +22,19 @@ export function pickNextStep(everything, recent, me) {
   if (returned) return { x: returned, kicker: 'أُعيد إليك', title: `عالج ملاحظات المراجِع في «${returned.lesson.title}»`, body: 'كل ملاحظة مثبّتة في مكانها داخل الدرس. بعد معالجتها كلها يمكنك إعادة الإرسال.', cta: 'افتح الملاحظات' };
 
   const byId = Object.fromEntries(all.map((x) => [x.lesson.id, x]));
-  const current = recent.map((r) => byId[r.id]).find((x) => x && x.r.done < 6 && x.lesson.atlasStatus === 'draft');
+  const current = recent.map((r) => byId[r.id]).find((x) => x && x.r.done < total(x.r) && x.lesson.atlasStatus === 'draft');
   if (current) return { x: current, kicker: 'تابع من حيث توقفت', title: `أكمل «${current.lesson.title}»`, body: `ينقصه: ${current.r.missing.join('، ')}.`, cta: 'تابع الدرس' };
 
-  const ready = all.find((x) => x.r.done === 6 && x.lesson.atlasStatus === 'draft');
-  if (ready) return { x: ready, kicker: 'جاهز', title: `أرسل «${ready.lesson.title}» للمراجعة`, body: 'الشروط الست مكتملة. المراجِع يقرأه ويعتمده أو يعيده بملاحظات.', cta: 'افتح وأرسل' };
+  const ready = all.find((x) => x.r.done === total(x.r) && x.lesson.atlasStatus === 'draft');
+  if (ready) return { x: ready, kicker: 'جاهز', title: `أرسل «${ready.lesson.title}» للمراجعة`, body: `${total(ready.r) === 6 ? 'الشروط الست' : 'الشروط الخمسة'} مكتملة. المراجِع يقرأه ويعتمده أو يعيده بملاحظات.`, cta: 'افتح وأرسل' };
 
   // Started but not in this browser's recent list (another device, or weeks
   // away): still the member's own work, ahead of anything new.
-  const started = all.find((x) => x.r.counts.sections > 0 && x.r.done < 6 && x.lesson.atlasStatus === 'draft');
+  const started = all.find((x) => x.r.counts.sections > 0 && x.r.done < total(x.r) && x.lesson.atlasStatus === 'draft');
   if (started) return { x: started, kicker: 'درسك ينتظرك', title: `أكمل «${started.lesson.title}»`, body: `ينقصه: ${started.r.missing.join('، ')}.`, cta: 'تابع الدرس' };
 
   const fresh = all.find((x) => x.r.counts.sections === 0 && x.lesson.atlasStatus === 'draft');
-  if (fresh) return { x: fresh, kicker: 'ابدأ', title: named(fresh.lesson.title) ? `ابدأ «${fresh.lesson.title.trim()}»` : `ابدأ الدرس ${fresh.n} من الوحدة ${fresh.unitN}`, body: `${fresh.lesson.estimatedMinutes || 15} دقيقة تقريباً للطالب. ${named(fresh.lesson.title) ? 'اكتب ملخصاً' : 'اكتب عنواناً حقيقياً وملخصاً'}، ثم أضف قسمك الأول.`, cta: 'افتح الدرس' };
+  if (fresh) return { x: fresh, kicker: 'ابدأ', title: named(fresh.lesson.title) ? `ابدأ «${fresh.lesson.title.trim()}»` : `ابدأ الدرس ${fresh.n} من الوحدة ${fresh.unitN}`, body: `${fresh.lesson.estimatedMinutes || 15} دقيقة تقريباً للطالب. ${total(fresh.r) === 6 ? `${named(fresh.lesson.title) ? 'اكتب ملخصاً' : 'اكتب عنواناً حقيقياً وملخصاً'}، ثم ` : named(fresh.lesson.title) ? '' : 'اكتب عنواناً حقيقياً، ثم '}أضف قسمك الأول.`, cta: 'افتح الدرس' };
 
   const open = me && everything.find((x) => x.lesson.unclaimed && x.lesson.atlasStatus === 'draft');
   if (open) return { x: open, kicker: 'تولَّ درساً', title: named(open.lesson.title) ? `«${open.lesson.title.trim()}» لم يتولّه أحد` : `الدرس ${open.n} من الوحدة ${open.unitN} لم يتولّه أحد`, body: 'افتحه وتولَّه ليصير في عهدتك: تكتبه وحدك، ويُنسب إليك.', cta: 'افتح الدرس' };

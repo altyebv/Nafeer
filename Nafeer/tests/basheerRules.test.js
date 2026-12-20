@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   WHY, SURFACES, choose, feedSwitchable, firstFix, isSuggested, questionSurfaces, questionValue,
-  suggestCognitive, suggestMinutes, suggestSeconds, withSuggestions,
+  suggestCognitive, suggestMinutes, suggestSeconds, withSuggestions, blockTag, cardLength, lessonLevels,
 } from '@/lib/basheerRules';
 
 // A practice MCQ that reaches every place a practice question can.
@@ -130,5 +130,62 @@ describe('suggested values (G2)', () => {
       { type: 'TEXT', content: `<p>${words(400)}</p>` },
       { type: 'IMAGE', content: null }, { type: 'QUESTION', content: null },
     ])).toBe(6);
+  });
+});
+
+describe('readiness on Basheer’s levels (G3)', () => {
+  const lesson = { id: 'l1', title: 'الدرس', metadata: { hook: 'كيف؟', orientation: ['أ'], forwardPull: 'ب' } };
+  const sections = [
+    { id: 's1', lessonId: 'l1', title: 'الفكرة', order: 1, partIndex: 0, conceptIds: ['c1'] },
+    { id: 's2', lessonId: 'l1', title: 'تطبيق', order: 2, partIndex: 1, conceptIds: [] },
+  ];
+  const concepts = [{ id: 'c1' }];
+  const rows = (list) => list.map((r) => r.id);
+
+  test('unseen: a section, a question and a card with no concept', () => {
+    const { unseen, broken } = lessonLevels(lesson, {
+      sections, concepts, questions: [mcq({ conceptIds: ['gone'] })],
+      feedItems: [{ id: 'f1', lessonId: 'l1', type: 'DEFINITION' }],
+    });
+    expect(rows(unseen)).toEqual(['concept:s2', 'questions:concept', 'feed:f1']);
+    expect(broken).toEqual([]);
+  });
+
+  test('unseen: a checkpoint the app cannot ask is one row, at its block', () => {
+    const q = mcq({ id: 'cp', isCheckpoint: true, sectionId: 's1', type: 'FILL_BLANK', options: ['كلمة'], correctAnswer: 'كلمة' });
+    const { unseen } = lessonLevels(lesson, {
+      sections: [sections[0]], concepts, questions: [q], blocks: [{ id: 'b1', sectionId: 's1', type: 'QUESTION', content: 'cp' }],
+    });
+    expect(unseen).toHaveLength(1);
+    expect(unseen[0]).toMatchObject({ label: 'نقطة تحقق لن تُسأل: كلمات الفراغ ناقصة', target: 'b1', sectionId: 's1' });
+  });
+
+  test('smarter: the hook’s answer and a ministry question per part', () => {
+    const bridge = mcq({ source: 'MINISTRY_FINAL' });
+    const { smarter } = lessonLevels(lesson, { sections, concepts, questions: [bridge] });
+    expect(rows(smarter)).toEqual(['hookAnswer', 'bridge']);
+    expect(smarter[1].label).toBe('سؤال وزارة للجزء الثاني');
+  });
+
+  test('smarter: every question left on suggested values, but not just one', () => {
+    const plain = (id) => mcq({ id, chosen: [] });
+    const has = (questions) => rows(lessonLevels(lesson, { sections: [], questions }).smarter).includes('defaults');
+    expect(has([plain('a')])).toBe(false);
+    expect(has([plain('a'), plain('b')])).toBe(true);
+    expect(has([plain('a'), { ...plain('b'), difficulty: 3 }])).toBe(false);
+  });
+
+  test('block tags: only on what will not be asked or reviewed', () => {
+    const q = mcq({ id: 'cp', isCheckpoint: true, sectionId: 's1' });
+    expect(blockTag({ type: 'QUESTION', content: 'cp' }, [q], 's1')).toBeNull();
+    expect(blockTag({ type: 'QUESTION', content: 'gone' }, [q], 's1')).toBe('لن تُسأل: بلا سؤال');
+    expect(blockTag({ type: 'VERSE', content: 'بيت' }, [], 's1')).toBe('لن تُراجَع: بلا قطعة حفظ');
+    expect(blockTag({ type: 'VERSE', content: 'بيت', metadata: JSON.stringify({ pieceId: 'p' }) }, [], 's1')).toBeNull();
+  });
+
+  test('a card past 320 characters is split, unless it has markup', () => {
+    expect(cardLength('أ'.repeat(287)).label).toBe('287 / 320');
+    expect(cardLength('أ'.repeat(321)).label).toBe('صفحتان');
+    expect(cardLength(`**${'أ'.repeat(400)}**`).over).toBe(false);
   });
 });
