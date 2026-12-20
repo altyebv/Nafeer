@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  checkpointForSave, checkpointIssues, optionList, sectionWithRecall, unplacedCheckpoints,
+  INLINE_TYPES, checkpointForSave, checkpointIssues, matchPairs, optionList, sectionWithRecall, unplacedCheckpoints,
 } from '@/lib/checkpoints';
 import { blockContentForApp, blockGoesToApp, blockTypeForApp, blockTypeFromApp } from '@/lib/appExport';
 
@@ -47,6 +47,30 @@ describe('checkpointIssues', () => {
     expect(checkpointIssues({ ...ok, type: 'MCQ', options: '["أ","ب"]', correctAnswer: 'أ' })).toEqual([]);
     expect(checkpointIssues({ ...ok, type: 'TRUE_FALSE', correctAnswer: 'false' })).toEqual([]);
     expect(checkpointIssues({ ...ok, type: 'ORDER', options: ['1', '2'] })).toEqual([]);
+    expect(checkpointIssues({ ...ok, type: 'MATCH', options: [{ right: 'أ', left: '1' }, { right: 'ب', left: '2' }] })).toEqual([]);
+    expect(checkpointIssues({ ...ok, type: 'MATCH', options: '[{"right":"أ","left":"1"},{"right":"ب","left":"2"}]' })).toEqual([]);
+    expect(checkpointIssues({ ...ok, type: 'FILL_BLANK', options: ['نيل', 'فرات'], correctAnswer: 'نيل' })).toEqual([]);
+  });
+
+  test('the five types Basheer asks inline (INLINE_QUESTION_TYPES in ReaderQuestion.kt)', () => {
+    expect([...INLINE_TYPES].sort()).toEqual(['FILL_BLANK', 'MATCH', 'MCQ', 'ORDER', 'TRUE_FALSE']);
+  });
+
+  test('MATCH: every row whole, two at least, no term twice', () => {
+    const pair = (right, left) => ({ right, left });
+    expect(checkpointIssues({ ...ok, type: 'MATCH', options: [pair('أ', '1')] })).toHaveLength(1);
+    expect(checkpointIssues({ ...ok, type: 'MATCH', options: [pair('أ', '1'), pair('ب', ' ')] })).toEqual(['أكمل كل زوج: لكل طرف ما يقابله']);
+    expect(checkpointIssues({ ...ok, type: 'MATCH', options: [pair('أ', '1'), pair('أ', '2')] })).toHaveLength(1);
+    expect(checkpointIssues({ ...ok, type: 'MATCH', options: null })).toHaveLength(1);
+    // Rows with nothing written are not rows.
+    expect(checkpointIssues({ ...ok, type: 'MATCH', options: [pair('أ', '1'), pair('', ''), pair('ب', '2')] })).toEqual([]);
+  });
+
+  test('FILL_BLANK: the word, and a bank that holds it', () => {
+    expect(checkpointIssues({ ...ok, type: 'FILL_BLANK', options: [], correctAnswer: ' ' })).toEqual(['اكتب الكلمة التي تملأ الفراغ']);
+    // No wrong words: the app cannot check it, and leaves it out of the lesson.
+    expect(checkpointIssues({ ...ok, type: 'FILL_BLANK', options: [], correctAnswer: 'نيل' })).toHaveLength(1);
+    expect(checkpointIssues({ ...ok, type: 'FILL_BLANK', options: ['فرات', 'دجلة'], correctAnswer: 'نيل' })).toHaveLength(1);
   });
 
   test('what is missing', () => {
@@ -58,7 +82,7 @@ describe('checkpointIssues', () => {
   });
 
   test('a type the app does not ask in a lesson', () => {
-    expect(checkpointIssues({ ...ok, type: 'FILL_BLANK', correctAnswer: 'x' })).toHaveLength(1);
+    expect(checkpointIssues({ ...ok, type: 'SHORT_ANSWER', correctAnswer: 'x' })).toHaveLength(1);
   });
 });
 
@@ -84,6 +108,29 @@ describe('checkpointForSave', () => {
 
   test('TRUE_FALSE has no options', () => {
     expect(checkpointForSave({ type: 'TRUE_FALSE', correctAnswer: 'true', options: ['x'] })).toMatchObject({ options: null, correctAnswer: 'true' });
+  });
+
+  test('MATCH: the rows as the app reads them, empty ones dropped, a half one kept to be named', () => {
+    const saved = checkpointForSave({
+      type: 'MATCH', options: [{ right: ' أ ', left: '1' }, { right: '', left: '' }, { right: 'ب', left: '' }], optionNotes: ['x'],
+    });
+    expect(saved).toMatchObject({
+      options: [{ right: 'أ', left: '1' }, { right: 'ب', left: '' }], correctAnswer: 'MATCH_PAIRS', optionNotes: [],
+    });
+    expect(checkpointIssues({ ...saved, textAr: 'س', sectionId: 's1' })).toHaveLength(1);
+  });
+
+  test('FILL_BLANK: the bank holds the right word once, blanks and repeats dropped', () => {
+    const saved = checkpointForSave({ type: 'FILL_BLANK', correctAnswer: ' نيل ', options: ['نيل', 'فرات', '', 'فرات'] });
+    expect(saved.correctAnswer).toBe('نيل');
+    expect([...saved.options].sort()).toEqual(['فرات', 'نيل']);
+    expect(checkpointIssues({ ...saved, textAr: 'أطول نهر ____', sectionId: 's1' })).toEqual([]);
+    expect(checkpointForSave({ type: 'FILL_BLANK', correctAnswer: 'نيل', options: [] }).options).toEqual([]);
+  });
+
+  test('matchPairs reads arrays and JSON, and skips what is not a row', () => {
+    expect(matchPairs('[{"right":"أ","left":"1"}]')).toEqual([{ right: 'أ', left: '1' }]);
+    expect(matchPairs(['x', null, { right: 'أ' }])).toEqual([{ right: 'أ', left: '' }]);
   });
 
   test('optionList reads arrays, JSON strings and nothing', () => {
