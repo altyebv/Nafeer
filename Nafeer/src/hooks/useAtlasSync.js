@@ -122,6 +122,7 @@ export function useAtlasSync() {
               title:            l.title,
               order:            l.order,
               estimatedMinutes: l.estimatedMinutes  || 15,
+              chosen:           l.chosen,
               summary:          l.summary           || null,
               metadata:         l.metadata          || null,
               parentLesson:     l.parentLesson       || null,
@@ -206,6 +207,7 @@ export function useAtlasSync() {
               sourceDetails:    q.sourceDetails    || null,
               sourceYear:       q.sourceYear       || null,
               feedEligible:     q.feedEligible     || false,
+              chosen:           q.chosen,
               unitId:           q.unitContentId    || null,
               lessonId:         q.lessonContentId  || null,
               sectionId:        q.sectionContentId || null,
@@ -562,7 +564,7 @@ const syncLesson = useCallback(async (lessonId, subjectId) => {
         sourceYear: question.sourceYear || null, feedEligible: question.feedEligible || false,
         unitContentId: question.unitId || null, lessonContentId: question.lessonId || null,
         sectionContentId: question.sectionId || null, isCheckpoint: question.isCheckpoint || false,
-        conceptIds: question.conceptIds || [],
+        conceptIds: question.conceptIds || [], chosen: question.chosen,
         markers: question.markers || [], markerMode: question.markerMode || null, image: question.image || null,
       };
       const res = await fetch(`/api/content/questions/${questionId}`, {
