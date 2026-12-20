@@ -40,6 +40,7 @@ import {
   Trash2,
   Image as ImageIcon,
   Lightbulb,
+  MessageSquareText,
   Pencil,
   Sparkles,
   X,
@@ -78,7 +79,7 @@ function DragHandle({ dragHandleProps, className = '' }) {
 
 // ─── BlockPreview ─────────────────────────────────────────────────────────────
 // Pure render — no wrappers, no borders. Looks exactly like the lesson.
-function BlockPreview({ block }) {
+export function BlockPreview({ block }) {
   const b = { ...block, ...(block.metadata || {}) };
 
   switch (block.type) {
@@ -214,13 +215,14 @@ function BlockPreview({ block }) {
 // Appears on hover or keyboard focus; stays on touch screens, which have no
 // hover (DS2 step 4, EdBlockMenu board). Move, copy and delete in words-backed
 // icons, with the block's type named first.
-function BlockToolbar({ config, dragHandleProps, onEdit, canMoveUp, canMoveDown, onMove, onDuplicate, onDelete, concept }) {
+function BlockToolbar({ config, dragHandleProps, onEdit, canMoveUp, canMoveDown, onMove, onDuplicate, onDelete, concept, onAssist }) {
   const btn = 'w-7 h-7 inline-flex items-center justify-center rounded-control text-fg-muted hover:text-fg hover:bg-hover disabled:opacity-30 disabled:cursor-not-allowed touch-target';
   return (
     <div className="absolute top-1 left-1 z-10 flex items-center gap-0.5 p-0.5 rounded-control bg-overlay border border-line shadow-overlay opacity-0 group-hover/block:opacity-100 group-focus-within/block:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
       <DragHandle dragHandleProps={dragHandleProps} />
       <span className="px-1.5 t-caption text-fg-subtle whitespace-nowrap">{config.label}</span>
       {concept && <span className="px-1.5 t-caption text-fg-accent whitespace-nowrap inline-flex items-center gap-1"><Lightbulb size={11} strokeWidth={1.8} />{concept.titleAr}</span>}
+      {onAssist && <button type="button" onClick={onAssist} className={btn} aria-label="أعد كتابته مع مساعدك" title="أعد كتابته مع مساعدك"><MessageSquareText size={13} /></button>}
       {onEdit && <button type="button" onClick={onEdit} className={btn} aria-label="تعديل" title="تعديل"><Pencil size={13} /></button>}
       {onMove && <button type="button" onClick={() => onMove(-1)} disabled={!canMoveUp} className={btn} aria-label="انقل لأعلى" title="انقل لأعلى"><ArrowUp size={13} /></button>}
       {onMove && <button type="button" onClick={() => onMove(1)} disabled={!canMoveDown} className={btn} aria-label="انقل لأسفل" title="انقل لأسفل"><ArrowDown size={13} /></button>}
@@ -231,7 +233,7 @@ function BlockToolbar({ config, dragHandleProps, onEdit, canMoveUp, canMoveDown,
 }
 
 // `overlay`: the copy drawn under the pointer while dragging; always a preview.
-export default function BlockEditor({ block, subjectId, dragHandleProps, lessonId, unitId, sectionId, canMoveUp, canMoveDown, onMove, onDuplicate, overlay = false }) {
+export default function BlockEditor({ block, subjectId, dragHandleProps, lessonId, unitId, sectionId, canMoveUp, canMoveDown, onMove, onDuplicate, onAssist, overlay = false }) {
   const { concepts, updateBlock } = useDataStore(
     useShallow((s) => ({ concepts: s.concepts, updateBlock: s.updateBlock })),
   );
@@ -280,7 +282,7 @@ export default function BlockEditor({ block, subjectId, dragHandleProps, lessonI
     return (
       <div className="relative group/block">
 
-        <BlockToolbar config={config} dragHandleProps={dragHandleProps} concept={linkedConcept}
+        <BlockToolbar config={config} dragHandleProps={dragHandleProps} concept={linkedConcept} onAssist={onAssist}
           onEdit={isDivider ? null : openEdit} canMoveUp={canMoveUp} canMoveDown={canMoveDown}
           onMove={onMove} onDuplicate={onDuplicate} onDelete={handleDelete} />
 

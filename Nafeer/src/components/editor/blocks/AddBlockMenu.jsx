@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlignLeft, BookOpen, CircleHelp, Feather, Heading2, Image, List, Minus, PenLine, Quote, Search, Sigma, SlidersHorizontal, Sparkles, Table2, Zap,
+  AlignLeft, BookOpen, CircleHelp, Feather, Heading2, Image, List, MessageSquareText, Minus, PenLine, Quote, Search, Sigma, SlidersHorizontal, Sparkles, Table2, Zap,
 } from 'lucide-react';
 import { BLOCK_TYPE_CONFIG } from '@/shared/constants';
 import { cx } from '@/components/ui';
@@ -13,6 +13,9 @@ import { cx } from '@/components/ui';
 // block (SectionEditor), in which case the choice replaces that empty block.
 //
 //   ↑ ↓ move · Enter adds · Esc closes · typing filters
+
+// «مع مساعدك», pinned first when the section offers it.
+const ASSIST = { name: 'مساعدك', items: [{ type: 'ASSISTANT', hint: 'صِفه، ويكتبه', words: 'مع مساعدك مساعد' }] };
 
 const GROUPS = [
   { name: 'نص', items: [
@@ -45,12 +48,12 @@ const GROUPS = [
 const ICONS = {
   TEXT: AlignLeft, HEADING: Heading2, LIST: List, QUOTE: Quote, EXAMPLE: PenLine, HIGHLIGHT_BOX: BookOpen,
   TIP: Sparkles, FORMULA: Sigma, TABLE: Table2, IMAGE: Image, GIF: Zap, QUESTION: CircleHelp, DIVIDER: Minus, WIDGET: SlidersHorizontal,
-  VERSE: Feather,
+  VERSE: Feather, ASSISTANT: MessageSquareText,
 };
 
-const label = (type) => BLOCK_TYPE_CONFIG[type]?.label || type;
+const label = (type) => (type === 'ASSISTANT' ? 'مع مساعدك' : BLOCK_TYPE_CONFIG[type]?.label || type);
 
-export default function AddBlockMenu({ onSelect, onClose, title = 'إضافة عنصر' }) {
+export default function AddBlockMenu({ onSelect, onClose, title = 'إضافة عنصر', assistant = false }) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const inputRef = useRef(null);
@@ -58,10 +61,10 @@ export default function AddBlockMenu({ onSelect, onClose, title = 'إضافة ع
 
   const groups = useMemo(() => {
     const q = query.trim();
-    return GROUPS
+    return (assistant ? [ASSIST, ...GROUPS] : GROUPS)
       .map((g) => ({ ...g, items: g.items.filter((it) => !q || `${label(it.type)} ${it.hint} ${it.words}`.includes(q)) }))
       .filter((g) => g.items.length);
-  }, [query]);
+  }, [query, assistant]);
   const flat = groups.flatMap((g) => g.items);
 
   useEffect(() => { inputRef.current?.focus(); }, []);

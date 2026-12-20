@@ -11,6 +11,7 @@ import { SUBJECTS_BY_ID, TRACK_CONFIG } from '@/shared/curriculum';
 import { Button, ConfirmButton, EmptyState, Field, IconButton, Input, Select, Textarea, cx } from '@/components/ui';
 import Drawer from '@/components/ui/Drawer';
 import StatusBadge from '@/components/editor/shared/StatusBadge';
+import { useGuide } from '@/components/editor/guide/useGuide';
 import { Lightbulb, Search, Send, X } from 'lucide-react';
 import { NOUNS, arCount } from '@/lib/arCount';
 
@@ -247,10 +248,47 @@ function ConceptDetail({
   onSave, onClose, onDelete, onAddTag, onSubmitForReview, inline,
 }) {
   const [newTag, setNewTag] = useState('');
+  const guide = useGuide();
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const toggleTag = (id) => setForm((f) => ({ ...f, tagIds: f.tagIds.includes(id) ? f.tagIds.filter((t) => t !== id) : [...f.tagIds, id] }));
   const usage = concept?.usage;
   const lessonNames = (usage?.lessonIds || []).map((id) => [id, lessonTitle[id]]).filter(([, t]) => t);
+
+  const levelField = (
+    <Field label="المستوى">
+      <Select value={form.difficulty} onChange={(e) => setForm((f) => ({ ...f, difficulty: Number(e.target.value) }))}>
+        {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>مستوى {n}</option>)}
+      </Select>
+    </Field>
+  );
+  const shortField = (
+    <Field label="تعريف مختصر" hint={guide.on ? 'يُملأ به وجه البطاقة الجديدة' : 'جملة واحدة · تظهر في بطاقات التغذية'}>
+      <Input value={form.shortDefinition} onChange={set('shortDefinition')} placeholder="جملة واحدة تلخّص المفهوم…" />
+    </Field>
+  );
+  const tagsField = (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="t-label text-fg-muted mb-1.5">الوسوم</legend>
+      {tags.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {tags.map((t) => {
+            const on = form.tagIds.includes(t.id);
+            return (
+              <button key={t.id} type="button" aria-pressed={on} onClick={() => toggleTag(t.id)}
+                className={cx('h-7 px-2.5 rounded-chip border t-caption transition-colors',
+                  on ? 'bg-accent-wash border-line-accent text-fg-accent' : 'border-line-strong text-fg-muted hover:bg-hover')}>
+                {t.nameAr}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (newTag.trim()) { onAddTag(newTag.trim()); setNewTag(''); } }}>
+        <Input value={newTag} onChange={(e) => setNewTag(e.target.value)} placeholder="وسم جديد…" aria-label="وسم جديد" className="flex-1" />
+        <Button type="submit" variant="secondary" disabled={!newTag.trim()}>+ وسم</Button>
+      </form>
+    </fieldset>
+  );
 
   return (
     <aside aria-labelledby="concept-detail-title"
@@ -287,7 +325,7 @@ function ConceptDetail({
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="العنوان" required>
+          <Field label="العنوان" required why={guide.explain('concept.titleAr')}>
             <Input value={form.titleAr} onChange={set('titleAr')} placeholder="مثال: الصورة الجوية" autoFocus={!concept} />
           </Field>
           <Field label="بالإنجليزية">
@@ -298,46 +336,29 @@ function ConceptDetail({
               {Object.keys(CONCEPT_TYPES).map((k) => <option key={k} value={k}>{CONCEPT_TYPE_CONFIG[k].label}</option>)}
             </Select>
           </Field>
-          <Field label="المستوى">
-            <Select value={form.difficulty} onChange={(e) => setForm((f) => ({ ...f, difficulty: Number(e.target.value) }))}>
-              {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>مستوى {n}</option>)}
-            </Select>
-          </Field>
+          {!guide.on && levelField}
         </div>
 
         <Field label="التعريف الكامل">
           <Textarea value={form.definition} onChange={set('definition')} rows={4} placeholder="التعريف أو الشرح كما يقرؤه الطالب…" />
         </Field>
-        <Field label="تعريف مختصر" hint="جملة واحدة · تظهر في بطاقات التغذية">
-          <Input value={form.shortDefinition} onChange={set('shortDefinition')} placeholder="جملة واحدة تلخّص المفهوم…" />
-        </Field>
+        {!guide.on && shortField}
         {(form.type === 'FORMULA' || form.type === 'LAW') && (
           <Field label="الصيغة">
             <Input value={form.formula} onChange={set('formula')} placeholder="F = ma" dir="ltr" className="font-mono" />
           </Field>
         )}
 
-        <fieldset className="flex flex-col gap-2">
-          <legend className="t-label text-fg-muted mb-1.5">الوسوم</legend>
-          {tags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {tags.map((t) => {
-                const on = form.tagIds.includes(t.id);
-                return (
-                  <button key={t.id} type="button" aria-pressed={on} onClick={() => toggleTag(t.id)}
-                    className={cx('h-7 px-2.5 rounded-chip border t-caption transition-colors',
-                      on ? 'bg-accent-wash border-line-accent text-fg-accent' : 'border-line-strong text-fg-muted hover:bg-hover')}>
-                    {t.nameAr}
-                  </button>
-                );
-              })}
+        {!guide.on ? tagsField : (
+          <details className="rounded-control border border-line">
+            <summary className="cursor-pointer select-none px-3 py-2.5 t-label text-fg-muted">متقدم · لا يستعمله بشير حالياً</summary>
+            <div className="flex flex-col gap-3 px-3 pb-3">
+              {levelField}
+              {shortField}
+              {tagsField}
             </div>
-          )}
-          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (newTag.trim()) { onAddTag(newTag.trim()); setNewTag(''); } }}>
-            <Input value={newTag} onChange={(e) => setNewTag(e.target.value)} placeholder="وسم جديد…" aria-label="وسم جديد" className="flex-1" />
-            <Button type="submit" variant="secondary" disabled={!newTag.trim()}>+ وسم</Button>
-          </form>
-        </fieldset>
+          </details>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-t border-line mt-auto">

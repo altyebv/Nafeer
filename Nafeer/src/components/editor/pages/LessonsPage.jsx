@@ -6,6 +6,7 @@ import { useDataStore } from '@/store/dataStore';
 import { useShallow } from 'zustand/react/shallow';
 import { SUBJECTS_BY_ID, TRACK_CONFIG } from '@/shared/curriculum';
 import { lessonReadiness, isAutoTitle, recentLessons } from '@/lib/lessonReadiness';
+import { useGuide } from '@/components/editor/guide/useGuide';
 import { formatRelative } from '@/lib/format';
 import { lessonHref } from '@/components/editor/layout/nav';
 import { EmptyState, Input, cx } from '@/components/ui';
@@ -45,10 +46,11 @@ export default function LessonsPage({ contributor = null }) {
   const unitPos = useMemo(() => Object.fromEntries(sortedUnits.map((u, i) => [u.id, i + 1])), [sortedUnits]);
   const ordered = useMemo(() => sortedUnits.flatMap((u) => lessons.filter((l) => l.unitId === u.id).sort((a, b) => a.order - b.order)), [sortedUnits, lessons]);
 
+  const { on: guide } = useGuide();
   const info = useMemo(() => {
     const stores = { sections, blocks, questions, feedItems };
-    return Object.fromEntries(ordered.map((l) => [l.id, lessonReadiness(l, stores)]));
-  }, [ordered, sections, blocks, questions, feedItems]);
+    return Object.fromEntries(ordered.map((l) => [l.id, lessonReadiness(l, stores, { guide })]));
+  }, [ordered, sections, blocks, questions, feedItems, guide]);
 
   // One predicate per filter, used for both the list and the counts.
   const is = (id, l) => {
@@ -73,7 +75,7 @@ export default function LessonsPage({ contributor = null }) {
 
   const catalog = SUBJECTS_BY_ID[subject.id];
   const track = catalog ? TRACK_CONFIG[catalog.track] : null;
-  const ready = ordered.filter((l) => info[l.id].done === 6).length;
+  const ready = ordered.filter((l) => info[l.id].complete).length;
   const started = ordered.filter((l) => l.started || info[l.id].counts.sections > 0).length;
   const working = Math.max(0, started - ready);
   const pct = (n) => (ordered.length ? (n / ordered.length) * 100 : 0);

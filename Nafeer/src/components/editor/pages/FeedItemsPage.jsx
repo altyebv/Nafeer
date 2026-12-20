@@ -15,6 +15,8 @@ import { Button, ConfirmButton, EmptyState, Field, IconButton, Input, Segmented,
 import Drawer from '@/components/ui/Drawer';
 import StatusBadge from '@/components/editor/shared/StatusBadge';
 import MediaPicker from '@/components/editor/media/MediaPicker';
+import CardCounter from '@/components/editor/guide/CardCounter';
+import { useGuide } from '@/components/editor/guide/useGuide';
 import { ImageIcon, Send, Smartphone, X } from 'lucide-react';
 import { NOUNS, arCount } from '@/lib/arCount';
 
@@ -342,6 +344,16 @@ function FeedCard({ item, concept, selected, onOpen }) {
   );
 }
 
+// A textarea with its length in the corner; Field's id and aria reach the textarea.
+function CountedTextarea({ value, className, ...rest }) {
+  return (
+    <div className="relative">
+      <Textarea rows={3} value={value} className={cx('pb-7', className)} {...rest} />
+      <CardCounter text={value} />
+    </div>
+  );
+}
+
 // ─── Editor: beside the list ──────────────────────────────────────────────────
 function CardEditor({
   card, form, setForm, concepts, units, lessonsOf, lessonById, questions, subjectId,
@@ -351,6 +363,9 @@ function CardEditor({
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const quiz = form.type === 'MINI_QUIZ';
   const flash = form.type === 'FLASH_CARD';
+  const guide = useGuide();
+  const concept = concepts.find((c) => c.id === form.conceptId);
+  const lesson = lessonById[form.lessonId];
   const canSave = !!form.conceptId && !!form.contentAr.trim() && (!flash || !!form.back?.trim()) && dirty;
 
   return (
@@ -389,7 +404,7 @@ function CardEditor({
         </fieldset>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="الدرس">
+          <Field label="الدرس" why={guide.explain('feed.lessonId')}>
             <Select value={form.lessonId} onChange={(e) => {
               const l = lessonById[e.target.value];
               setForm((f) => ({ ...f, lessonId: e.target.value, unitId: l?.unitId || '' }));
@@ -410,9 +425,20 @@ function CardEditor({
           </Field>
         </div>
 
-        <Field label={quiz ? 'السؤال' : 'الوجه'} required>
-          <Textarea value={form.contentAr} onChange={set('contentAr')} rows={3}
-            placeholder={quiz ? 'اكتب السؤال كما يراه الطالب…' : flash ? 'ما يراه الطالب أولاً…' : 'ما يظهر للطالب على البطاقة…'} />
+        {guide.on && (
+          <p className="t-caption text-fg-muted -mb-2">
+            <span className={concept ? 'text-success' : 'text-warn'}>◆ {concept?.titleAr || 'بلا مفهوم'}</span>
+            {' · '}{lesson ? `من درس «${lesson.title}»` : <span className="text-warn">بلا درس</span>}
+          </p>
+        )}
+        <Field label={quiz ? 'السؤال' : 'الوجه'} required why={guide.explain('feed.contentAr')}>
+          {guide.on ? (
+            <CountedTextarea value={form.contentAr} onChange={set('contentAr')}
+              placeholder={quiz ? 'اكتب السؤال كما يراه الطالب…' : flash ? 'ما يراه الطالب أولاً…' : 'ما يظهر للطالب على البطاقة…'} />
+          ) : (
+            <Textarea value={form.contentAr} onChange={set('contentAr')} rows={3}
+              placeholder={quiz ? 'اكتب السؤال كما يراه الطالب…' : flash ? 'ما يراه الطالب أولاً…' : 'ما يظهر للطالب على البطاقة…'} />
+          )}
         </Field>
 
         {flash && (

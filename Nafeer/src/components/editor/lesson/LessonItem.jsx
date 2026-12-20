@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { VARIATION_CONFIG } from '@/components/editor/lesson/LinkVariationModal';
 import { lessonHref } from '@/components/editor/layout/nav';
 import { lessonReadiness, isAutoTitle } from '@/lib/lessonReadiness';
+import { useGuide } from '@/components/editor/guide/useGuide';
 import { Badge, Button, Menu, cx } from '@/components/ui';
 import { BOARD_BY_ID, canHandBack, lessonState } from '@/lib/board';
 
@@ -28,7 +29,8 @@ export default function LessonItem({ lesson, index, onAddVariation, isVariation,
   const inputRef = useRef(null);
   useEffect(() => { if (editingTitle) inputRef.current?.focus(); }, [editingTitle]);
 
-  const r = lessonReadiness(lesson, { sections, blocks, questions, feedItems });
+  const { on: guide } = useGuide();
+  const r = lessonReadiness(lesson, { sections, blocks, questions, feedItems }, { guide });
   const varCfg = lesson.variationType ? VARIATION_CONFIG[lesson.variationType] : null;
   const { me, name } = useContext(ViewerContext);
   const state = BOARD_BY_ID[lessonState(lesson, r.counts.sections > 0)];
@@ -104,9 +106,9 @@ export default function LessonItem({ lesson, index, onAddVariation, isVariation,
         <span className="t-caption text-fg-subtle truncate"
           title={r.checks.map((c) => `${c.done ? '✓' : '·'} ${c.label}`).join('\n')}>
           {unitLabel ? `${unitLabel} · ` : ''}
-          {unloaded ? 'فيه كتابة' : r.done === 6 ? <span className="text-success">مكتمل</span>
+          {unloaded ? 'فيه كتابة' : r.complete ? <span className="text-success">مكتمل</span>
             : r.counts.sections === 0 ? 'فارغ' : <>ينقصه: {r.missing.join('، ')}</>}
-          {!unloaded && <> · <span dir="ltr" className="tabular-nums">{r.done}/6</span></>}
+          {!unloaded && <> · <span dir="ltr" className="tabular-nums">{r.done}/{r.checks.length}</span></>}
           {' · '}{lesson.estimatedMinutes || 15} دقيقة
         </span>
         {problem && <span role="alert" className="t-caption text-danger">{problem}</span>}

@@ -1,5 +1,5 @@
 'use client';
-import { Children, useState, useEffect } from 'react';
+import { Children, useState, useEffect, useCallback } from 'react';
 import { useDataStore }    from '@/store/dataStore';
 import { openNotes }       from '@/lib/waiting';
 import { noteState, awaitsOwner } from '@/lib/review';
@@ -45,6 +45,12 @@ import PushNudge from '@/components/editor/layout/PushNudge';
 import { useAutosave } from '@/hooks/useAutosave';
 import { useSuggestedMinutes } from '@/components/editor/guide/useSuggestedMinutes';
 import { useGuide } from '@/components/editor/guide/useGuide';
+import FollowYourLesson, { useFirstWalkthrough } from '@/components/editor/guide/FollowYourLesson';
+import { lessonLevels } from '@/lib/basheerRules';
+import AssistantButton from '@/components/editor/assistant/AssistantButton';
+import AssistantPanel from '@/components/editor/assistant/AssistantPanel';
+import { SectionGhost } from '@/components/editor/assistant/Drafts';
+import { useAddDrafts, useDrafts, useReplyPaste } from '@/components/editor/assistant/useAssistant';
 import { useOnline } from '@/hooks/useOnline';
 import UndoToast from '@/components/editor/shared/UndoToast';
 import EditorPage from '@/components/editor/layout/EditorPage';
@@ -89,14 +95,15 @@ export default function LessonEditorPage({
 }) {
   const router = useRouter();
   const {
-    units, lessons, sections, blocks, questions, feedItems,
+    units, lessons, sections, blocks, questions, feedItems, concepts,
     updateLesson, addSection,
   } = useDataStore(useShallow((s) => ({
     units: s.units, lessons: s.lessons, sections: s.sections, blocks: s.blocks,
-    questions: s.questions, feedItems: s.feedItems,
+    questions: s.questions, feedItems: s.feedItems, concepts: s.concepts,
     updateLesson: s.updateLesson, addSection: s.addSection,
   })));
   const { syncAll, submitForReview, approveAndSync } = useAtlasSync();
+  const guide = useGuide();
   const isSyncing  = useEditorStore((s) => s.isSyncing);
   const syncError  = useEditorStore((s) => s.syncError);
   const lastSynced = useEditorStore((s) => s.lastSynced);
@@ -220,6 +227,14 @@ export default function LessonEditorPage({
   const lessonBlocks   = blocks.filter((b) => sectionIds.includes(b.sectionId));
   const minutes        = useSuggestedMinutes(lesson, lessonBlocks, updateLesson,
     { editable: access?.canEdit !== false, loaded: lessonLoad === 'found' && !!lesson });
+  // «تابع درسك», once, at a member's first lesson (G5).
+  const walkthrough = useFirstWalkthrough(guide.on && currentUser?.role !== 'admin'
+    && lessonLoad === 'found' && access?.canEdit !== false && !lesson?.reviewState?.returned);
+  // «مع مساعدك»: a tagged reply pasted anywhere in the lesson becomes drafts,
+  // and the tab they landed on opens.
+  const showPlace = useCallback((place) => setActiveTab(place === 'questions' ? 'questions' : place === 'feed' ? 'feed' : 'body'), []);
+  useReplyPaste(lessonId, guide.on && lessonLoad !== 'loading' && !!lesson && access?.canEdit !== false, showPlace);
+  const questionDrafts = useDrafts(lessonId, 'questions');
   // Unsaved work, from the `_dirty` marks the stores keep — no request.
   const contentUnsaved = lessonSections.filter((s) => s._dirty).length + lessonBlocks.filter((b) => b._dirty).length;
   const unsavedCount   = contentUnsaved + (lesson?._dirty ? 1 : 0);
@@ -239,8 +254,9 @@ export default function LessonEditorPage({
   const unitLessons = lessons.filter((l) => l.unitId === unitId).sort((a, b) => a.order - b.order);
   const lessonIndex = unitLessons.findIndex((l) => l.id === lessonId);
 
-  // The six readiness checks — unchanged rules, now each naming the tab that
-  // fixes it, so the readiness panel can take the author there.
+  // The readiness checks, each naming the tab that fixes it, so the panel can
+  // take the author there. With the guide on the summary is out (Basheer does
+  // not show it) and the panel adds what each gap costs the student (G3).
   const checklist = lesson ? [
     { id: 'title',    tab: 'meta',      label: 'عنوان حقيقي',          done: !!lesson.title?.trim() && !SCAFFOLD_TITLE_RE.test(lesson.title.trim()) },
     { id: 'summary',  tab: 'meta',      label: 'ملخص',                 done: !!lesson.summary?.trim()   },
@@ -248,13 +264,22 @@ export default function LessonEditorPage({
     { id: 'content',  tab: 'body',      label: 'محتوى في الأقسام',     done: lessonBlocks.length > 0    },
     { id: 'questions',tab: 'questions', label: 'سؤال واحد على الأقل',  done: lessonQuestions.length > 0 },
     { id: 'feed',     tab: 'feed',      label: 'بطاقة تغذية واحدة',    done: lessonFeedItems.length > 0 },
-  ] : [];
+  ].filter((c) => !(guide.on && c.id === 'summary')) : [];
   const completedChecks = checklist.filter((c) => c.done).length;
+  const levels = guide.on && lesson
+    ? lessonLevels(lesson, { sections: lessonSections, blocks: lessonBlocks, questions, feedItems, concepts })
+    : null;
+  // What sending would take to the reviewer as it is. «أذكى لو أضفت» does not count.
+  const missing = [...checklist.filter((c) => !c.done), ...(levels ? [...levels.broken, ...levels.unseen] : [])];
+  // Sections holding something the student won't see, for the outline's dots.
+  const flags = {};
+  (levels?.unseen || []).forEach((r) => { if (r.sectionId) (flags[r.sectionId] ||= []).push(r.label); });
 
   const tabDone = (id) => {
-    if (id === 'body')      return checklist.slice(2,4).every(c => c.done);
-    if (id === 'questions') return !!checklist[4]?.done;
-    if (id === 'feed')      return !!checklist[5]?.done;
+    const done = (check) => !!checklist.find((c) => c.id === check)?.done;
+    if (id === 'body')      return done('sections') && done('content');
+    if (id === 'questions') return done('questions');
+    if (id === 'feed')      return done('feed');
     return false;
   };
 
@@ -294,7 +319,8 @@ export default function LessonEditorPage({
   // Open a tab and, when given a section or block id, scroll it into view —
   // used by "go to conflict", the readiness checks and the review comments.
   // 'meta' (title, summary) is the settings drawer now.
-  const jumpTo = (tab, contentId = null) => {
+  // `focus`: put the cursor in the field too, so its «ليه؟» line shows.
+  const jumpTo = (tab, contentId = null, focus = false) => {
     setShowReadiness(false);
     if (tab === 'meta') { setShowSettings(true); return; }
     setActiveTab(tab);
@@ -304,6 +330,11 @@ export default function LessonEditorPage({
       const el = document.querySelector(`[data-sync-id="${CSS.escape(contentId)}"]`)
         ?? (block && document.querySelector(`[data-sync-id="${CSS.escape(block.sectionId)}"]`));
       el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (!focus || !el) return;
+      const field = 'button[data-guide-focus], textarea, input, select';
+      const target = el.matches(field) ? el : el.querySelector(field);
+      target?.focus({ preventScroll: true });
+      if (target?.getAttribute('aria-expanded') === 'false') target.click();
     }, 60);
   };
   const revealConflict = (contentId) => jumpTo('body', contentId);
@@ -467,7 +498,7 @@ export default function LessonEditorPage({
     <LessonReadiness
       lesson={lesson} reviewState={lesson.reviewState} comments={reviewComments}
       onResolve={resolveComment} resolvingId={resolvingId} onReply={replyComment} questions={reviewQuestions}
-      checks={checklist} onJump={jumpTo}
+      checks={checklist} levels={levels} onJump={jumpTo}
       attribution={attribution} lessonIndex={lessonIndex} unitLessonCount={unitLessons.length}
       prevLesson={prevLesson} nextLesson={nextLesson} onNavigateLesson={goToLesson}
     />
@@ -494,7 +525,7 @@ export default function LessonEditorPage({
         // Only a member of the lesson's own subject posts a need (lib/needs.js).
         onAskHelp={currentUser?.role !== 'admin' && subjectId ? () => setAskingHelp(true) : undefined}
         onSubmitForReview={handleSubmitForReview} onApprove={handleApprove}
-        missing={checklist.filter((c) => !c.done)} openComments={openComments}
+        guide={guide.on} missing={missing} openComments={openComments}
         awaitingReviewer={awaitingReviewer} reviewerName={reviewerName}
         onJump={jumpTo} onShowComments={() => setShowReadiness(true)}
       />
@@ -584,10 +615,18 @@ export default function LessonEditorPage({
           className={`xl:hidden hidden sm:flex items-center gap-3 w-full px-4 h-12 rounded-card bg-raised border border-line text-start t-ui hover:border-line-strong transition-colors`}
         >
           <span className="text-fg-strong">جاهزية الدرس</span>
-          <span dir="ltr" className="t-num text-fg-muted">{formatNumber(completedChecks)} / 6</span>
-          <span className="flex-1 h-1.5 rounded-full bg-hover overflow-hidden" aria-hidden="true">
-            <span className={`block h-full rounded-full ${SIXTHS[completedChecks]} ${completedChecks === 6 ? 'bg-success' : 'bg-accent-hover'}`} />
-          </span>
+          {guide.on ? (
+            <span className={cx('flex-1 t-label', missing.length ? 'text-warn' : 'text-success')}>
+              {missing.length ? `${formatNumber(missing.length)} تحتاج عملاً` : 'لا شيء يضيع على الطالب'}
+            </span>
+          ) : (
+            <>
+              <span dir="ltr" className="t-num text-fg-muted">{formatNumber(completedChecks)} / 6</span>
+              <span className="flex-1 h-1.5 rounded-full bg-hover overflow-hidden" aria-hidden="true">
+                <span className={`block h-full rounded-full ${SIXTHS[completedChecks]} ${completedChecks === 6 ? 'bg-success' : 'bg-accent-hover'}`} />
+              </span>
+            </>
+          )}
           {openComments > 0 && <Badge tone="warn" size="sm">{arCount(openComments, { one: 'ملاحظة', two: 'ملاحظتان', few: 'ملاحظات', many: 'ملاحظة' })}</Badge>}
           {unansweredQuestions > 0 && <Badge tone="info" size="sm">{arCount(unansweredQuestions, { one: 'سؤال واحد', two: 'سؤالان', few: 'أسئلة', many: 'سؤالاً' })}</Badge>}
           <span className="t-caption text-fg-accent">التفاصيل</span>
@@ -602,6 +641,7 @@ export default function LessonEditorPage({
             subjectId={subjectId} lessonId={lessonId} unitId={unitId} onAddSection={handleAddSection} onAddNewPart={handleAddNewPart}
             livePreview={showPhone} onToggleLivePreview={toggleLivePreview} onFocusSection={setFocusSectionId}
             patchMeta={patchMeta} onNext={() => setActiveTab('questions')}
+            flags={flags} minutes={minutes} onSettings={() => setShowSettings(true)}
           />
         </TabPanel>
         <TabPanel idBase="lesson" id="questions" active={activeTab === 'questions'}>
@@ -639,6 +679,7 @@ export default function LessonEditorPage({
               <span className="t-caption text-fg-subtle">كما يراه الطالب في بشير · يتبع السؤال الذي تختاره</span>
               <QuestionPhone lesson={lesson} height="calc(100dvh - 13rem)"
                 question={lessonQuestions.find((q) => q.id === pickedQuestionId)
+                  || (guide.on && questionDrafts.find((d) => d.id === pickedQuestionId)?.data)
                   || lessonQuestions.find((q) => q.isCheckpoint) || lessonQuestions[0] || null} />
             </>
           ) : showPhone ? (
@@ -660,7 +701,7 @@ export default function LessonEditorPage({
       <div className="sm:hidden fixed bottom-0 inset-x-0 z-sticky flex items-center gap-2 px-4 py-2 bg-chrome border-t border-line pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <button type="button" onClick={() => setShowReadiness(true)}
           className="flex items-center gap-2 h-11 px-3 rounded-control border border-line-strong t-label text-fg">
-          الجاهزية <span dir="ltr" className="tabular-nums text-fg-muted">{completedChecks}/6</span>
+          الجاهزية <span dir="ltr" className="tabular-nums text-fg-muted">{guide.on ? missing.length || '✓' : `${completedChecks}/6`}</span>
           {openComments > 0 && <Badge tone="warn" size="sm">{openComments}</Badge>}
           {unansweredQuestions > 0 && <Badge tone="info" size="sm">{unansweredQuestions}؟</Badge>}
         </button>
@@ -754,6 +795,9 @@ export default function LessonEditorPage({
           onClose={() => setShowLinkVariation(false)}
         />
       )}
+      <FollowYourLesson {...walkthrough} lesson={lesson} blocks={lessonBlocks} questions={lessonQuestions}
+        feedItems={lessonFeedItems} concepts={concepts} onJump={jumpTo} />
+      {guide.on && <AssistantPanel lesson={lesson} unit={unit} subjectId={subjectId} onPlace={showPlace} />}
       {sentOnce && <PushNudge floating line="نخبرك على هاتفك حين يردّ المراجِع؟" />}
     </EditorPage>
     </MathNotationContext.Provider>
@@ -775,6 +819,12 @@ function StepMeta({ lesson, unit, unitLessons, lessonIndex, statusCfg, lessonSec
     if (!lesson.groupMetadata) return '';
     try { return JSON.parse(lesson.groupMetadata)?.description || ''; } catch { return ''; }
   })();
+  // Basheer carries the summary and shows it nowhere (guideline §4.2).
+  const summaryField = (
+    <UiField label="ملخص الدرس" hint={guide.on ? 'جملتان عمّا سيتعلمه الطالب. لا يظهر للطالب في بشير حالياً.' : 'جملتان عمّا سيتعلمه الطالب'}>
+      <Textarea rows={3} value={lesson.summary || ''} onChange={(e) => updateLesson(lesson.id, { summary: e.target.value })} />
+    </UiField>
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -789,12 +839,10 @@ function StepMeta({ lesson, unit, unitLessons, lessonIndex, statusCfg, lessonSec
             error={scaffoldTitle ? 'هذا عنوان تلقائي — اكتب عنوان الدرس الحقيقي' : undefined}>
             <Input value={lesson.title} onChange={(e) => updateLesson(lesson.id, { title: e.target.value })} placeholder="مثال: قراءة الصور الجوية" />
           </UiField>
-          <UiField label="ملخص الدرس" hint="جملتان عمّا سيتعلمه الطالب — يظهر في قائمة الدروس">
-            <Textarea rows={3} value={lesson.summary || ''} onChange={(e) => updateLesson(lesson.id, { summary: e.target.value })} />
-          </UiField>
+          {!guide.on && summaryField}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <UiField label="الوقت المقدّر بالدقائق" hint="لقراءة الدرس وحلّ أسئلته"
-              why={guide.why('lesson.estimatedMinutes')} suggested={minutes.suggested}>
+              why={guide.explain('lesson.estimatedMinutes')} suggested={minutes.suggested}>
               <Input type="number" min="1" inputMode="numeric" className="w-28 tabular-nums"
                 value={minutes.minutes}
                 onChange={(e) => minutes.set(parseInt(e.target.value, 10) || 15)} />
@@ -804,6 +852,12 @@ function StepMeta({ lesson, unit, unitLessons, lessonIndex, statusCfg, lessonSec
               <span className="t-body text-fg-muted">{lessonSections.length} أقسام · {lessonBlocks.length} عناصر</span>
             </div>
           </div>
+          {guide.on && (
+            <details className="rounded-control border border-line">
+              <summary className="cursor-pointer select-none px-3 py-2.5 t-label text-fg-muted">متقدم</summary>
+              <div className="px-3 pb-3">{summaryField}</div>
+            </details>
+          )}
         </div>
       </UiCard>
 
@@ -848,18 +902,33 @@ function StepMeta({ lesson, unit, unitLessons, lessonIndex, statusCfg, lessonSec
 // The hook and the orientation open the lesson; the hook's answer and the
 // pull to the next lesson close it. They sit where the student meets them —
 // above the first section and below the last (UI pass U1).
-function LessonStartCard({ lesson, patchMeta }) {
+function LessonStartCard({ lesson, patchMeta, minutes, onSettings }) {
+  const guide = useGuide();
   return (
-    <UiCard title="بداية الدرس" actions={<span className="t-caption text-fg-subtle">اختياري · يراه الطالب قبل المحتوى</span>}>
+    <UiCard title="بداية الدرس" actions={(
+      <span className="flex flex-wrap items-center gap-2">
+        <span className={cx('t-caption text-fg-subtle', guide.on && 'hidden sm:inline')}>اختياري · يراه الطالب قبل المحتوى</span>
+        {guide.on && (
+          <button type="button" onClick={onSettings} title="الوقت المقدّر · يُعدَّل من إعدادات الدرس"
+            className={cx('h-6 px-2 inline-flex items-center gap-1 rounded-chip border t-caption text-fg-muted hover:text-fg-accent touch-target',
+              minutes.suggested ? 'border-dashed border-line-strong' : 'border-line-strong')}>
+            <Clock3 size={12} aria-hidden="true" /> {formatNumber(minutes.minutes)} د{minutes.suggested ? ' · مقترح' : ''}
+          </button>
+        )}
+      </span>
+    )}>
       <div className="flex flex-col gap-4">
-        <UiField label="السؤال التحفيزي" hint="يستثير فضول الطالب قبل البدء">
+        <div data-sync-id="field:hook" className="scroll-mt-36">
+        <UiField label="السؤال التحفيزي" hint="يستثير فضول الطالب قبل البدء" why={guide.explain('lesson.hook')}>
           <Textarea rows={2} value={lesson.metadata?.hook || ''} onChange={(e) => patchMeta({ hook: e.target.value || null })}
             placeholder="هل تساءلت كيف يحدد الملاحون موقعهم؟" />
         </UiField>
-        <div className="flex flex-col gap-1.5">
+        </div>
+        <div data-sync-id="field:orientation" className="group/field flex flex-col gap-1.5 scroll-mt-36">
           <span className="t-label text-fg">ستتعلم في هذا الدرس</span>
           <OrientationInput value={lesson.metadata?.orientation || []} onChange={(v) => patchMeta({ orientation: v })} />
           <span className="t-caption text-fg-subtle">نقاط توجيهية تظهر قبل المحتوى</span>
+          {guide.on && <p className="hidden group-focus-within/field:block t-caption text-fg-muted">{guide.explain('lesson.orientation')}</p>}
         </div>
       </div>
     </UiCard>
@@ -867,17 +936,22 @@ function LessonStartCard({ lesson, patchMeta }) {
 }
 
 function LessonEndCard({ lesson, patchMeta }) {
+  const guide = useGuide();
   return (
     <UiCard title="خاتمة الدرس" actions={<span className="t-caption text-fg-subtle">اختياري · يراه الطالب بعد المحتوى</span>}>
       <div className="flex flex-col gap-4">
-        <UiField label="إجابة السؤال التحفيزي" hint="تظهر قرب نهاية الدرس، بعد أن يقرأ الطالب ما يكفي لفهمها">
+        <div data-sync-id="field:hookAnswer" className="scroll-mt-36">
+        <UiField label="إجابة السؤال التحفيزي" hint="تظهر قرب نهاية الدرس، بعد أن يقرأ الطالب ما يكفي لفهمها" why={guide.explain('lesson.hookAnswer')}>
           <Textarea rows={2} value={lesson.metadata?.hookAnswer || ''} onChange={(e) => patchMeta({ hookAnswer: e.target.value || null })}
             placeholder={lesson.metadata?.hook ? `جواب: ${lesson.metadata.hook}` : undefined} />
         </UiField>
-        <UiField label="جملة الانتقال للدرس التالي" hint="على بطاقة الإتمام — تشجّع على الدرس التالي">
+        </div>
+        <div data-sync-id="field:forwardPull" className="scroll-mt-36">
+        <UiField label="جملة الانتقال للدرس التالي" hint="على بطاقة الإتمام — تشجّع على الدرس التالي" why={guide.explain('lesson.forwardPull')}>
           <Input value={lesson.metadata?.forwardPull || ''} onChange={(e) => patchMeta({ forwardPull: e.target.value || null })}
             placeholder="درس واحد يفصلك عن إكمال الوحدة…" />
         </UiField>
+        </div>
       </div>
     </UiCard>
   );
@@ -909,7 +983,7 @@ function NoticeStack({ children }) {
 // and, when it is open, the phone beside it (DS2 step 4, EdContentTab).
 // UI pass U1: from lg up it is a sticky column beside the sections, with the
 // lesson's start and end as its first and last stops; below lg, chips.
-function LessonOutlineColumn({ sections, blocks, onPick }) {
+function LessonOutlineColumn({ sections, blocks, onPick, flags = {} }) {
   const stop = 'w-full flex items-baseline gap-2 px-2.5 py-1.5 rounded-control text-start hover:bg-hover';
   return (
     <nav aria-label="مخطط الدرس" className="flex flex-col gap-0.5">
@@ -923,7 +997,9 @@ function LessonOutlineColumn({ sections, blocks, onPick }) {
           <button key={s.id} type="button" className={stop} onClick={() => onPick(s.id)}>
             <span className="t-caption text-fg-subtle tabular-nums w-4 shrink-0">{i + 1}</span>
             <span className="flex-1 min-w-0 t-label text-fg truncate">{s.title}</span>
-            <span className={`t-caption shrink-0 ${n ? 'text-fg-subtle' : 'text-warn'}`}>{n || 'فارغ'}</span>
+            {flags[s.id]
+              ? <UnseenDot reasons={flags[s.id]} />
+              : <span className={`t-caption shrink-0 ${n ? 'text-fg-subtle' : 'text-warn'}`}>{n || 'فارغ'}</span>}
           </button>
         );
       })}
@@ -934,7 +1010,13 @@ function LessonOutlineColumn({ sections, blocks, onPick }) {
   );
 }
 
-function LessonOutline({ sections, blocks, onPick }) {
+// Something in this section the student won't see (G4). Hovering says what.
+function UnseenDot({ reasons }) {
+  const text = reasons.join(' · ');
+  return <span role="img" aria-label={`لن يراه الطالب: ${text}`} title={text} className="self-center w-[7px] h-[7px] shrink-0 rounded-full bg-warn" />;
+}
+
+function LessonOutline({ sections, blocks, onPick, flags = {} }) {
   if (sections.length < 2) return null;
   return (
     <nav aria-label="مخطط الدرس" className="flex gap-2 overflow-x-auto scrollbar-none pb-1 mb-2">
@@ -944,7 +1026,7 @@ function LessonOutline({ sections, blocks, onPick }) {
         return (
           <button key={s.id} type="button" onClick={() => onPick(s.id)}
             className="shrink-0 max-w-56 flex flex-col items-start gap-0.5 px-3 py-2 rounded-control border border-line bg-raised hover:border-line-strong text-start">
-            <span className="t-caption text-fg-subtle">{i + 1}{role ? ` · ${role}` : ''}</span>
+            <span className="t-caption text-fg-subtle inline-flex items-center gap-1.5">{i + 1}{role ? ` · ${role}` : ''}{flags[s.id] && <UnseenDot reasons={flags[s.id]} />}</span>
             <span className="t-label text-fg-strong truncate max-w-full">{s.title}</span>
             <span className={`t-caption ${n ? 'text-fg-muted' : 'text-warn'}`}>{n ? `${n} عناصر` : 'فارغ'}</span>
           </button>
@@ -955,7 +1037,10 @@ function LessonOutline({ sections, blocks, onPick }) {
 }
 
 // ─── Step 2: Body ─────────────────────────────────────────────────────────────
-function StepBody({ lesson, lessonSections, lessonBlocks, subjectId, lessonId, unitId, onAddSection, onAddNewPart, onNext, livePreview, onToggleLivePreview, onFocusSection, patchMeta }) {
+function StepBody({ lesson, lessonSections, lessonBlocks, subjectId, lessonId, unitId, onAddSection, onAddNewPart, onNext, livePreview, onToggleLivePreview, onFocusSection, patchMeta, flags, minutes, onSettings }) {
+  const guide = useGuide();
+  const sectionDrafts = useDrafts(lessonId, 'section').filter((d) => !d.target.sectionId || !lessonSections.some((s) => s.id === d.target.sectionId));
+  const { addSection: addDraftSection, remove: removeDrafts } = useAddDrafts(lessonId, subjectId);
   const partsMap = lessonSections.reduce((acc, s) => {
     const p = s.partIndex ?? 0;
     if (!acc[p]) acc[p] = [];
@@ -965,6 +1050,15 @@ function StepBody({ lesson, lessonSections, lessonBlocks, subjectId, lessonId, u
   const partKeys    = Object.keys(partsMap).map(Number).sort((a, b) => a - b);
   const maxPart     = partKeys.length > 0 ? Math.max(...partKeys) : 0;
   const isMultiPart = partKeys.length > 1 || maxPart > 0;
+  // A draft whose part is gone (or that names none) shows after the last one.
+  const lastPart = partKeys.length ? partKeys[partKeys.length - 1] : 0;
+  const draftsOf = (part) => sectionDrafts.filter((d) => {
+    const wanted = partKeys.includes(d.target.partIndex) ? d.target.partIndex : lastPart;
+    return wanted === part;
+  });
+  const ghost = (d, part) => (
+    <SectionGhost key={d.id} draft={d} onAdd={() => addDraftSection(d, { partIndex: part })} onRemove={() => removeDrafts([d.id])} />
+  );
 
   const pick = (id) => {
     document.querySelector(`[data-sync-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -974,7 +1068,7 @@ function StepBody({ lesson, lessonSections, lessonBlocks, subjectId, lessonId, u
   return (
     <div className="lg:flex lg:items-start lg:gap-6">
     <div className="hidden lg:block w-52 shrink-0 sticky top-32 max-h-[calc(100dvh-9rem)] overflow-y-auto scrollbar-none">
-      <LessonOutlineColumn sections={lessonSections} blocks={lessonBlocks} onPick={pick} />
+      <LessonOutlineColumn sections={lessonSections} blocks={lessonBlocks} onPick={pick} flags={flags} />
     </div>
     <div className="flex-1 min-w-0 space-y-3">
       <div className="flex items-baseline gap-3 mb-6">
@@ -995,10 +1089,10 @@ function StepBody({ lesson, lessonSections, lessonBlocks, subjectId, lessonId, u
       </div>
 
       <div className="lg:hidden">
-        <LessonOutline sections={lessonSections} blocks={lessonBlocks} onPick={pick} />
+        <LessonOutline sections={lessonSections} blocks={lessonBlocks} onPick={pick} flags={flags} />
       </div>
 
-      <div data-sync-id="lesson-start" className="scroll-mt-36"><LessonStartCard lesson={lesson} patchMeta={patchMeta} /></div>
+      <div data-sync-id="lesson-start" className="scroll-mt-36"><LessonStartCard lesson={lesson} patchMeta={patchMeta} minutes={minutes} onSettings={onSettings} /></div>
 
       {lessonSections.length === 0 && (
         <div
@@ -1009,6 +1103,15 @@ function StepBody({ lesson, lessonSections, lessonBlocks, subjectId, lessonId, u
           <p className="text-sm text-ink-500 font-arabic mb-1">لا يوجد محتوى بعد</p>
           <p className="text-sm text-ink-500 font-arabic group-hover:text-sand-700 transition-colors">اضغط لإضافة أول قسم</p>
         </div>
+      )}
+
+      {guide.on && lessonSections.length === 0 && (
+        <>
+          {sectionDrafts.map((d) => ghost(d, 0))}
+          <div className="flex justify-center">
+            <AssistantButton lessonId={lessonId} place="section" target={{ partIndex: 0 }} label="اكتب قسماً مع مساعدك" />
+          </div>
+        </>
       )}
 
       {partKeys.map((partIdx, pi) => (
@@ -1030,16 +1133,21 @@ function StepBody({ lesson, lessonSections, lessonBlocks, subjectId, lessonId, u
 
           {partsMap[partIdx].map((section) => (
             <SectionEditor key={section.id} section={section} index={lessonSections.indexOf(section)} maxPart={maxPart}
-            subjectId={subjectId} lessonId={lessonId} unitId={unitId} />
+            subjectId={subjectId} lessonId={lessonId} unitId={unitId} isLast={section === lessonSections[lessonSections.length - 1]} />
           ))}
 
-          <button
-            onClick={() => onAddSection(partIdx)}
-            className="w-full py-3 border border-dashed border-ink-800/60 rounded-xl text-ink-500 hover:border-sand-800/50 hover:text-sand-600 hover:bg-sand-900/5 transition-all font-arabic text-sm flex items-center justify-center gap-2 group"
-          >
-            <span className="w-4 h-4 rounded-full border border-current flex items-center justify-center text-xs group-hover:bg-sand-900/20 transition-colors">+</span>
-            <span>إضافة قسم{isMultiPart ? ` في الجزء ${PART_NAMES_AR[pi] || (pi + 1)}` : ''}</span>
-          </button>
+          {guide.on && draftsOf(partIdx).map((d) => ghost(d, partIdx))}
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => onAddSection(partIdx)}
+              className="flex-1 py-3 border border-dashed border-ink-800/60 rounded-xl text-ink-500 hover:border-sand-800/50 hover:text-sand-600 hover:bg-sand-900/5 transition-all font-arabic text-sm flex items-center justify-center gap-2 group"
+            >
+              <span className="w-4 h-4 rounded-full border border-current flex items-center justify-center text-xs group-hover:bg-sand-900/20 transition-colors">+</span>
+              <span>إضافة قسم{isMultiPart ? ` في الجزء ${PART_NAMES_AR[pi] || (pi + 1)}` : ''}</span>
+            </button>
+            <AssistantButton lessonId={lessonId} place="section" target={{ partIndex: partIdx }} label="اكتب قسماً مع مساعدك" className="h-11 w-11" />
+          </div>
         </div>
       ))}
 

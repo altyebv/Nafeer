@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { Check, CircleDot, Lightbulb, MapPin, Pencil, X } from 'lucide-react';
 import { useDataStore } from '@/store/dataStore';
 import { useAtlasSync } from '@/hooks/useAtlasSync';
+import { useGuide } from '@/components/editor/guide/useGuide';
 import { COGNITIVE_LEVEL_CONFIG, QUESTION_TYPE_CONFIG } from '@/shared/constants';
 import { Badge, Button, ConfirmButton, Field, Segmented, Select, cx } from '@/components/ui';
 import MathTextarea from '@/components/editor/shared/MathTextarea';
@@ -282,6 +283,7 @@ function CheckpointCard({ question, placed, concepts, onEdit, onMakePractice, on
   const options = optionList(question.options);
   const notes = question.optionNotes || [];
   const tested = concepts.filter((c) => question.conceptIds?.includes(c.id));
+  const guide = useGuide();
 
   return (
     <div className={cx('rounded-card border bg-raised p-4 space-y-3', issues.length ? 'border-warn-border' : 'border-line')} dir="rtl">
@@ -358,6 +360,12 @@ function CheckpointCard({ question, placed, concepts, onEdit, onMakePractice, on
       )}
       {tested.length > 0 && (
         <div className="flex flex-wrap gap-1">{tested.map((c) => <Badge key={c.id} size="sm" tone="accent" icon={Lightbulb}>{c.titleAr}</Badge>)}</div>
+      )}
+
+      {guide.on && !tested.length && concepts.length > 0 && (
+        <p className="t-caption text-warn">
+          بلا مفهوم{onEdit && <> · <button type="button" onClick={onEdit} className="text-fg-accent hover:underline">اختره</button></>}
+        </p>
       )}
 
       {(!askable || !placed) && (

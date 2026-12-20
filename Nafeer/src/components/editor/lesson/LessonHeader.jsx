@@ -47,7 +47,7 @@ function blockerText(open, awaiting, reviewer) {
   return `منها ${theirs} ${who}، والباقي عليك: عالجه وعلّمه «عولجت».`;
 }
 
-function SubmitAction({ lesson, isSyncing, reviewSuccess, missing, openComments, awaitingReviewer = 0, reviewerName, onSubmitForReview, onJump, onShowComments }) {
+function SubmitAction({ guide = false, lesson, isSyncing, reviewSuccess, missing, openComments, awaitingReviewer = 0, reviewerName, onSubmitForReview, onJump, onShowComments }) {
   const label = reviewSuccess ? 'أُرسل للمراجعة' : lesson.reviewState?.returned ? 'أعد الإرسال' : 'إرسال للمراجعة';
   const icon = reviewSuccess ? Check : Send;
 
@@ -69,15 +69,15 @@ function SubmitAction({ lesson, isSyncing, reviewSuccess, missing, openComments,
     return (
       <ConfirmButton
         variant="primary" size="sm" icon={icon} tone="primary"
-        title={`الدرس غير مكتمل بعد (${formatNumber(6 - missing.length)} من 6)`}
-        description="ينقصه ما يلي. يمكنك الإرسال الآن، وسيراه المراجِع ناقصاً."
+        title={guide ? 'في الدرس ما لن يصل الطالب كما هو' : `الدرس غير مكتمل بعد (${formatNumber(6 - missing.length)} من 6)`}
+        description={guide ? 'يمكنك الإرسال الآن، وسيرى المراجِع ما يلي.' : 'ينقصه ما يلي. يمكنك الإرسال الآن، وسيراه المراجِع ناقصاً.'}
         details={(
           <ul className="flex flex-col gap-1">
             {missing.map((c) => <li key={c.id} className="t-label text-warn">○ {c.label}</li>)}
           </ul>
         )}
         cancelLabel="أكمل أولاً"
-        onCancel={() => onJump(missing[0].tab)}
+        onCancel={() => onJump(missing[0].tab, missing[0].target, !!missing[0].target)}
         confirmLabel="أرسل على أي حال"
         onConfirm={onSubmitForReview}
       >
@@ -124,7 +124,7 @@ export default function LessonHeader({
   tabs, activeTab, onTabChange,
   onBack, onSave, onPreview, onHistory, onNotes, onSettings, onVariations, variationsCount = 0, onAskHelp,
   onSubmitForReview, onApprove,
-  missing = [], openComments = 0, awaitingReviewer = 0, reviewerName, onJump, onShowComments,
+  guide = false, missing = [], openComments = 0, awaitingReviewer = 0, reviewerName, onJump, onShowComments,
 }) {
   const returned = lesson.atlasStatus === 'draft' && lesson.reviewState?.returned;
   const status = ATLAS_STATUS[returned ? 'returned' : lesson.atlasStatus];
@@ -177,7 +177,7 @@ export default function LessonHeader({
             lesson={lesson} isAdmin={isAdmin} isSyncing={isSyncing}
             reviewSuccess={reviewSuccess} approveSuccess={approveSuccess}
             onSubmitForReview={onSubmitForReview} onApprove={onApprove}
-            missing={missing} openComments={openComments} awaitingReviewer={awaitingReviewer} reviewerName={reviewerName}
+            guide={guide} missing={missing} openComments={openComments} awaitingReviewer={awaitingReviewer} reviewerName={reviewerName}
             onJump={onJump} onShowComments={onShowComments}
           />
         </div>

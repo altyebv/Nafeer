@@ -10,6 +10,9 @@ import { levelWord } from '@/components/editor/quizbank/QuestionsTab';
 import { draftForType, emptyQuestion, hasAnswer, normaliseQuestion } from '@/lib/questionDraft';
 import { NOUNS, arCount } from '@/lib/arCount';
 import { useGuide } from '@/components/editor/guide/useGuide';
+import AssistantButton from '@/components/editor/assistant/AssistantButton';
+import { QuestionDrafts } from '@/components/editor/assistant/Drafts';
+import { useAddDrafts, useDrafts } from '@/components/editor/assistant/useAssistant';
 import { withSuggestions } from '@/lib/basheerRules';
 import { SurfaceMarks, WhereItAppears } from '@/components/editor/guide/WhereItAppears';
 import { ExternalLink, Plus, X } from 'lucide-react';
@@ -30,8 +33,8 @@ const freshDraft = (type, lessonId, unitId) =>
   draftForType({ ...emptyQuestion(), lessonId, unitId, isCheckpoint: false }, type, QUESTION_TYPE_CONFIG[type]);
 
 export default function LessonQuestionsPanel({ lessonId, unitId, onOpenGlobal, subjectId, selectedId = null, onSelect }) {
-  const { questions, addQuestion, deleteQuestion } = useDataStore(
-    useShallow((s) => ({ questions: s.questions, addQuestion: s.addQuestion, deleteQuestion: s.deleteQuestion })),
+  const { questions, addQuestion, updateQuestion, deleteQuestion } = useDataStore(
+    useShallow((s) => ({ questions: s.questions, addQuestion: s.addQuestion, updateQuestion: s.updateQuestion, deleteQuestion: s.deleteQuestion })),
   );
   const { deleteQuestion: atlasDeleteQuestion, syncQuestion } = useAtlasSync();
   const guide = useGuide();
@@ -51,22 +54,36 @@ export default function LessonQuestionsPanel({ lessonId, unitId, onOpenGlobal, s
 
   const [draft, setDraft] = useState(null);   // null: the quick add is closed
   const [added, setAdded] = useState(null);
+  // The assistant's drafts; «عدّل» fills the quick add with one.
+  const drafts = useDrafts(lessonId, 'questions');
+  const { addQuestion: addFromDraft, createConcepts, remove: removeDrafts } = useAddDrafts(lessonId, subjectId);
+  const [fromDraft, setFromDraft] = useState(null);
+  const editDraft = (d) => { setAdded(null); setFromDraft(d); setDraft({ ...d.data }); };
 
-  const open = (type = 'MCQ') => { setAdded(null); setDraft(freshDraft(type, lessonId, unitId)); };
+  const open = (type = 'MCQ') => { setAdded(null); setFromDraft(null); setDraft(freshDraft(type, lessonId, unitId)); };
   const switchType = (type) => setDraft((d) => draftForType(d, type, QUESTION_TYPE_CONFIG[type]));
 
   const canAdd = !!draft && draft.textAr.trim().length > 0 && hasAnswer(draft);
   const missing = !draft ? null : !draft.textAr.trim() ? 'اكتب نص السؤال' : !hasAnswer(draft) ? 'حدّد الإجابة' : null;
 
-  const add = () => {
+  const add = async () => {
     if (!canAdd) return;
+    // A concept the reply named and nobody has yet is made with the question.
+    const named = fromDraft ? await createConcepts(fromDraft.newConcepts) : [];
+    if (fromDraft) { removeDrafts([fromDraft.id]); setFromDraft(null); }
     const clean = guide.on ? withSuggestions(normaliseQuestion(draft)) : normaliseQuestion(draft);
     const id = `q_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    addQuestion({ ...clean, id, subjectId: subjectId || undefined });
+    addQuestion({ ...clean, id, conceptIds: [...(clean.conceptIds || []), ...named], subjectId: subjectId || undefined });
     if (subjectId) syncQuestion(id, subjectId).catch(() => {});
     setAdded(clean.textAr);
     setDraft(freshDraft(draft.type, lessonId, unitId));   // ready for the next one, same type
   };
+
+  const linkConcept = (q, conceptId) => {
+    updateQuestion(q.id, { conceptIds: [...(q.conceptIds || []), conceptId] });
+    if (subjectId) syncQuestion(q.id, subjectId).catch(() => {});
+  };
+  const conceptless = (q) => guide.on && !(q.conceptIds || []).some((id) => concepts.some((c) => c.id === id));
 
   const remove = (id) => {
     deleteQuestion(id);
@@ -115,7 +132,7 @@ export default function LessonQuestionsPanel({ lessonId, unitId, onOpenGlobal, s
 
           <AnswerEditor form={draft} setForm={setDraft} subjectId={subjectId} />
 
-          <Field label="الشرح بعد الإجابة" hint="اختياري: يراه الطالب بعد أن يجيب." why={guide.why('question.explanation')}>
+          <Field label="الشرح بعد الإجابة" hint="اختياري: يراه الطالب بعد أن يجيب." why={guide.explain('question.explanation')}>
             <Textarea value={draft.explanation || ''} rows={2} placeholder="لأن …"
               onChange={(e) => setDraft({ ...draft, explanation: e.target.value || null })} />
           </Field>
@@ -148,8 +165,18 @@ export default function LessonQuestionsPanel({ lessonId, unitId, onOpenGlobal, s
         </div>
       ) : (
         <div className="mx-4 mb-4">
-          <Button variant="secondary" icon={Plus} onClick={() => open()}>سؤال تدريب</Button>
+          <span className="inline-flex gap-1 align-middle">
+            <Button variant="secondary" icon={Plus} onClick={() => open()}>سؤال تدريب</Button>
+            <AssistantButton lessonId={lessonId} place="questions" />
+          </span>
           {added && <span role="status" className="t-caption text-success ms-3">أُضيف «{added.slice(0, 40)}»</span>}
+        </div>
+      )}
+
+      {guide.on && (
+        <div className="mx-4 mb-4 empty:hidden">
+          <QuestionDrafts lessonId={lessonId} drafts={drafts} onAdd={addFromDraft} onEdit={editDraft} onRemove={removeDrafts}
+            selectedId={selectedId} onSelect={onSelect} />
         </div>
       )}
 
@@ -160,7 +187,7 @@ export default function LessonQuestionsPanel({ lessonId, unitId, onOpenGlobal, s
       ) : (
         <ul>
           {practice.map((q) => (
-            <li key={q.id} className={cx('group flex items-center gap-3 px-4 py-2.5 border-t border-line', selectedId === q.id && 'bg-accent-wash')}>
+            <li key={q.id} data-sync-id={`question:${q.id}`} className={cx('group/field group flex flex-wrap items-center gap-3 px-4 py-2.5 border-t border-line scroll-mt-32', selectedId === q.id && 'bg-accent-wash')}>
               <span className="shrink-0 h-6 px-2 inline-flex items-center rounded-chip border border-line-strong t-caption text-fg-muted">{shortType(q.type)}</span>
               <button type="button" aria-pressed={selectedId === q.id} onClick={() => onSelect?.(q.id)} title="اعرضه في الهاتف"
                 className="flex-1 min-w-0 t-ui text-fg truncate text-start hover:text-fg-strong">{q.textAr || 'بلا نص'}</button>
@@ -168,6 +195,19 @@ export default function LessonQuestionsPanel({ lessonId, unitId, onOpenGlobal, s
               <span className="shrink-0 t-caption text-fg-subtle">{levelWord(q.difficulty)}</span>
               <ConfirmButton variant="ghost" size="sm" title="حذف هذا السؤال؟" description="يُحذف من بنك الأسئلة ومن كل امتحان يضمّه."
                 onConfirm={() => remove(q.id)} align="end" icon={X} label="حذف السؤال" />
+              {conceptless(q) && (
+                <div className="w-full flex flex-wrap items-center gap-1.5" role="group" aria-label={`مفهوم «${q.textAr || 'السؤال'}»`}>
+                  <span className="t-caption text-warn me-1">بلا مفهوم</span>
+                  {lessonConcepts.map((c) => (
+                    <button key={c.id} type="button" data-guide-focus onClick={() => linkConcept(q, c.id)}
+                      className="h-7 px-2.5 rounded-chip border border-line-strong t-caption text-fg-muted hover:text-fg hover:border-line-accent">
+                      + {c.titleAr}
+                    </button>
+                  ))}
+                  {!lessonConcepts.length && <span className="t-caption text-fg-subtle">اربط قسماً بمفهوم أولاً، أو اختره من بنك الأسئلة.</span>}
+                  <p className="hidden group-focus-within/field:block w-full t-caption text-fg-muted">{guide.explain('question.conceptIds')}</p>
+                </div>
+              )}
             </li>
           ))}
         </ul>

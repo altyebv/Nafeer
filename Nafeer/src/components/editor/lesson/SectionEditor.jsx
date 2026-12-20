@@ -10,7 +10,13 @@ import { ChevronDown, ChevronLeft, GripVertical, Lightbulb, Plus, Trash2 } from 
 import { useDataStore } from '@/store/dataStore';
 import { useShallow } from 'zustand/react/shallow';
 import { LEARNING_TYPES, LEARNING_TYPE_CONFIG, SECTION_KIND_CONFIG, BLOCK_TYPE_CONFIG } from '@/shared/constants';
-import { Badge, cx } from '@/components/ui';
+import { Badge, Menu, cx } from '@/components/ui';
+import { useGuide } from '@/components/editor/guide/useGuide';
+import { blockTag } from '@/lib/basheerRules';
+import { useAssistantStore } from '@/store/assistantStore';
+import { useAddDrafts, useDrafts } from '@/components/editor/assistant/useAssistant';
+import { BlockGhost, SectionGhost } from '@/components/editor/assistant/Drafts';
+import { REPLY_BLOCK_TYPES } from '@/lib/assistant/buildPrompt';
 import BlockEditor    from '@/components/editor/blocks/BlockEditor';
 import AddBlockMenu   from '@/components/editor/blocks/AddBlockMenu';
 import ConceptLinker  from '@/components/editor/shared/ConceptLinker';
@@ -41,7 +47,7 @@ const PURPOSE_ITEMS = Object.keys(LEARNING_TYPES).map((key) => ({
 }));
 
 // ─── SortableBlockItem ────────────────────────────────────────────────────────
-function SortableBlockItem({ block, index, count, subjectId, lessonId, unitId, sectionId, onMove, onDuplicate }) {
+function SortableBlockItem({ block, index, count, subjectId, lessonId, unitId, sectionId, onMove, onDuplicate, tag, onAssist }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: block.id });
   const conflict = useConflict(lessonId, block.id);
 
@@ -57,6 +63,7 @@ function SortableBlockItem({ block, index, count, subjectId, lessonId, unitId, s
   return (
     <div ref={setNodeRef} style={style} data-sync-id={block.id} data-block-type={block.type} className="space-y-2">
       {conflict && <ConflictCard conflict={conflict} />}
+      {tag && <p className="w-fit ms-auto px-2 py-0.5 rounded-chip bg-warn-surface border border-warn-border t-caption text-warn">{tag}</p>}
       <div className={cx('relative rounded-card', conflict && 'ring-1 ring-warn-border')}>
         <UnsavedBar show={!!block._dirty && !conflict} />
         <BlockEditor
@@ -70,13 +77,14 @@ function SortableBlockItem({ block, index, count, subjectId, lessonId, unitId, s
           canMoveDown={index < count - 1}
           onMove={onMove}
           onDuplicate={onDuplicate}
+          onAssist={onAssist}
         />
       </div>
     </div>
   );
 }
 
-export default function SectionEditor({ section, index = 0, maxPart = 0, subjectId, lessonId, unitId }) {
+export default function SectionEditor({ section, index = 0, maxPart = 0, subjectId, lessonId, unitId, isLast = false }) {
   const { blocks, concepts, questions, updateSection, addBlock, updateBlock, reorderBlocks, deleteQuestion } = useDataStore(
     useShallow((s) => ({
       blocks: s.blocks, concepts: s.concepts, questions: s.questions, updateSection: s.updateSection,
@@ -86,6 +94,14 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
   const { deleteQuestion: deleteQuestionRemote } = useAtlasSync();
   const pendingQuestionIds = useUndoStore(useShallow((s) => s.pending.map((p) => p.questionId).filter(Boolean)));
   const conflict = useConflict(lessonId, section.id);
+  const guide = useGuide();
+  // What a chat's reply brought for this section: a block, or the blocks of an
+  // empty one. A block with no place recorded lands in the lesson's last section.
+  const openAssistant = useAssistantStore((s) => s.openPanel);
+  const { addBlock: addDraftBlock, addSection: addDraftSection, remove: removeDrafts } = useAddDrafts(lessonId, subjectId);
+  const blockDrafts = useDrafts(lessonId, 'block').filter((d) => (d.target.sectionId ? d.target.sectionId === section.id : isLast));
+  const fillDrafts = useDrafts(lessonId, 'section').filter((d) => d.target.sectionId === section.id);
+  const assist = (target) => openAssistant(lessonId, 'block', { sectionId: section.id, ...target });
 
   const [isEditingTitle, setIsEditingTitle] = useState(!section.title || /^قسم \d+$/.test(section.title.trim()));
   // null · { mode: 'append' } · { mode: 'replace', blockId } — "/" in an empty text block
@@ -114,6 +130,7 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
   };
 
   const pickType = (type) => {
+    if (type === 'ASSISTANT') { setMenu(null); assist({}); return; }
     if (menu?.mode === 'replace') {
       updateBlock(menu.blockId, { type, metadata: BLOCK_TYPE_CONFIG[type]?.defaultMeta ?? null });
     } else {
@@ -173,12 +190,14 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
     <section
       data-sync-id={section.id}
       aria-labelledby={titleId}
-      className={cx('bg-raised rounded-card border border-s-4 overflow-hidden scroll-mt-40', PURPOSE_EDGE[purpose], conflict ? 'border-warn-border' : 'border-line')}
+      // With the guide on the purpose is not shown (the app does not read it),
+      // and the ⋯ menu must be free to drop outside the card.
+      className={cx('bg-raised rounded-card border scroll-mt-40', !guide.on && cx('border-s-4 overflow-hidden', PURPOSE_EDGE[purpose]), conflict ? 'border-warn-border' : 'border-line')}
     >
       {/* ── Header: what this section is ─────────────────────────────────── */}
       {/* One row (UI pass U1): title, then purpose and role as chips — they
           used to fill a second row of labelled controls. Wraps on a phone. */}
-      <div className="px-4 py-2.5 bg-sunken border-b border-line">
+      <div className={cx('px-4 py-2.5 bg-sunken border-b border-line', guide.on && 'rounded-t-card')}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
           <GripVertical size={16} className="hidden sm:block shrink-0 text-fg-subtle cursor-grab" aria-hidden="true" />
           <button type="button" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}
@@ -210,11 +229,13 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
             )}
           </div>
 
-          <select value={purpose} aria-label="غرض القسم" title="غرض القسم"
-            onChange={(e) => updateSection(section.id, { learningType: e.target.value })}
-            className="h-8 px-2.5 rounded-chip bg-page border border-line-strong t-caption text-fg hover:border-line-accent cursor-pointer touch-target">
-            {PURPOSE_ITEMS.map((it) => <option key={it.id} value={it.id}>{it.label}</option>)}
-          </select>
+          {!guide.on && (
+            <select value={purpose} aria-label="غرض القسم" title="غرض القسم"
+              onChange={(e) => updateSection(section.id, { learningType: e.target.value })}
+              className="h-8 px-2.5 rounded-chip bg-page border border-line-strong t-caption text-fg hover:border-line-accent cursor-pointer touch-target">
+              {PURPOSE_ITEMS.map((it) => <option key={it.id} value={it.id}>{it.label}</option>)}
+            </select>
+          )}
           <select value={kind} aria-label="دور القسم" title="يظهر للطالب فوق عنوان القسم"
             onChange={(e) => updateSection(section.id, { kind: e.target.value })}
             className="h-8 px-2.5 rounded-chip bg-page border border-line-strong t-caption text-fg hover:border-line-accent cursor-pointer touch-target">
@@ -222,6 +243,23 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
               <option key={key} value={key}>{key === 'GENERAL' ? 'بلا دور' : cfg.label}</option>
             ))}
           </select>
+          {guide.on && (
+            <span data-sync-id={`concept:${section.id}`} className="inline-flex scroll-mt-40">
+              <button type="button" data-guide-focus aria-expanded={showConceptLinker && !collapsed}
+                title={linkedConcepts.map((c) => c.titleAr).join('، ') || guide.why('section.conceptIds')}
+                onClick={() => { setShowConceptLinker(collapsed || !showConceptLinker); setCollapsed(false); }}
+                className={cx('h-8 px-2.5 inline-flex items-center gap-1.5 rounded-chip border t-caption touch-target',
+                  linkedConcepts.length ? 'border-success-border text-success' : 'border-dashed border-warn text-warn')}>
+                {linkedConcepts.length ? (
+                  <>
+                    <Lightbulb size={12} aria-hidden="true" />
+                    <span className="max-w-40 truncate">{linkedConcepts[0].titleAr}</span>
+                    {linkedConcepts.length > 1 && <span dir="ltr">+{linkedConcepts.length - 1}</span>}
+                  </>
+                ) : '+ ماذا يشرح؟'}
+              </button>
+            </span>
+          )}
             {maxPart > 0 && !collapsed && (
               <span className="flex items-center gap-1">
                 <span className="t-caption text-fg-muted">الجزء</span>
@@ -236,6 +274,12 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
           <span className="hidden sm:inline t-caption text-fg-subtle tabular-nums shrink-0">
             {sectionBlocks.length ? `${sectionBlocks.length} عناصر` : 'فارغ'}
           </span>
+          {guide.on && (
+            <Menu size="sm" variant="ghost" label="غرض القسم" items={PURPOSE_ITEMS.map((it) => ({
+              id: it.id, label: `${it.id === purpose ? '✓ ' : ''}الغرض: ${it.label}`,
+              onSelect: () => updateSection(section.id, { learningType: it.id }),
+            }))} />
+          )}
           <button type="button" onClick={handleDelete} aria-label={`حذف القسم «${section.title}»`} title="حذف القسم (يمكن التراجع)"
             className="w-8 h-8 inline-flex items-center justify-center rounded-control text-fg-muted hover:text-danger hover:bg-hover touch-target"><Trash2 size={15} /></button>
         </div>
@@ -246,16 +290,23 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
       {/* ── Body ─────────────────────────────────────────────────────────── */}
       {!collapsed && (
         <div className="p-4 space-y-3" onKeyDown={onBodyKeyDown}>
-          <div className="flex items-center gap-2 flex-wrap">
-            {linkedConcepts.map((c) => (
-              <Badge key={c.id} tone="accent" size="sm" icon={Lightbulb}>{c.titleAr}</Badge>
-            ))}
-            <button type="button" onClick={() => setShowConceptLinker(!showConceptLinker)}
-              className="t-caption text-fg-muted hover:text-fg-accent touch-target">
-              {showConceptLinker ? 'إغلاق' : linkedConcepts.length ? '+ مفهوم آخر' : '+ ربط مفهوم'}
-            </button>
-          </div>
-          {showConceptLinker && <ConceptLinker sectionId={section.id} linkedConceptIds={section.conceptIds || []} />}
+          {!guide.on && (
+            <div className="flex items-center gap-2 flex-wrap">
+              {linkedConcepts.map((c) => (
+                <Badge key={c.id} tone="accent" size="sm" icon={Lightbulb}>{c.titleAr}</Badge>
+              ))}
+              <button type="button" onClick={() => setShowConceptLinker(!showConceptLinker)}
+                className="t-caption text-fg-muted hover:text-fg-accent touch-target">
+                {showConceptLinker ? 'إغلاق' : linkedConcepts.length ? '+ مفهوم آخر' : '+ ربط مفهوم'}
+              </button>
+            </div>
+          )}
+          {showConceptLinker && (
+            <>
+              <ConceptLinker sectionId={section.id} linkedConceptIds={section.conceptIds || []} />
+              {guide.on && <p className="t-caption text-fg-muted">{guide.explain('section.conceptIds')}</p>}
+            </>
+          )}
 
           {sectionBlocks.length === 0 && !menu && (
             <div className="flex flex-col gap-3 p-4 rounded-card border border-dashed border-line-strong">
@@ -265,6 +316,10 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
                   className="h-8 px-3 rounded-control bg-accent text-fg-on-accent t-label font-semibold touch-target">+ فقرة</button>
                 <button type="button" data-add-block onClick={() => setMenu({ mode: 'append' })}
                   className="h-8 px-3 rounded-control border border-line-strong text-fg t-label hover:bg-hover touch-target">عنصر آخر…</button>
+                {guide.on && (
+                  <button type="button" onClick={() => openAssistant(lessonId, 'section', { sectionId: section.id })}
+                    className="h-8 px-2 t-label text-fg-accent hover:underline touch-target">أو اكتبه مع مساعدك</button>
+                )}
               </span>
             </div>
           )}
@@ -274,7 +329,9 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
             <SortableContext items={sectionBlocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
               <div className="space-y-3">
                 {sectionBlocks.map((block, i) => (
-                  <SortableBlockItem key={block.id} block={block} index={i} count={sectionBlocks.length}
+                  <SortableBlockItem key={block.id}
+                    onAssist={guide.on && REPLY_BLOCK_TYPES.includes(block.type) ? () => assist({ blockId: block.id }) : undefined}
+                    tag={guide.on ? blockTag(block, questions, section.id) : null} block={block} index={i} count={sectionBlocks.length}
                     subjectId={subjectId} lessonId={lessonId} unitId={unitId} sectionId={section.id}
                     onMove={(delta) => moveBlock(block.id, delta)} onDuplicate={() => duplicateBlock(block)} />
                 ))}
@@ -290,6 +347,14 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
             </DragOverlay>
           </DndContext>
 
+          {guide.on && blockDrafts.map((d) => (
+            <BlockGhost key={d.id} draft={d} onAdd={() => addDraftBlock(d, section.id)}
+              onEdit={() => addDraftBlock(d, section.id, { edit: true })} onRemove={() => removeDrafts([d.id])} />
+          ))}
+          {guide.on && fillDrafts.map((d) => (
+            <SectionGhost key={d.id} draft={d} onAdd={() => addDraftSection(d)} onRemove={() => removeDrafts([d.id])} />
+          ))}
+
           {unplaced.map((q) => (
             <div key={q.id} data-sync-id={q.id}>
               <CheckpointEditor question={q} placed={false} sectionId={section.id} editKey={`q:${q.id}`}
@@ -299,7 +364,7 @@ export default function SectionEditor({ section, index = 0, maxPart = 0, subject
           ))}
 
           {menu ? (
-            <AddBlockMenu onSelect={pickType} onClose={() => setMenu(null)}
+            <AddBlockMenu onSelect={pickType} onClose={() => setMenu(null)} assistant={guide.on && menu.mode !== 'replace'}
               title={menu.mode === 'replace' ? 'حوّل الفقرة الفارغة إلى…' : 'إضافة عنصر'} />
           ) : sectionBlocks.length > 0 && (
             <div className="flex items-center gap-3">

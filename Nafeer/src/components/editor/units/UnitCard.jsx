@@ -40,7 +40,7 @@ export default function UnitCard({ unit, index, info = {}, shows = null }) {
     .filter((l) => l.unitId === unit.id)
     .sort((a, b) => a.order - b.order);
   const total  = unitLessons.length;
-  const ready  = unitLessons.filter((l) => info[l.id]?.done === 6).length;
+  const ready  = unitLessons.filter((l) => info[l.id]?.complete).length;
   const pct    = total ? (ready / total) * 100 : 0;
   const visible = (l) => !shows || shows(l);
   const hidden = shows ? unitLessons.filter((l) => !shows(l)).length : 0;

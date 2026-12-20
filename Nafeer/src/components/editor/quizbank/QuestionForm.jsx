@@ -194,7 +194,7 @@ export default function QuestionForm({ form, setForm, concepts, units, lessons, 
         </div>
       )}
 
-      <Field label="الشرح بعد الإجابة" hint="لماذا هذه هي الإجابة؟ يراه الطالب بعد أن يجيب." why={guide.why('question.explanation')}>
+      <Field label="الشرح بعد الإجابة" hint="لماذا هذه هي الإجابة؟ يراه الطالب بعد أن يجيب." why={guide.explain('question.explanation')}>
         <Textarea value={form.explanation || ''} onChange={(e) => setField('explanation', e.target.value || null)} rows={2}
           placeholder="لأن …" />
       </Field>
@@ -263,7 +263,7 @@ export default function QuestionForm({ form, setForm, concepts, units, lessons, 
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_7rem] gap-3">
-            <Field label="المصدر" why={guide.why('question.source')}>
+            <Field label="المصدر" why={guide.explain('question.source')}>
               <Select value={form.source || 'ORIGINAL'} onChange={(e) => setField('source', e.target.value)}>
                 {Object.keys(QUESTION_SOURCES).map((key) => <option key={key} value={key}>{QUESTION_SOURCE_CONFIG[key].label}</option>)}
               </Select>
@@ -280,7 +280,7 @@ export default function QuestionForm({ form, setForm, concepts, units, lessons, 
           </Field>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Field label="المستوى المعرفي" why={guide.why('question.cognitiveLevel')} suggested={suggested('cognitiveLevel')}>
+            <Field label="المستوى المعرفي" why={guide.explain('question.cognitiveLevel')} suggested={suggested('cognitiveLevel')}>
               <Select value={valueOf('cognitiveLevel') || 'RECALL'} onChange={(e) => setChosen('cognitiveLevel', e.target.value)}>
                 {Object.keys(COGNITIVE_LEVELS).map((key) => <option key={key} value={key}>{COGNITIVE_LEVEL_CONFIG[key].label}</option>)}
               </Select>

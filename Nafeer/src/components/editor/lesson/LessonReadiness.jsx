@@ -204,12 +204,68 @@ const HELP = {
   feed:      'بطاقة تعريف لأهم مصطلح في الدرس، يراجعه الطالب لاحقاً.',
 };
 
+// ─── With the authoring guide on (docs/authoring-guide.md G3) ─────────────────
+// The same panel, grouped by what a gap costs in Basheer. A row names the gap
+// and takes the author to its field; the field says why. Nothing here blocks
+// sending for review.
+const ROWS_SHOWN = 3;
+
+function Group({ title, tone, rows, onJump }) {
+  const [all, setAll] = useState(false);
+  if (!rows.length) return null;
+  const shown = all || rows.length <= ROWS_SHOWN + 1 ? rows : rows.slice(0, ROWS_SHOWN);
+  return (
+    <div className="flex flex-col">
+      <p className={cx('t-label font-semibold pb-1.5', tone)}>{title} <span className="t-caption tabular-nums">{formatNumber(rows.length)}</span></p>
+      <ul>
+        {shown.map((row) => (
+          <li key={row.id} className="border-t border-line">
+            <button type="button" onClick={() => onJump(row.tab, row.target, true)}
+              className="w-full flex items-center gap-2 py-2 text-start t-label text-fg hover:text-fg-accent">
+              <span className="flex-1 min-w-0">{row.label}</span>
+              <ArrowLeft size={13} strokeWidth={2} className="shrink-0 text-fg-accent" aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {shown.length < rows.length && (
+        <button type="button" onClick={() => setAll(true)} className="self-start py-1 t-caption text-fg-muted hover:text-fg-accent">
+          + {formatNumber(rows.length - shown.length)} أخرى
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Levels({ levels, checks, onJump }) {
+  const { broken, unseen, smarter } = levels;
+  const unwritten = checks.filter((c) => !c.done).map((c) => ({ id: c.id, label: c.label, tab: c.tab }));
+  return (
+    <section aria-labelledby="readiness-title" className="flex flex-col gap-4 p-4 rounded-card bg-raised border border-line">
+      <h2 id="readiness-title" className="t-title text-fg-strong">جاهزية الدرس</h2>
+      {!broken.length && (
+        <p className="flex items-center gap-2 t-label font-semibold text-success">
+          <Check size={15} strokeWidth={2.25} aria-hidden="true" /> سيُحمَّل على الهاتف
+        </p>
+      )}
+      <Group title="لن يُحمَّل على الهاتف" tone="text-danger" rows={broken} onJump={onJump} />
+      <Group title="لم يُكتب بعد" tone="text-fg-muted" rows={unwritten} onJump={onJump} />
+      <Group title="لن يراه الطالب" tone="text-warn" rows={unseen} onJump={onJump} />
+      <Group title="أذكى لو أضفت" tone="text-fg-accent" rows={smarter} onJump={onJump} />
+      {!unwritten.length && !unseen.length && !broken.length && (
+        <p className="t-caption text-fg-subtle leading-relaxed">لا شيء يضيع على الطالب. راجع الدرس في المعاينة ثم أرسله.</p>
+      )}
+    </section>
+  );
+}
+
 // The seed account creates every scaffolded lesson; it is not an author.
 const SEED_NAME = 'System Seed';
 
 export default function LessonReadiness({
   lesson, reviewState, comments = [], questions = [], onResolve, onReply, resolvingId,
   checks, onJump,
+  levels = null,     // with the authoring guide on: basheerRules lessonLevels
   attribution, lessonIndex, unitLessonCount, prevLesson, nextLesson, onNavigateLesson,
 }) {
   const done = checks.filter((c) => c.done).length;
@@ -223,6 +279,7 @@ export default function LessonReadiness({
       />
       <QuestionsBlock questions={questions} onJump={onJump} onReply={onReply} />
 
+      {levels ? <Levels levels={levels} checks={checks} onJump={onJump} /> : (
       <section aria-labelledby="readiness-title" className="flex flex-col gap-3 p-4 rounded-card bg-raised border border-line">
         <div className="flex items-baseline justify-between">
           <h2 id="readiness-title" className="t-title text-fg-strong">جاهزية الدرس</h2>
@@ -264,6 +321,7 @@ export default function LessonReadiness({
             : 'يمكن الإرسال قبل الاكتمال، وسيراه المراجِع ناقصاً.'}
         </p>
       </section>
+      )}
 
       <section className="flex flex-col gap-1.5 px-1 t-caption text-fg-subtle">
         {attribution?.createdBy?.name && attribution.createdBy.name !== SEED_NAME && <span>أنشأه {attribution.createdBy.name}</span>}

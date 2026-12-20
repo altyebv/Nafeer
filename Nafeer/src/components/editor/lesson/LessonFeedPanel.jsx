@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDataStore } from '@/store/dataStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useAtlasSync } from '@/hooks/useAtlasSync';
@@ -24,6 +24,11 @@ import {
   ToggleRight,
   X,
 } from 'lucide-react';
+import CardCounter from '@/components/editor/guide/CardCounter';
+import { useGuide } from '@/components/editor/guide/useGuide';
+import AssistantButton from '@/components/editor/assistant/AssistantButton';
+import { CardDrafts } from '@/components/editor/assistant/Drafts';
+import { useAddDrafts, useDrafts } from '@/components/editor/assistant/useAssistant';
 
 const inputClass =
   'w-full px-3 py-2 bg-ink-950 border border-ink-700 rounded-lg text-sand-200 text-sm ' +
@@ -50,10 +55,11 @@ const emptyForm = {
 };
 
 export default function LessonFeedPanel({ lessonId, unitId, lessonConceptIds, onOpenGlobal, subjectId }) {
-  const { feedItems, concepts, addFeedItem, deleteFeedItem } = useDataStore(
-    useShallow((s) => ({ feedItems: s.feedItems, concepts: s.concepts, addFeedItem: s.addFeedItem, deleteFeedItem: s.deleteFeedItem })),
+  const { feedItems, concepts, lessons, addFeedItem, updateFeedItem, deleteFeedItem } = useDataStore(
+    useShallow((s) => ({ feedItems: s.feedItems, concepts: s.concepts, lessons: s.lessons, addFeedItem: s.addFeedItem, updateFeedItem: s.updateFeedItem, deleteFeedItem: s.deleteFeedItem })),
   );
-  const { deleteFeedItem: atlasDeleteFeedItem } = useAtlasSync();
+  const { syncFeedItem, deleteFeedItem: atlasDeleteFeedItem } = useAtlasSync();
+  const guide = useGuide();
 
   // Feed items that belong to this lesson
   const lessonFeedItems = feedItems.filter((f) => f.lessonId === lessonId);
@@ -63,18 +69,39 @@ export default function LessonFeedPanel({ lessonId, unitId, lessonConceptIds, on
   const otherConcepts   = concepts.filter((c) => !lessonConceptIds?.includes(c.id));
   const orderedConcepts = [...linkedConcepts, ...otherConcepts];
 
-  const [isOpen,   setIsOpen]   = useState(false);
+  // With the guide on, a card with no concept opens the panel: it needs one.
+  const unlinked = (f) => guide.on && !concepts.some((c) => c.id === f.conceptId);
+  const [isOpen,   setIsOpen]   = useState(() => lessonFeedItems.some(unlinked));
   const [showForm, setShowForm] = useState(false);
   const [form,     setForm]     = useState(emptyForm);
 
-  const resetForm = () => setForm({ ...emptyForm });
+  // The assistant's drafts; «عدّل» fills the quick add with one, and what the
+  // form has no field for (choices, explanation) stays from the draft.
+  const drafts = useDrafts(lessonId, 'feed');
+  const { addCard, createConcepts, remove: removeDrafts } = useAddDrafts(lessonId, subjectId);
+  const [fromDraft, setFromDraft] = useState(null);
+  useEffect(() => { if (guide.on && drafts.length) setIsOpen(true); }, [guide.on, drafts.length]);
+  const editDraft = (d) => {
+    setFromDraft(d);
+    setForm(Object.fromEntries(Object.keys(emptyForm).map((k) => [k, d.data[k] ?? ''])));
+    setShowForm(true);
+  };
+
+  const resetForm = () => { setForm({ ...emptyForm }); setFromDraft(null); };
 
   const handleTypeChange = (type) => {
     setForm({ ...emptyForm, conceptId: form.conceptId, type });
   };
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     if (!form.contentAr.trim()) return;
+    if (fromDraft) {
+      const named = form.conceptId ? [] : await createConcepts(fromDraft.newConcepts);
+      await addCard({ ...fromDraft, newConcepts: [], data: { ...fromDraft.data, ...form, conceptId: form.conceptId || named[0] || null, back: form.back || null, interactionType: form.interactionType || null, correctAnswer: form.correctAnswer || null } });
+      resetForm();
+      setShowForm(false);
+      return;
+    }
     addFeedItem({
       ...form,
       lessonId,
@@ -127,7 +154,8 @@ export default function LessonFeedPanel({ lessonId, unitId, lessonConceptIds, on
                 return (
                   <div
                     key={item.id}
-                    className="flex items-center gap-3 px-3 py-2 bg-ink-800/60 rounded-lg group border border-transparent hover:border-ink-700 transition-colors"
+                    data-sync-id={`feed:${item.id}`}
+                    className="flex flex-wrap items-center gap-3 px-3 py-2 bg-ink-800/60 rounded-lg group border border-transparent hover:border-ink-700 transition-colors"
                   >
                     <Icon size={15} strokeWidth={1.9} className="text-ink-500 shrink-0" />
                     <div className="flex-1 min-w-0">
@@ -147,10 +175,27 @@ export default function LessonFeedPanel({ lessonId, unitId, lessonConceptIds, on
                     >
                       <X size={13} strokeWidth={1.9} />
                     </button>
+                    {unlinked(item) && (
+                      <label className="w-full flex items-center gap-2 t-caption text-warn">
+                        بلا مفهوم
+                        <select value="" className={`${inputClass} flex-1 cursor-pointer`}
+                          onChange={(e) => {
+                            updateFeedItem(item.id, { conceptId: e.target.value });
+                            if (subjectId) syncFeedItem(item.id, subjectId).catch(() => {});
+                          }}>
+                          <option value="" disabled>اختر المفهوم…</option>
+                          {orderedConcepts.map((c) => <option key={c.id} value={c.id}>{c.titleAr}</option>)}
+                        </select>
+                      </label>
+                    )}
                   </div>
                 );
               })}
             </div>
+          )}
+
+          {guide.on && (
+            <CardDrafts lessonId={lessonId} drafts={drafts} onAdd={addCard} onEdit={editDraft} onRemove={removeDrafts} />
           )}
 
           {/* ── Quick-add form ────────────────────────────────────── */}
@@ -210,18 +255,31 @@ export default function LessonFeedPanel({ lessonId, unitId, lessonConceptIds, on
                 </select>
               </div>
 
+              {guide.on && (
+                <p className="t-caption text-fg-muted">
+                  <span className={form.conceptId ? 'text-success' : 'text-warn'}>◆ {concepts.find((c) => c.id === form.conceptId)?.titleAr || 'بلا مفهوم'}</span>
+                  {' · '}من درس «{lessons.find((l) => l.id === lessonId)?.title}»
+                </p>
+              )}
+
               {/* Main content */}
-              <textarea
-                value={form.contentAr}
-                onChange={(e) => setForm({ ...form, contentAr: e.target.value })}
-                className={`${inputClass} resize-none min-h-[72px]`}
-                placeholder={
-                  isInteractive(form.type)   ? 'السؤال...' :
-                  isFlashCard(form.type)      ? 'الوجه الأمامي...' :
-                  'المحتوى الذي سيظهر للطالب...'
-                }
-                autoFocus
-              />
+              <div className="group/field space-y-1">
+                <div className="relative">
+                  <textarea
+                    value={form.contentAr}
+                    onChange={(e) => setForm({ ...form, contentAr: e.target.value })}
+                    className={`${inputClass} resize-none min-h-[72px] ${guide.on ? 'pb-7' : ''}`}
+                    placeholder={
+                      isInteractive(form.type)   ? 'السؤال...' :
+                      isFlashCard(form.type)      ? 'الوجه الأمامي...' :
+                      'المحتوى الذي سيظهر للطالب...'
+                    }
+                    autoFocus
+                  />
+                  {guide.on && <CardCounter text={form.contentAr} />}
+                </div>
+                {guide.on && <p className="hidden group-focus-within/field:block t-caption text-fg-muted">{guide.explain('feed.contentAr')}</p>}
+              </div>
 
               {/* Flash card back face */}
               {isFlashCard(form.type) && (
@@ -314,6 +372,7 @@ export default function LessonFeedPanel({ lessonId, unitId, lessonConceptIds, on
               >
                 + إضافة بطاقة
               </button>
+              <AssistantButton lessonId={lessonId} place="feed" />
               {onOpenGlobal && (
                 <button
                   onClick={() => onOpenGlobal('feeds')}
