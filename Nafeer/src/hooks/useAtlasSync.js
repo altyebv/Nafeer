@@ -8,6 +8,7 @@ import { useFeedStore } from '@/store/feedStore';
 import { useQuizStore } from '@/store/quizStore';
 import { lessonPayload, sectionPayload, blockPayload } from '@/lib/editorSync';
 import { noticeFields } from '@/lib/waiting';
+import { createUnlessDeleted, markDeleted } from '@/lib/createGuard';
 
 // ─── useAtlasSync ─────────────────────────────────────────────────────────────
 // Exposes explicit save functions for each content type.
@@ -455,9 +456,11 @@ const syncLesson = useCallback(async (lessonId, subjectId) => {
       const json = await res.json();
       let atlasStatus = 'draft';
       if (!json.ok && res.status === 404) {
-        const created = await apiFetch('/api/content/concepts', {
+        const created = await createUnlessDeleted(conceptId,
+          () => apiFetch('/api/content/concepts', {
           method: 'POST', body: JSON.stringify({ ...payload, contentId: conceptId, subjectId }),
-        });
+        }),
+          () => apiFetch(`/api/content/concepts/${conceptId}`, { method: 'DELETE' }));
         atlasStatus = created?.status || 'draft';
       } else if (!json.ok) {
         throw new Error(json.error || 'خطأ غير معروف');
@@ -485,10 +488,12 @@ const syncLesson = useCallback(async (lessonId, subjectId) => {
       });
       const json = await res.json();
       if (!json.ok && res.status === 404) {
-        await apiFetch('/api/content/tags', {
+        await createUnlessDeleted(tagId,
+          () => apiFetch('/api/content/tags', {
           method: 'POST',
           body: JSON.stringify({ contentId: tagId, subjectId, nameAr: tag.nameAr, nameEn: tag.nameEn || null }),
-        });
+        }),
+          () => apiFetch(`/api/content/tags/${tagId}`, { method: 'DELETE' }));
       } else if (!json.ok) {
         throw new Error(json.error || 'خطأ غير معروف');
       }
@@ -521,7 +526,8 @@ const syncLesson = useCallback(async (lessonId, subjectId) => {
       markReopened(json.reopened);
       let atlasStatus = 'draft';
       if (!json.ok && res.status === 404) {
-        const created = await apiFetch('/api/content/feed-items', {
+        const created = await createUnlessDeleted(feedItemId,
+          () => apiFetch('/api/content/feed-items', {
           method: 'POST',
           body: JSON.stringify({
             ...payload, contentId: feedItemId, subjectId,
@@ -529,7 +535,8 @@ const syncLesson = useCallback(async (lessonId, subjectId) => {
             lessonContentId: item.lessonId || null,
             unitContentId: item.unitId || null,  // ← ADD
           }),
-        });
+        }),
+          () => apiFetch(`/api/content/feed-items/${feedItemId}`, { method: 'DELETE' }));
         atlasStatus = created?.status || 'draft';
       } else if (!json.ok) {
         throw new Error(json.error || 'خطأ غير معروف');
@@ -574,9 +581,11 @@ const syncLesson = useCallback(async (lessonId, subjectId) => {
       markReopened(json.reopened);
       let atlasStatus = 'draft';
       if (!json.ok && res.status === 404) {
-        const created = await apiFetch('/api/content/questions', {
+        const created = await createUnlessDeleted(questionId,
+          () => apiFetch('/api/content/questions', {
           method: 'POST', body: JSON.stringify({ ...payload, contentId: questionId, subjectId }),
-        });
+        }),
+          () => apiFetch(`/api/content/questions/${questionId}`, { method: 'DELETE' }));
         atlasStatus = created?.status || 'draft';
       } else if (!json.ok) {
         throw new Error(json.error || 'خطأ غير معروف');
@@ -611,9 +620,11 @@ const syncLesson = useCallback(async (lessonId, subjectId) => {
       });
       const json = await res.json();
       if (!json.ok && res.status === 404) {
-        await apiFetch('/api/content/exams', {
+        await createUnlessDeleted(examId,
+          () => apiFetch('/api/content/exams', {
           method: 'POST', body: JSON.stringify({ ...payload, contentId: examId, subjectId }),
-        });
+        }),
+          () => apiFetch(`/api/content/exams/${examId}`, { method: 'DELETE' }));
       } else if (!json.ok) {
         throw new Error(json.error || 'خطأ غير معروف');
       }
@@ -690,10 +701,10 @@ const syncLesson = useCallback(async (lessonId, subjectId) => {
     syncExam, submitForReview, approveAndSync,
     deleteSection: (id) => deleteRemote(`/api/content/sections/${id}`),
     deleteBlock: (id) => deleteRemote(`/api/content/blocks/${id}`),
-    deleteConcept: (id) => deleteRemote(`/api/content/concepts/${id}`),
-    deleteTag: (id) => deleteRemote(`/api/content/tags/${id}`),
-    deleteFeedItem: (id) => deleteRemote(`/api/content/feed-items/${id}`),
-    deleteQuestion: (id) => deleteRemote(`/api/content/questions/${id}`),
-    deleteExam: (id) => deleteRemote(`/api/content/exams/${id}`),
+    deleteConcept: (id) => { markDeleted(id); return deleteRemote(`/api/content/concepts/${id}`); },
+    deleteTag: (id) => { markDeleted(id); return deleteRemote(`/api/content/tags/${id}`); },
+    deleteFeedItem: (id) => { markDeleted(id); return deleteRemote(`/api/content/feed-items/${id}`); },
+    deleteQuestion: (id) => { markDeleted(id); return deleteRemote(`/api/content/questions/${id}`); },
+    deleteExam: (id) => { markDeleted(id); return deleteRemote(`/api/content/exams/${id}`); },
   };
 }
