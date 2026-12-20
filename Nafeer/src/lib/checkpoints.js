@@ -5,8 +5,10 @@
 // block names is asked after the section's last block. A section may have
 // several. This mirrors Basheer's SectionUiModel.withRecall (RecallPlacement.kt).
 
+import { wordBank, wrongWords } from '@/lib/fillBlank';
+
 /** The question types Basheer can ask inside a lesson (INLINE_QUESTION_TYPES). */
-export const INLINE_TYPES = ['MCQ', 'TRUE_FALSE', 'ORDER'];
+export const INLINE_TYPES = ['MCQ', 'TRUE_FALSE', 'ORDER', 'MATCH', 'FILL_BLANK'];
 
 export const isCheckpointBlock = (block) => block?.type === 'QUESTION';
 
@@ -26,6 +28,18 @@ export function optionList(options) {
 }
 
 const filled = (list) => list.map((x) => String(x ?? '').trim()).filter(Boolean);
+
+/**
+ * A match question's rows, as Basheer reads them (authoredPairs in AnswerKeys.kt):
+ * `right` is the term, read first; `left` the answer beside it. Rows with both
+ * halves empty are dropped; a half-written row is kept, so it can be named.
+ */
+export function matchPairs(options) {
+  return optionList(options)
+    .filter((row) => row && typeof row === 'object')
+    .map((row) => ({ right: String(row.right ?? '').trim(), left: String(row.left ?? '').trim() }))
+    .filter((row) => row.right || row.left);
+}
 
 /** The section's recall questions, in store order. */
 export const sectionCheckpoints = (questions, sectionId) =>
@@ -73,7 +87,7 @@ export function checkpointIssues(q) {
   const issues = [];
   if (!String(q.textAr ?? '').trim()) issues.push('اكتب نص السؤال');
   if (!INLINE_TYPES.includes(q.type)) {
-    issues.push('هذا النوع لا يُسأل داخل الدرس: التطبيق يسأل هنا اختياراً من متعدد وصح أو خطأ وترتيباً فقط');
+    issues.push('هذا النوع لا يُسأل داخل الدرس: التطبيق يسأل هنا اختياراً من متعدد وصح أو خطأ وترتيباً وتوصيلاً وإكمال فراغ فقط');
     return issues;
   }
   if (q.type === 'MCQ') {
@@ -87,6 +101,22 @@ export function checkpointIssues(q) {
     const items = filled(optionList(q.options));
     if (items.length < 2) issues.push('اكتب عنصرين على الأقل للترتيب');
     if (new Set(items).size !== items.length) issues.push('عنصران متطابقان');
+  }
+  // Basheer reads every row or none: one half-written row and the question has no key.
+  if (q.type === 'MATCH') {
+    const pairs = matchPairs(q.options);
+    if (pairs.some((p) => !p.right || !p.left)) issues.push('أكمل كل زوج: لكل طرف ما يقابله');
+    else if (pairs.length < 2) issues.push('اكتب زوجين على الأقل للتوصيل');
+    const terms = pairs.map((p) => p.right).filter(Boolean);
+    if (new Set(terms).size !== terms.length) issues.push('طرفان متطابقان في العمود الأيمن');
+  }
+  // The student picks the word from the bank; with no bank the app cannot check it, and leaves it out.
+  if (q.type === 'FILL_BLANK') {
+    const answer = String(q.correctAnswer ?? '').trim();
+    const bank = filled(optionList(q.options));
+    if (!answer) issues.push('اكتب الكلمة التي تملأ الفراغ');
+    else if (bank.length < 2) issues.push('اكتب كلمة خاطئة واحدة على الأقل يختار الطالب من بينها');
+    else if (!bank.includes(answer)) issues.push('الكلمة الصحيحة ليست بين الكلمات التي يختار منها الطالب');
   }
   if (!q.sectionId) issues.push('غير مربوط بقسم، فلن يظهر في الدرس');
   return issues;
@@ -121,6 +151,16 @@ export function checkpointForSave(form) {
   if (form.type === 'ORDER') {
     const items = filled(optionList(form.options));
     return { ...base, options: items, correctAnswer: items.join(' | '), optionNotes: [] };
+  }
+  if (form.type === 'MATCH') {
+    // The key is the rows themselves; the sentinel is the quiz bank's (questionDraft.js).
+    // A half-written row stays, for checkpointIssues to name; saving waits for it.
+    return { ...base, options: matchPairs(form.options), correctAnswer: 'MATCH_PAIRS', optionNotes: [] };
+  }
+  if (form.type === 'FILL_BLANK') {
+    const answer = String(form.correctAnswer ?? '').trim();
+    const bank = wordBank(answer, wrongWords(optionList(form.options), answer));
+    return { ...base, options: bank, correctAnswer: answer, optionNotes: [] };
   }
   return { ...base, options: null, correctAnswer: form.correctAnswer || '', optionNotes: [] };
 }
