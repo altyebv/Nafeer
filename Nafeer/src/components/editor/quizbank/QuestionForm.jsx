@@ -18,6 +18,7 @@ import CompareAnswer from './CompareAnswer';
 import MarkerFields from './MarkerFields';
 import { useGuide } from '@/components/editor/guide/useGuide';
 import { WhereItAppears } from '@/components/editor/guide/WhereItAppears';
+import { choose, isSuggested, questionValue } from '@/lib/basheerRules';
 
 // ─── QuestionForm (UI pass U3, canvas «Quiz bank · proposed») ────────────────
 // What a question needs up front: its text, the answer, why, which lesson and
@@ -149,6 +150,14 @@ export function AnswerEditor({ form, setForm, subjectId }) {
 export default function QuestionForm({ form, setForm, concepts, units, lessons, subjectId, isTestSubject = false }) {
   const setField = (key, value) => setForm({ ...form, [key]: value });
   const guide = useGuide();
+  // With the guide on, thinking level and time follow the question as Nafeer's
+  // suggestion until the author sets them (lib/basheerRules.js); saving writes
+  // the suggestion. With it off, the stored value as before.
+  const suggested = (key) => guide.on && isSuggested(form, key, 'question');
+  const valueOf = (key) => (guide.on ? questionValue(form, key) : form[key]);
+  const setChosen = (key, value) => setForm(guide.on
+    ? { ...form, [key]: value, chosen: choose(form, key, 'question') }
+    : { ...form, [key]: value });
 
   const sortedUnits = useMemo(() => [...units].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), [units]);
   const lessonsOf = (unitId) => lessons.filter((l) => l.unitId === unitId).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -271,17 +280,17 @@ export default function QuestionForm({ form, setForm, concepts, units, lessons, 
           </Field>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Field label="المستوى المعرفي" why={guide.why('question.cognitiveLevel')}>
-              <Select value={form.cognitiveLevel || 'RECALL'} onChange={(e) => setField('cognitiveLevel', e.target.value)}>
+            <Field label="المستوى المعرفي" why={guide.why('question.cognitiveLevel')} suggested={suggested('cognitiveLevel')}>
+              <Select value={valueOf('cognitiveLevel') || 'RECALL'} onChange={(e) => setChosen('cognitiveLevel', e.target.value)}>
                 {Object.keys(COGNITIVE_LEVELS).map((key) => <option key={key} value={key}>{COGNITIVE_LEVEL_CONFIG[key].label}</option>)}
               </Select>
             </Field>
             <Field label="الدرجة">
               <Input type="number" min="1" inputMode="numeric" value={form.points || 1} onChange={(e) => setField('points', Number(e.target.value) || 1)} />
             </Field>
-            <Field label="الزمن بالثواني">
-              <Input type="number" min="10" step="5" inputMode="numeric" value={form.estimatedSeconds || 60}
-                onChange={(e) => setField('estimatedSeconds', Number(e.target.value) || 60)} />
+            <Field label="الزمن بالثواني" suggested={suggested('estimatedSeconds')}>
+              <Input type="number" min="10" step="5" inputMode="numeric" value={valueOf('estimatedSeconds') || 60}
+                onChange={(e) => setChosen('estimatedSeconds', Number(e.target.value) || 60)} />
             </Field>
           </div>
 
