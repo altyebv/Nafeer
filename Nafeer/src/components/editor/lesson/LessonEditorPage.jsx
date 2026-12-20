@@ -43,6 +43,8 @@ import { AppealButton } from '@/components/appeals/AppealButton';
 import { minutesAgo } from '@/components/editor/lesson/SyncMarks';
 import PushNudge from '@/components/editor/layout/PushNudge';
 import { useAutosave } from '@/hooks/useAutosave';
+import { useSuggestedMinutes } from '@/components/editor/guide/useSuggestedMinutes';
+import { useGuide } from '@/components/editor/guide/useGuide';
 import { useOnline } from '@/hooks/useOnline';
 import UndoToast from '@/components/editor/shared/UndoToast';
 import EditorPage from '@/components/editor/layout/EditorPage';
@@ -216,6 +218,8 @@ export default function LessonEditorPage({
   const lessonSections = sections.filter((s) => s.lessonId === lessonId).sort((a, b) => a.order - b.order);
   const sectionIds     = lessonSections.map((s) => s.id);
   const lessonBlocks   = blocks.filter((b) => sectionIds.includes(b.sectionId));
+  const minutes        = useSuggestedMinutes(lesson, lessonBlocks, updateLesson,
+    { editable: access?.canEdit !== false, loaded: lessonLoad === 'found' && !!lesson });
   // Unsaved work, from the `_dirty` marks the stores keep — no request.
   const contentUnsaved = lessonSections.filter((s) => s._dirty).length + lessonBlocks.filter((b) => b._dirty).length;
   const unsavedCount   = contentUnsaved + (lesson?._dirty ? 1 : 0);
@@ -719,7 +723,7 @@ export default function LessonEditorPage({
           <div className="p-5 overflow-y-auto">
             <StepMeta
               lesson={lesson} unit={unit} unitLessons={unitLessons} lessonIndex={lessonIndex}
-              statusCfg={statusCfg} lessonSections={lessonSections} lessonBlocks={lessonBlocks}
+              statusCfg={statusCfg} lessonSections={lessonSections} lessonBlocks={lessonBlocks} minutes={minutes}
               updateLesson={updateLesson}
             />
           </div>
@@ -763,7 +767,8 @@ export default function LessonEditorPage({
 // UI pass U1: this is the «إعدادات الدرس» drawer now — the hook and
 // next-lesson fields moved into the content (LessonStartCard/LessonEndCard)
 // and the version label into the history drawer.
-function StepMeta({ lesson, unit, unitLessons, lessonIndex, statusCfg, lessonSections, lessonBlocks, updateLesson }) {
+function StepMeta({ lesson, unit, unitLessons, lessonIndex, statusCfg, lessonSections, lessonBlocks, updateLesson, minutes }) {
+  const guide = useGuide();
   const scaffoldTitle = lesson.title && SCAFFOLD_TITLE_RE.test(lesson.title.trim());
   const groupExample = `${lesson.unitId || 'UNIT'}_G1`;
   const groupDescription = (() => {
@@ -788,10 +793,11 @@ function StepMeta({ lesson, unit, unitLessons, lessonIndex, statusCfg, lessonSec
             <Textarea rows={3} value={lesson.summary || ''} onChange={(e) => updateLesson(lesson.id, { summary: e.target.value })} />
           </UiField>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <UiField label="الوقت المقدّر بالدقائق" hint="لقراءة الدرس وحلّ أسئلته">
+            <UiField label="الوقت المقدّر بالدقائق" hint="لقراءة الدرس وحلّ أسئلته"
+              why={guide.why('lesson.estimatedMinutes')} suggested={minutes.suggested}>
               <Input type="number" min="1" inputMode="numeric" className="w-28 tabular-nums"
-                value={lesson.estimatedMinutes || 15}
-                onChange={(e) => updateLesson(lesson.id, { estimatedMinutes: parseInt(e.target.value, 10) || 15 })} />
+                value={minutes.minutes}
+                onChange={(e) => minutes.set(parseInt(e.target.value, 10) || 15)} />
             </UiField>
             <div className="flex flex-col gap-1.5">
               <span className="t-label text-fg">ما في الدرس الآن</span>
