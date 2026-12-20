@@ -51,10 +51,16 @@ Each phase ends with a review, as for the editor overhaul.
   feed's switch inside its pill (replaces the «يظهر في التغذية» box while the
   guide is on); the lesson's concepts as chips in the quick add; «ليه؟» on
   explanation, source and thinking level; the MCQ note's placeholder.
-- **G2 · suggested values**: thinking level from difficulty, seconds by type,
-  lesson minutes from length, each «مقترح» until touched. Needs a way to know
-  "touched" that survives a reload (a small `suggested` list on the item, kept
-  out of the export).
+- **G2 · suggested values** (built): thinking level from difficulty (a step
+  up for written answers), seconds by type, lesson minutes from the lesson's
+  blocks (100 words a minute, plus pictures, tables, examples, checkpoints).
+  Each is dashed «مقترح» (`Field suggested`) and follows the item until the
+  author sets it. An item's `chosen` lists the fields its author set; it is
+  stored on Question and Lesson and never exported. An item without it
+  predates the guide: a field still on the old silent default (RECALL, 60 s,
+  15 min) counts as a suggestion. Saving a question writes its suggestions;
+  a lesson's minutes are written when an edit changes the suggestion, never
+  just by opening it. With the guide off, nothing changes.
 - **G3 · readiness on Basheer's levels**: `lessonReadiness` grouped as «لن يراه
   الطالب» / «أذكى لو أضفت», the summary out of it (S4), concepts and the
   lesson frame in, each row an arrow to its field. Reviewers see the same.
