@@ -11,7 +11,9 @@ import MathTextarea from '@/components/editor/shared/MathTextarea';
 import MathText from '@/components/editor/shared/MathText';
 import MCQOptions from '@/components/editor/quizbank/McqOptions';
 import OrderItems from '@/components/editor/quizbank/OrderItems';
-import { INLINE_TYPES, checkpointForSave, checkpointIssues, optionList } from '@/lib/checkpoints';
+import MatchPairs from '@/components/editor/quizbank/MatchPairs';
+import FillBlankWords from '@/components/editor/quizbank/FillBlankWords';
+import { INLINE_TYPES, checkpointForSave, checkpointIssues, matchPairs, optionList } from '@/lib/checkpoints';
 
 // ─── CheckpointEditor ─────────────────────────────────────────────────────────
 // A recall question asked inside the lesson (lib/checkpoints.js). It stands
@@ -23,7 +25,13 @@ import { INLINE_TYPES, checkpointForSave, checkpointIssues, optionList } from '@
 // Saving is one request (syncQuestion), as before.
 
 const TYPE_ITEMS = INLINE_TYPES.map((t) => ({ id: t, label: QUESTION_TYPE_CONFIG[t].label }));
-const BLANK_OPTIONS = { MCQ: ['', '', '', ''], ORDER: ['', '', ''], TRUE_FALSE: null };
+const BLANK_OPTIONS = {
+  MCQ: ['', '', '', ''], ORDER: ['', '', ''], TRUE_FALSE: null,
+  MATCH: [{ right: '', left: '' }, { right: '', left: '' }], FILL_BLANK: [],
+};
+const ANSWER_LABEL = {
+  ORDER: 'العناصر بالترتيب الصحيح', MATCH: 'الأزواج: كل طرف مع ما يقابله', FILL_BLANK: 'الكلمة الناقصة',
+};
 
 const FIELD =
   'w-full rounded-control bg-sunken text-fg text-sm border border-line-strong px-3 py-2.5 leading-relaxed resize-y ' +
@@ -162,7 +170,7 @@ export default function CheckpointEditor({
       </Field>
 
       <div className="space-y-1.5">
-        <span className="t-label text-fg">{form.type === 'ORDER' ? 'العناصر بالترتيب الصحيح' : 'الإجابة'}</span>
+        <span className="t-label text-fg">{ANSWER_LABEL[form.type] || 'الإجابة'}</span>
         {form.type === 'MCQ' && (
           <MCQOptions options={options} correctIndex={correctIndex} notes={form.optionNotes}
             onNotesChange={(next) => set({ optionNotes: next })}
@@ -190,6 +198,17 @@ export default function CheckpointEditor({
         )}
         {form.type === 'ORDER' && (
           <OrderItems items={options} onChange={(items) => set({ options: items })} />
+        )}
+        {form.type === 'MATCH' && (
+          <>
+            <MatchPairs pairs={options} onChange={(pairs) => set({ options: pairs })} />
+            <p className="t-caption text-fg-subtle">يرى الطالب العمود الأيمن بترتيبه، والأيسر مخلوطاً، ويصل كل طرف بما يقابله.</p>
+          </>
+        )}
+        {form.type === 'FILL_BLANK' && (
+          <FillBlankWords textAr={form.textAr} answer={form.correctAnswer} options={options}
+            onChange={(patch) => set(patch)}
+            onInsertGap={() => set({ textAr: `${form.textAr.trimEnd()} ____` })} />
         )}
       </div>
 
@@ -305,6 +324,28 @@ function CheckpointCard({ question, placed, concepts, onEdit, onMakePractice, on
         <ol className="space-y-1 list-decimal ps-6 t-label text-fg-muted">
           {options.map((o, i) => <li key={i}>{o}</li>)}
         </ol>
+      )}
+      {question.type === 'MATCH' && (
+        <ul className="space-y-1">
+          {matchPairs(question.options).map((p, i) => (
+            <li key={i} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-2.5 py-1.5 rounded-control bg-sunken t-label">
+              <span className="text-fg">{p.right || '—'}</span>
+              <span className="text-fg-subtle" aria-hidden="true">↔</span>
+              <span className="text-fg-muted">{p.left || '—'}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {question.type === 'FILL_BLANK' && (
+        <div className="flex flex-wrap gap-1.5">
+          {options.map((w, i) => {
+            const right = String(w).trim() === String(question.correctAnswer ?? '').trim();
+            return (
+              <span key={i} className={cx('px-2 py-1 rounded-control border t-caption',
+                right ? 'border-success-border bg-success-surface text-success' : 'border-line-strong text-fg-muted')}>{w}</span>
+            );
+          })}
+        </div>
       )}
 
       {question.explanation && (
