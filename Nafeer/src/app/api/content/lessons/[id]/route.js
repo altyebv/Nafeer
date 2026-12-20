@@ -105,7 +105,7 @@ export async function PUT(request, { params }) {
 
     // Whitelist updatable fields
     const allowed = ['title', 'estimatedMinutes', 'summary', 'parentLesson', 'variationType',
-       'variationNote', 'metadata', 'groupId', 'groupTitle', 'groupMetadata'];
+       'variationNote', 'metadata', 'groupId', 'groupTitle', 'groupMetadata', 'chosen'];
     const safeUpdates = Object.fromEntries(
       Object.entries(updates).filter(([k]) => allowed.includes(k))
     );
