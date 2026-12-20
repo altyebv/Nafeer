@@ -10,6 +10,7 @@ import { levelWord } from '@/components/editor/quizbank/QuestionsTab';
 import { draftForType, emptyQuestion, hasAnswer, normaliseQuestion } from '@/lib/questionDraft';
 import { NOUNS, arCount } from '@/lib/arCount';
 import { useGuide } from '@/components/editor/guide/useGuide';
+import { withSuggestions } from '@/lib/basheerRules';
 import { SurfaceMarks, WhereItAppears } from '@/components/editor/guide/WhereItAppears';
 import { ExternalLink, Plus, X } from 'lucide-react';
 
@@ -59,7 +60,7 @@ export default function LessonQuestionsPanel({ lessonId, unitId, onOpenGlobal, s
 
   const add = () => {
     if (!canAdd) return;
-    const clean = normaliseQuestion(draft);
+    const clean = guide.on ? withSuggestions(normaliseQuestion(draft)) : normaliseQuestion(draft);
     const id = `q_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     addQuestion({ ...clean, id, subjectId: subjectId || undefined });
     if (subjectId) syncQuestion(id, subjectId).catch(() => {});
