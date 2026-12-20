@@ -61,16 +61,40 @@ Each phase ends with a review, as for the editor overhaul.
   15 min) counts as a suggestion. Saving a question writes its suggestions;
   a lesson's minutes are written when an edit changes the suggestion, never
   just by opening it. With the guide off, nothing changes.
-- **G3 · readiness on Basheer's levels**: `lessonReadiness` grouped as «لن يراه
-  الطالب» / «أذكى لو أضفت», the summary out of it (S4), concepts and the
-  lesson frame in, each row an arrow to its field. Reviewers see the same.
-- **G4 · the lesson content**: the concept chip in the section header in place
-  of «فهم / حفظ» (learningType is not read by the app; it moves to ⋯), outline
-  dots, «لن تُسأل / لن تُراجَع» tags on checkpoint and verse blocks, «ليه؟»
-  on the lesson frame fields, the summary behind «متقدم».
-- **G5 · cards, concepts, reference**: the feed card's 320 counter and concept
-  line, concept S4 fields behind «متقدم», the reference page as a tab in
-  «دليل المادة», «تابع درسك» once.
+- **G3 · readiness on Basheer's levels** (built): `lessonLevels` in
+  `basheerRules.js`. The panel shows «سيُحمَّل على الهاتف», then «لم يُكتب بعد»
+  (the old checks, without the summary, which is S4), «لن يراه الطالب» and
+  «أذكى لو أضفت», each row an arrow to its field. Warns only. Admins and an
+  intervening lead see it; the review conversation screen does not yet (its
+  lesson snapshot lacks section concepts and parts).
+- **G4 · the lesson content** (built): the concept chip in the section header in
+  place of «فهم / حفظ» (learningType moved to ⋯), outline dots, «لن تُسأل /
+  لن تُراجَع» tags, «ليه؟» on the frame fields, the suggested minutes in «بداية
+  الدرس», the summary behind «متقدم».
+- **G5 · cards, concepts, reference** (built): the feed card's 320 counter and
+  concept line, concept S4 fields behind «متقدم», «كيف يستخدم بشير عملك» as a
+  tab of «دليل المادة» (every «ليه؟» links into it), «تابع درسك» once per
+  browser at a member's first lesson, then from the tab.
+
+## The assistant («مع مساعدك», built)
+
+Shown only with the guide on. An icon beside «سؤال تدريب», «إضافة بطاقة» and
+«إضافة قسم», a row in the add-block menu and a button on a text block open one
+dialog: what you want, then «انسخ الطلب». Nafeer calls no model.
+
+- **Prompt** (`lib/assistant/buildPrompt.js`): the fixed core, the subject
+  (with the review checklist and the lead's «ملاحظات للمساعد»), the lesson
+  around the place it was copied from, the request, then the rules and the
+  reply's shape. No names, emails or review notes.
+- **Reply** (`lib/assistant/readReply.js`): only JSON tagged `"nafeer"` is read,
+  by «الصق الرد» or Ctrl+V anywhere in the lesson. A claimed ministry source
+  becomes the author's own.
+- **Drafts** (`store/assistantStore.js`): kept in the browser until added; adding
+  goes through the normal saves. No reviewer mark on them (decided 2026-12-20).
+
+Still to do: try real prompts on the chatbots contributors use, in an Arabic
+notation science subject, النحو, التربية الإسلامية and English, and fix the
+prompt from what breaks (board «the prompt, part by part»).
 
 ## Open questions
 
