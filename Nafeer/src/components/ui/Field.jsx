@@ -47,7 +47,10 @@ export const Select = forwardRef(function Select({ className, children, ...rest 
 // line. It shows only while the field has focus, so a form full of them
 // takes no room until someone writes in one; a screen reader hears it with
 // the field all the same.
-export function Field({ label, hint, why, error, required = false, id: idProp, className, children }) {
+//
+// `suggested` marks a value Nafeer filled in and the author has not set yet:
+// the control is dashed and the label says «مقترح» until they change it.
+export function Field({ label, hint, why, suggested = false, error, required = false, id: idProp, className, children }) {
   const autoId  = useId();
   const id      = idProp || autoId;
   const hintId  = hint  ? `${id}-hint`  : undefined;
@@ -61,6 +64,7 @@ export function Field({ label, hint, why, error, required = false, id: idProp, c
         required: required || undefined,
         'aria-invalid': error ? true : undefined,
         'aria-describedby': describedBy,
+        ...(suggested && { className: cx(children.props.className, 'border-dashed') }),
       })
     : children;
 
@@ -70,6 +74,7 @@ export function Field({ label, hint, why, error, required = false, id: idProp, c
         <label htmlFor={id} className="t-label text-fg">
           {label}
           {required && <span className="text-danger ms-1" aria-hidden="true">*</span>}
+          {suggested && <span className="t-caption text-fg-subtle ms-1.5">· مقترح</span>}
         </label>
       )}
       {control}
