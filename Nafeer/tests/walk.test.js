@@ -39,7 +39,7 @@ describe('walkSteps', () => {
 
 describe('walkFindings', () => {
   it('finds what the phone hides, and marks an image not uploaded as blocking', () => {
-    const f = walkFindings(lesson({ summary: '', checkpoints: [{ id: 'c1', type: 'MATCH', sectionId: 's1', textAr: 'صل' }] }));
+    const f = walkFindings(lesson({ summary: '', checkpoints: [{ id: 'c1', type: 'SHORT_ANSWER', sectionId: 's1', textAr: 'اشرح' }] }));
     const ids = f.map((x) => x.id);
     expect(ids).toEqual(expect.arrayContaining(['summary', 'image:b2', 'blank:b3', 'inline:c1']));
     expect(f.find((x) => x.id === 'image:b2').blocks).toBe(true);
