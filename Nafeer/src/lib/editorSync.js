@@ -17,7 +17,7 @@ import { noticeFields } from '@/lib/waiting';
 
 export const LESSON_FIELDS = [
   'title', 'estimatedMinutes', 'summary', 'metadata', 'parentLesson',
-  'variationType', 'variationNote', 'groupId', 'groupTitle', 'groupMetadata',
+  'variationType', 'variationNote', 'groupId', 'groupTitle', 'groupMetadata', 'chosen',
 ];
 export const SECTION_FIELDS = ['title', 'order', 'learningType', 'kind', 'conceptIds', 'partIndex'];
 export const BLOCK_FIELDS   = ['sectionId', 'type', 'content', 'order', 'conceptRef', 'caption', 'metadata'];
@@ -27,6 +27,7 @@ export const BLOCK_FIELDS   = ['sectionId', 'type', 'content', 'order', 'concept
 export const fromServerLesson = (l) => ({
   title:            l.title,
   estimatedMinutes: l.estimatedMinutes ?? 15,
+  chosen:           l.chosen,
   summary:          l.summary          ?? null,
   metadata:         l.metadata         ?? null,
   parentLesson:     l.parentLesson     ?? null,
@@ -102,6 +103,7 @@ export const lessonPayload = (l) => ({
   groupId:          l.groupId       || null,
   groupTitle:       l.groupTitle    || null,
   groupMetadata:    l.groupMetadata || null,
+  chosen:           l.chosen,
   baseVersion:      l._v,
 });
 
