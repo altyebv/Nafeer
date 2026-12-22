@@ -10,13 +10,20 @@
 
 ## 1. مقدمة
 
-نفير منصة تطوعية يكتب فيها المساهمون محتوى تطبيق بشير لطلاب الشهادة السودانية: الدروس والأسئلة والمفاهيم.
+نفير منصة تطوعية يكتب فيها المساهمون المحتوى التعليمي لتطبيق بشير، المصمم لطلاب الشهادة السودانية: الدروس والأسئلة والمفاهيم.
 
 توضح هذه السياسة ما نجمعه عنك حين تتقدم للانضمام إلى نفير أو تعمل فيه، ولماذا، ومن يراه، وإلى متى نحتفظ به، وكيف تتحكم فيه.
 
 هذه السياسة للمتقدمين والمساهمين في نفير. أما طلاب تطبيق بشير فتسري عليهم [سياسة خصوصية بشير](/privacy).
 
 لا نبيع بياناتك، ولا نعرض إعلانات، ولا نرسل بياناتك إلى أي خدمة ذكاء اصطناعي.
+
+### بإيجاز
+
+- نجمع ما نحتاجه فقط للانضمام إلى نفير وتشغيل حسابك ومراجعة ومشاركة المحتوى الذي تكتبونه.
+- يحاول نفير تقليل الوصول إلى بياناتك قدر الإمكان: يراه زملاؤك ما يلزم للعمل، والقادة ما يلزم لإدارة فريقهم، ولا يرى المؤسس منها إلا ما يلزم لإدارة المنصة واتخاذ القرار.
+- نستعمل بياناتك لأغراض المنصة الموضّحة هنا فقط، ولا نبيعها ولا نستخدمها للإعلان أو التتبع.
+- يمكنك إخفاء أجزاء من ملفك العام، أو مغادرة نفير، أو طلب حذف بياناتك بمراسلتنا.
 
 ---
 
@@ -36,7 +43,7 @@
 
 ### 3.1 طلب الانضمام
 
-حين تتقدم للانضمام نطلب: اسمك، وبريدك الإلكتروني، وجنسك، وفئتك العمرية، ومدينتك، وخلفيتك ومجال دراستك، والمواد التي تهمك، وعلاقتك بالمادة، والساعات التي تستطيع تقديمها أسبوعياً، وهل لديك جهاز واتصال إنترنت مستقر، وهل تستعمل أدوات الذكاء الاصطناعي وأيها. وتطلب بعض الأدوار رابطاً لأعمالك.
+حين تتقدم للانضمام نطلب: اسمك وبريدك الإلكتروني وجنسك وفئتك العمرية ومدينتك وخلفيتك ومجال دراستك والمواد التي تهمك وعلاقتك بها والساعات التي تستطيع تقديمها أسبوعياً، وهل لديك جهاز واتصال إنترنت مستقر، وما إن كنت تستعمل أدوات الذكاء الاصطناعي وأيها. قد يطلب الدور الذي تقدّم له رابطاً لأعمالك السابقة.
 
 ### 3.2 المقابلة
 
@@ -52,7 +59,7 @@
 
 ### 3.5 ما تكتبه
 
-الدروس والأسئلة والمفاهيم وبطاقات التغذية والصور التي ترفعها، وتعليقات المراجعة وملاحظاتها، وما تكتبه لزملائك من شكر وأختام وكلمات عنهم، وما يكتبونه عنك.
+الدروس والأسئلة والمفاهيم وبطاقات المراجعة والصور التي ترفعها، وتعليقات المراجعة وملاحظاتها، وما تكتبه لزملائك من شكر وأوسمة وكلمات تقدير، وما يكتبونه عنك بعد موافقتك.
 
 ### 3.6 نشاطك
 
@@ -105,9 +112,9 @@
 - يقرأ قادة المادة طلبك وإجابات مقابلتك إن منحهم المؤسس صلاحية القرار في الطلبات.
 - تُسجّل قرارات القادة وأسبابها في سجل يراه المؤسس.
 
-### 5.4 المؤسـس
+### 5.4 المؤسس
 
-يرى المؤسس كل ما سبق، ليدير المنصة ويقرر في الطلبات و يراقب الأداء .
+يرى المؤسس ما يلزم ليدير المنصة ويراجع الطلبات ويتخذ القرارات ويراقب أداء النظام.
 
 ### 5.5 أصدقاء بشير ومجموعة المواهب
 
@@ -205,13 +212,20 @@
 
 ## 1. Introduction
 
-Nafeer is a volunteer platform where contributors write the content of the Basheer app for students of the Sudanese secondary certificate: lessons, questions and concepts.
+Nafeer is a volunteer platform where contributors create learning content for the Basheer app: lessons, questions and concepts for students preparing for the Sudanese secondary certificate.
 
 This policy explains what we collect about you when you apply to Nafeer or work in it, why, who sees it, how long we keep it, and how you control it.
 
 It covers Nafeer's applicants and contributors. Students using the Basheer app are covered by the [Basheer privacy policy](/privacy).
 
 We do not sell your data, show ads, or send your data to any AI service.
+
+### In brief
+
+- We collect only what we need to review applications, run your account and support the creation and review of learning content.
+- Access is purpose-limited: colleagues see what they need for their work, leads see what they need to support their teams, and the founder sees what is needed to operate and govern the platform.
+- We use your data only for the purposes described here. We do not sell it or use it for advertising or tracking.
+- You can hide parts of your public profile, leave Nafeer or ask us to delete your data by email.
 
 ---
 
@@ -231,7 +245,7 @@ For privacy questions or deletion requests:
 
 ### 3.1 Your application
 
-When you apply we ask for: your name, email, gender, age range, town, background and field of study, the subjects that interest you, how you relate to the subject, the hours you can give each week, whether you have a device and stable internet, and whether and which AI tools you use. Some roles ask for a link to your work.
+When you apply, we ask for your name and email, gender and age range, town, background and field of study, the subjects that interest you, how you relate to each subject, and the hours you can contribute each week. We also ask whether you have a suitable device and stable internet, and whether and which AI tools you use. Some roles may ask for a link to previous work.
 
 ### 3.2 The interview
 
@@ -247,7 +261,7 @@ If you volunteer to guide newcomers, or have a buddy yourself: a WhatsApp number
 
 ### 3.5 What you write
 
-The lessons, questions, concepts, feed cards and images you upload; review comments and notes; and the thanks, seals and lines you write for colleagues, and theirs about you.
+The lessons, questions, concepts, review cards and images you upload; review comments and notes; the thanks, honours and words of appreciation you write for colleagues; and words colleagues write about you after you approve them.
 
 ### 3.6 Your activity
 
